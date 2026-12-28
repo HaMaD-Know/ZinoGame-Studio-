@@ -25,6 +25,8 @@ export interface Obj {
   body?: Part
   player?: Part
   car?: Part
+  road?: Part
+  onRoad?: Part
   light?: Part
   particles?: Part
   water?: Part

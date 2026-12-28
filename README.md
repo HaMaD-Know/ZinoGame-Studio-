@@ -2,12 +2,18 @@
 
 A 3D game engine with its own renderer, a scene editor, block coding and C++ scripting. It runs in the browser, on iPad and as a desktop program.
 
+![800 Rush](games/rush.jpg)
+
+![800 Rush, hills and city](games/rush-tracks.jpg)
+
+**800 Rush** is an arcade racing game: eight little cars, three tracks, drifting, nitro, a garage with paint and tuning, a championship and a time trial against your own ghost. Its scripts and tracks are in `studio/games/rush`.
+
 | | |
 |---|---|
 | ![Coin Island](games/island.jpg) | ![Dune Racer](games/racer.jpg) |
 | ![Crash Lab](games/playground.jpg) | ![Neon Climb](games/obby.jpg) |
 
-These four games come with the Studio. Every picture is the engine's own output.
+These five games come with the Studio. Every picture is the engine's own output.
 
 ## What is in it
 
@@ -19,9 +25,11 @@ These four games come with the Studio. Every picture is the engine's own output.
 
 **Physics.** [Jolt](https://github.com/jrouwe/JoltPhysics) drives rigid bodies, walking characters, cars and trigger zones.
 
+**Roads and arcade racing.** Type a few points and get a road with kerbs, barriers, bridges and tunnels; the ground bends to meet it. Arcade cars drift, boost, jump and slipstream, and computer drivers race them. Scripts can draw their own menus and dials. [How to use them](docs/scripting.md#roads-and-arcade-cars)
+
 **Block coding.** 149 blocks snap together. They write real C++, which you can read next to the blocks and take over by hand at any time.
 
-**C++.** Scripts are C++ with 168 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
+**C++.** Scripts are C++ with 217 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
 
 **Studio.** Place, move, turn, size and sculpt objects, import models (`.glb`), pictures and sounds, undo anything, and play inside the editor. It works with a mouse, on a tablet and on a phone. Games save in the browser, save as one `.zino` file, export as a small website you can put on any host, or export as projects for Android, iPhone and iPad.
 
@@ -55,14 +63,14 @@ To turn a game's scripts into machine code, name the game when you configure. Th
 cmake -B build/native -G Ninja -DZINO_GAME=$PWD/games/racer.zino
 ```
 
-`zino_player` can also take pictures without opening a window (`--screenshot`), print the script header (`--header`) and list every function (`--api`). The first lines of `engine/platform/native_main.cpp` show all options.
+`zino_player` can also take pictures without opening a window (`--screenshot`), press keys and drive by itself for them (`--play`), print the script header (`--header`) and list every function (`--api`). The first lines of `engine/platform/native_main.cpp` show all options.
 
 ## Tests
 
 ```sh
 ctest --test-dir build/native    # engine, physics, scripts, and 25 simulated seconds of each sample game
 cd studio && npm test            # every block must compile in the real engine
-npm run build && npm run test:browser   # the Studio in Chromium: editing, code, animation, photo mode, exports and all four games
+npm run build && npm run test:browser   # the Studio in Chromium: editing, code, animation, photo mode, exports and all five games
 ```
 
 ## Where things are

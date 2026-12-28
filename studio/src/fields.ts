@@ -4,6 +4,7 @@ export type Field =
   | { k: string; label: string; t: 'bool'; d: boolean; tip?: string }
   | { k: string; label: string; t: 'color'; d: string; tip?: string }
   | { k: string; label: string; t: 'text'; d: string; long?: boolean; tip?: string }
+  | { k: string; label: string; t: 'points'; d: unknown; tip?: string }
   | { k: string; label: string; t: 'pick'; d: string; of: [string, string][] | string; tip?: string }
 
 const n = (k: string, label: string, d: number, min: number, max: number, step = 0.01, more: object = {}): Field => ({ k, label, t: 'num', d, min, max, step, slider: true, ...more })
@@ -33,7 +34,15 @@ export const PARTS: { key: string; name: string; icon: string; tip: string; fiel
       n('speed', 'Walking speed', 5, 0, 20, 0.1), n('run', 'Running speed', 8, 0, 30, 0.1), n('jump', 'Jump height', 1.6, 0, 10, 0.1), f('jumps', 'Jumps in a row', 1, 1, { min: 0, max: 5 }), n('distance', 'Camera distance', 6, 1, 30, 0.1), n('height', 'Camera height', 1.5, 0, 6, 0.1),
     ],
   },
-  { key: 'car', name: 'Car', icon: 'car', tip: 'Four wheels, suspension and an engine', fields: [y('drivable', 'You drive it', true), n('power', 'Engine power', 650, 50, 2000, 10), n('grip', 'Grip', 1.6, 0.2, 4), n('steer', 'Steering angle', 32, 5, 50, 1), n('distance', 'Camera distance', 7, 3, 20, 0.1)] },
+  { key: 'car', name: 'Car', icon: 'car', tip: 'Four wheels, suspension and an engine', fields: [p('style', 'Driving', 'real', [['real', 'Realistic'], ['arcade', 'Arcade: drift and boost']]), y('drivable', 'You drive it', true), n('grip', 'Grip', 1.6, 0.2, 4), n('power', 'Engine power', 650, 50, 2000, 10, { tip: 'Realistic cars' }), n('steer', 'Steering angle', 32, 5, 50, 1, { tip: 'Realistic cars' }), n('topSpeed', 'Top speed', 150, 20, 400, 1, { unit: 'km/h', tip: 'Arcade cars' }), n('accel', 'Pull', 11, 2, 40, 0.5, { tip: 'Arcade cars' }), n('drift', 'Drift boost', 1, 0, 3, 0.05, { tip: 'Arcade cars' }), n('pilot', 'Computer drives', 0, 0, 1.2, 0.05, { tip: 'Arcade cars on a road: 0 = no, 1 = very well' }), n('distance', 'Camera distance', 7, 3, 20, 0.1)] },
+  {
+    key: 'road', name: 'Road', icon: 'road', tip: 'A road through your points. The ground bends to meet it', fields: [
+      { k: 'points', label: 'Points, one per line: x, height, z, width', t: 'points', d: [], tip: 'Width can be left out' }, y('closed', 'Goes round', true), y('follow', 'Follows the ground', false, 'Heights are then added to the ground'), n('width', 'Width', 12, 3, 38, 0.5, { unit: 'm' }),
+      p('surface', 'Surface', 'asphalt', [['asphalt', 'Asphalt'], ['wet', 'Wet asphalt'], ['concrete', 'Concrete'], ['dirt', 'Dirt'], ['sand', 'Sand']]), p('rail', 'Barriers', 'metal', [['metal', 'Metal'], ['stone', 'Stones'], ['concrete', 'Concrete'], ['neon', 'Neon']]),
+      y('kerbs', 'Kerbs', true), c('kerb', 'Kerb colour', '#ce2f2f'), y('lines', 'Lines', true), n('lean', 'Leans in bends', 0, 0, 25, 0.5), n('blend', 'Soft edge', 16, 1, 80, 1), f('start', 'Start line at', 0, 1, { unit: 'm' }),
+    ],
+  },
+  { key: 'onRoad', name: 'On the road', icon: 'road', tip: 'Keeps its place along the road', fields: [f('distance', 'Along the road', 0, 1, { unit: 'm' }), f('side', 'To the right', 0, 0.1, { unit: 'm' }), f('height', 'Height', 0, 0.05, { unit: 'm' }), f('turn', 'Turned by', 0, 5), y('tilt', 'Leans with the road', false)] },
   { key: 'light', name: 'Light', icon: 'light', tip: 'Lights up things near it', fields: [p('type', 'Type', 'point', [['point', 'Lamp'], ['spot', 'Spotlight']]), c('color', 'Colour', '#ffffff'), n('intensity', 'Brightness', 20, 0, 400, 1), n('range', 'Reach', 10, 1, 80, 0.5), n('inner', 'Bright cone', 20, 1, 80, 1), n('outer', 'Soft cone', 35, 2, 85, 1), y('shadow', 'Casts shadows', true)] },
   { key: 'particles', name: 'Particles', icon: 'spark', tip: 'Fire, smoke, snow and more', fields: [p('preset', 'Effect', 'fire', 'particles'), y('on', 'On', true), n('rate', 'Amount', 1, 0, 6), n('size', 'Size', 1, 0.1, 5), n('spread', 'Area', 1, 0.1, 6), n('speed', 'Speed', 1, 0.1, 4), c('color', 'Tint', '')] },
   { key: 'sound', name: 'Sound', icon: 'sound', tip: 'Heard when you are close', fields: [p('name', 'Sound', 'coin', 'sound'), n('volume', 'Volume', 1, 0, 2), n('pitch', 'Pitch', 1, 0.25, 4), n('range', 'Reach', 25, 1, 200, 1), y('autoplay', 'Starts by itself', true), y('loop', 'Repeats', true)] },
@@ -46,7 +55,7 @@ export const PARTS: { key: string; name: string; icon: string; tip: string; fiel
       y('grass', 'Tall grass', true), n('grassHeight', 'Grass height', 0.42, 0.05, 2), n('grassDensity', 'Grass amount', 1, 0, 2), c('grassA', 'Grass, dark', '#66823c'), c('grassB', 'Grass, light', '#9cac61'),
     ],
   },
-  { key: 'scatter', name: 'Scatter', icon: 'tree', tip: 'Spreads many copies over the ground', fields: [p('kind', 'What', 'trees', [['trees', 'Trees'], ['pines', 'Pines'], ['palms', 'Palms'], ['forest', 'Mixed forest'], ['bushes', 'Bushes'], ['rocks', 'Rocks'], ['flowers', 'Flowers'], ['mushrooms', 'Mushrooms'], ['crystals', 'Crystals']]), f('count', 'How many', 60, 5, { min: 0, max: 5000 }), n('radius', 'Area', 40, 2, 400, 1), n('size', 'Size', 1, 0.2, 5), n('clear', 'Empty middle', 0, 0, 100, 0.5), f('seed', 'Variation', 1, 1), n('slope', 'Steepest slope', 0.35, 0, 1), f('minHeight', 'Not below', -1000, 0.5), y('solid', 'Solid', true), c('color', 'Tint', '#ffffff')] },
+  { key: 'scatter', name: 'Scatter', icon: 'tree', tip: 'Spreads many copies over the ground', fields: [p('kind', 'What', 'trees', [['trees', 'Trees'], ['pines', 'Pines'], ['palms', 'Palms'], ['forest', 'Mixed forest'], ['bushes', 'Bushes'], ['rocks', 'Rocks'], ['flowers', 'Flowers'], ['mushrooms', 'Mushrooms'], ['house', 'Houses'], ['tower', 'City towers'], ['shop', 'Market stalls'], ['crystals', 'Crystals']]), f('count', 'How many', 60, 5, { min: 0, max: 5000 }), n('radius', 'Area', 40, 2, 400, 1), n('size', 'Size', 1, 0.2, 5), n('clear', 'Empty middle', 0, 0, 100, 0.5), f('seed', 'Variation', 1, 1), n('slope', 'Steepest slope', 0.35, 0, 1), f('minHeight', 'Not below', -1000, 0.5), y('solid', 'Solid', true), c('color', 'Tint', '#ffffff'), y('road', 'Along the road', false, 'Instead of around this object'), n('near', 'From the edge', 3, 0, 60, 0.1, { tip: 'Along the road' }), n('far', 'At most', 30, 0, 120, 0.5, { tip: 'Along the road' }), f('every', 'One every', 0, 1, { min: 0, unit: 'm', tip: 'Along the road. 0 = at random' })] },
   { key: 'camera', name: 'Camera', icon: 'camera', tip: 'Used while playing', fields: [n('fov', 'Angle of view', 60, 10, 120, 1), { k: 'target', label: 'Follow object', t: 'pick', d: '', of: 'object' }, f('distance', 'Distance', 0, 0.5), f('height', 'Height', 0, 0.5)] },
 ]
 export const WORLD: { name: string; fields: Field[] }[] = [

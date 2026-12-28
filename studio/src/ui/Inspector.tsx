@@ -37,6 +37,20 @@ export function useChoices(of: string | [string, string][]): [string, string][] 
   }
   return []
 }
+type RoadPoint = number[] | ({ p: number[]; width?: number } & Record<string, unknown>)
+/** The points of a road as lines of numbers. Bridges, tunnels and the like stay with their line. */
+function Points({ value, onChange, id, label }: { value: unknown; onChange: (v: unknown) => void; id: string; label: ReactNode }) {
+  const list = (Array.isArray(value) ? value : []) as RoadPoint[]
+  const text = list.map((q) => (Array.isArray(q) ? q : [...q.p, ...(q.width ? [q.width] : [])]).join(', ')).join('\n')
+  const [draft, setDraft] = useState<string | null>(null)
+  const done = () => {
+    if (draft === null || draft === text) return setDraft(null)
+    const rows = draft.split('\n').map((l) => (l.match(/-?\d+(\.\d+)?/g) ?? []).map(Number)).filter((r) => r.length >= 3)
+    if (rows.length > 1) onChange(rows.map((r, i) => { const old = list[i]; return old && !Array.isArray(old) ? { ...old, p: r.slice(0, 3), ...(r[3] ? { width: r[3] } : { width: undefined }) } : r.slice(0, 4) }))
+    setDraft(null)
+  }
+  return <div className="field tall">{label}<textarea id={id} rows={Math.min(12, Math.max(3, list.length))} spellCheck={false} value={draft ?? text} onChange={(e) => setDraft(e.target.value)} onBlur={done} /></div>
+}
 function Row({ field: f, value, onChange, id }: { field: Field; value: unknown; onChange: (v: unknown) => void; id: string }) {
   const options = useChoices(f.t === 'pick' ? f.of : [])
   const label = <label htmlFor={id} title={f.tip}>{f.label}</label>
@@ -55,6 +69,7 @@ function Row({ field: f, value, onChange, id }: { field: Field; value: unknown; 
       const v = String(value ?? f.d)
       return <div className="field">{label}<select id={id} value={v} onChange={(e) => onChange(e.target.value)}>{!options.some((o) => o[0] === v) && <option value={v}>{v ? `${v} (missing)` : 'None'}</option>}{options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
     }
+    case 'points': return <Points value={value} onChange={onChange} id={id} label={label} />
     case 'text': return <div className="field tall">{label}{f.long ? <textarea id={id} rows={2} value={String(value ?? f.d)} onChange={(e) => onChange(e.target.value)} /> : <input id={id} value={String(value ?? f.d)} onChange={(e) => onChange(e.target.value)} />}</div>
   }
 }

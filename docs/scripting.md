@@ -70,6 +70,41 @@ void onTrigger(Object other) {
 - `setShared("keys", 3)` and `shared("keys")` hold numbers all scripts can use.
 - `save("best", 12)` and `load("best")` keep numbers after the game closes.
 
+## Drawing on the screen
+
+Menus, dials and maps are drawn anew in every `update`. The screen is always 720 units high, `screenWidth()` tells how wide it is, and (0, 0) is the top left corner.
+
+```cpp
+void update(float dt) {
+  drawBox(40, 40, 260, 60, "#00000090", 12);            // see-through black, round corners
+  drawText("Lap 2", 60, 82, 36, "gold");
+  drawRing(1180, 600, 80, 10, "white", -130, 40);       // part of a ring, in degrees from the top
+  if (tapped(40, 40, 260, 60)) playSound("click");
+}
+```
+
+`drawStyle(0.2, 0.5, 0.8)` makes the next things lean, gives them a shadow and thicker letters. `freeze()` stops everything except scripts, which is what a pause menu needs.
+
+## Roads and arcade cars
+
+A scene can have one main road. Scripts ask it for places: `roadPoint(120, 3)` is 120 metres along and 3 metres to the right.
+
+```cpp
+void start() {
+  Object rival = find("Rival");
+  rival.holdCar();            // wait at the line
+  wait(3);
+  rival.holdCar(false);
+  rival.autoDrive(0.9);       // the computer drives: 0.5 = careful, 1 = very well
+}
+void update(float dt) {
+  setLabel("Speed", int(player().carSpeed()));
+  if (player().driftLevel() == 3) showMessage("Let go!", 0.2);
+}
+```
+
+Arcade cars drift with Space, use nitro with Shift and always find back to the road. 800 Rush, on the start page, is built from these parts; its scripts are in `studio/games/rush`.
+
 ## The language
 
 You can use `int`, `float`, `double`, `bool`, `string`, `vec3`, `Object`, `vector`, `struct`, `enum`, `const`, `auto`, functions with default values and references, `if`, `switch` and all loops, including `for (Object o : list)`. Pointers, lambdas, inheritance and your own templates are left out.

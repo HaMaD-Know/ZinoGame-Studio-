@@ -32,6 +32,7 @@ export const CATALOG: { name: string; items: Item[] }[] = [
     name: 'Characters', items: [
       { name: 'Player', icon: 'bot', tip: 'The character you control', once: 'player', make: () => ({ shape: 'bot', mat: { color: '#ff6a2b' }, player: { view: 'third' } }) },
       { name: 'Friend', icon: 'bot', tip: 'A bot that waves', make: () => ({ shape: 'bot', mat: { color: '#2f7bff' }, anim: 'wave' }) },
+      { name: 'Arcade car', icon: 'car', tip: 'Drifts with Space, boosts with Shift. Best on a road', once: 'player', lift: 0.8, make: () => ({ shape: 'car', mat: { color: '#1f6fd6', shading: 'clearcoat', metallic: 0.3, roughness: 0.3 }, car: { style: 'arcade' } }) },
       { name: 'Driving car', icon: 'car', tip: 'A car you drive', once: 'player', lift: 0.8, make: () => ({ shape: 'car', mat: { color: '#e0182d', shading: 'clearcoat', metallic: 0.3, roughness: 0.3 }, car: {} }) },
       withScript('Chaser', 'bot', 'Runs after the player', () => ({ shape: 'bot', tag: 'enemy', mat: { color: '#c21f3a' }, player: { view: 'none', speed: 3 } }), 0),
     ],
@@ -76,6 +77,16 @@ export const CATALOG: { name: string; items: Item[] }[] = [
       scatter('Trees', 'trees', 60, 60, 'tree', { clear: 6 }), scatter('Pines', 'pines', 60, 60, 'pine', { clear: 6 }), scatter('Palms', 'palms', 40, 60, 'palm'), scatter('Bushes', 'bushes', 60, 50, 'bush'),
       scatter('Rocks', 'rocks', 50, 60, 'rock1', { slope: 0.7 }), scatter('Flowers', 'flowers', 160, 40, 'flower'), scatter('Mushrooms', 'mushrooms', 60, 40, 'mushroom'), scatter('Crystals', 'crystals', 40, 40, 'gem'),
       { name: 'One tree', icon: 'tree', make: () => ({ shape: 'tree:0:3', body: { type: 'static' } }) },
+    ],
+  },
+  {
+    name: 'Roads', items: [
+      { name: 'Race track', icon: 'road', tip: 'A closed road with bends. Change its points on the right', make: () => ({ pos: [0, 0, 0], road: { follow: true, start: 20, lean: 6, points: [[-50, 1, 45], [10, 1, 48], [52, 1, 30], [48, 1, -8], [14, 1, -14], [6, 1, -40], [-30, 1, -52], [-60, 1, -30], [-46, 1, 4], [-68, 1, 26]] } }) },
+      { name: 'Country road', icon: 'road', tip: 'From one place to another', make: () => ({ pos: [0, 0, 0], road: { follow: true, closed: false, width: 8, kerbs: false, points: [[-70, 0.5, 20], [-30, 0.5, 4], [0, 0.5, 14], [34, 0.5, -6], [70, 0.5, 0]] } }) },
+      { name: 'Street lamps', icon: 'light', tip: 'Along the road', make: () => ({ scatter: { kind: 'streetlight1', road: true, near: 2.7, far: 2.7, every: 30 } }) },
+      { name: 'Houses', icon: 'wall', tip: 'Along the road', make: () => ({ scatter: { kind: 'house', road: true, near: 8, far: 26, count: 14 } }) },
+      { name: 'City', icon: 'wall', tip: 'Towers along the road that light up at night', make: () => ({ scatter: { kind: 'tower', road: true, near: 9, far: 26, count: 40 } }) },
+      ...([['Start arch', 'gantry'], ['Cone', 'trafficcone'], ['Hay bale', 'hay'], ['Oil barrel', 'barrel1'], ['Tyre stack', 'tyres1'], ['Grandstand', 'stand1'], ['Tea stall', 'shop1'], ['Painted lorry', 'truck1'], ['Rickshaw', 'rickshaw1'], ['Temple', 'temple1'], ['Fort gate', 'fort3'], ['Palace', 'palace1'], ['Billboard', 'billboard1'], ['Camel', 'camel'], ['Cow', 'cow1'], ['Glass of tea', 'chai']] as const).map(([name, shape]): Item => ({ name, icon: 'cube', lift: name === 'Glass of tea' ? 0.6 : 0, make: () => ({ shape, body: { type: ['Cone', 'Hay bale', 'Oil barrel'].includes(name) ? 'dynamic' : 'static' } }) })),
     ],
   },
   {

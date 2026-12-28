@@ -96,6 +96,25 @@ const parts = {
     await p.waitForTimeout(700)
     t('a new shader compiles', !(await p.locator('.mistake').count()), await bad(p))
   },
+  async roads(p, t) {
+    await p.getByRole('button', { name: 'New game' }).click()
+    await answer(p, 'Road game')
+    await until(p, PAUSED)
+    for (const item of ['Race track', 'Street lamps', 'Arcade car']) {
+      await p.getByRole('button', { name: 'Add', exact: true }).click()
+      await p.locator('.add button', { hasText: new RegExp(`^${item}$`) }).click()
+    }
+    const last = "s.project.scenes[0].objects.find(o => o.road)"
+    await state(p, `(s, z) => z.store.setState({ selected: [${last}.id] })`)
+    const box = p.locator('.field.tall textarea').first()
+    await box.fill('-50, 1, 45\n10, 1, 48, 16\n52, 1, 30\n0, 1, -40')
+    await box.blur()
+    t('points can be typed', await state(p, `s => { const q = ${last}.road.points; return q.length === 4 && q[1][3] === 16 && q[3][2] === -40 }`))
+    await state(p, '(s, z) => { z.host.running = true }')
+    await p.getByRole('button', { name: 'Play', exact: true }).click()
+    await until(p, "(s, z) => z.host.command('state').time > 1.5")
+    t('it plays without errors', !(await bad(p)).length, await bad(p))
+  },
   async animation(p, t) {
     await p.getByRole('button', { name: 'New game' }).click()
     await answer(p, 'Moving things')
