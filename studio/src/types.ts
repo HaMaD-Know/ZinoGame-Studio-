@@ -42,6 +42,26 @@ export interface Scene { id: string; name: string; env: Record<string, unknown>;
 export interface Script { id: string; name: string; mode: 'blocks' | 'cpp'; code: string; blocks?: unknown }
 export interface Asset { id: string; name: string; type: 'model' | 'image' | 'sound'; data: string; anims?: string[]; size?: V3 }
 export interface ShaderDoc { id: string; name: string; code: string }
+/** One thing on a screen. Places are in units: the shorter side of the display is always 720. See engine/runtime/screens.h. */
+export type UiType = 'text' | 'button' | 'image' | 'bar' | 'dial' | 'panel' | 'switch' | 'slider'
+export interface UiItem {
+  id: string
+  name: string
+  type: UiType
+  x: number
+  y: number
+  w: number
+  h: number
+  pin: string            // t or b and l or r; c in the middle
+  fixed?: boolean        // the pin was chosen by hand
+  role?: string          // which part of a style it wears
+  carry?: boolean        // boxes take along what lies on them
+  text?: string
+  do?: string
+  to?: string
+  [more: string]: unknown
+}
+export interface UiScreen { id: string; name: string; when?: 'open' | 'start' | 'win' | 'lose'; key?: string; scene?: string; pause?: boolean; back?: string; anim?: string; stagger?: number; items: UiItem[] }
 export interface Project {
   name: string
   startScene: string
@@ -49,7 +69,8 @@ export interface Project {
   scripts: Script[]
   assets: Asset[]
   shaders: ShaderDoc[]
-  settings: { music?: string; musicVolume?: number; orientation?: string; app?: { id: string; version: string; build: number; orientation: 'any' | 'landscape' | 'portrait'; icon?: string } }
+  screens?: UiScreen[]
+  settings: { uiStyle?: string; music?: string; musicVolume?: number; orientation?: string; app?: { id: string; version: string; build: number; orientation: 'any' | 'landscape' | 'portrait'; icon?: string } }
 }
 export interface LogLine { kind: 'info' | 'warn' | 'error'; text: string; script?: string; line?: number; n: number }
 export interface Problem { line: number; col: number; text: string }

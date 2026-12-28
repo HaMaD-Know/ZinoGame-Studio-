@@ -2,7 +2,7 @@
 import type { AppOptions } from './apps'
 import { shell } from './shell'
 import type { Asset, Project } from './types'
-import { edit, host, openProject, toast, uid, useStudio } from './store'
+import { edit, host, openProject, toast, uid, showScreens, useStudio } from './store'
 
 const readUrl = (f: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => no(r.error); r.readAsDataURL(f) })
 /** Large pictures are scaled down: 2048 pixels is plenty for a texture and keeps projects small. */
@@ -39,7 +39,7 @@ export async function importFiles(files: File[]) {
 /** Projects from disk or elsewhere are checked before they replace anything. */
 export function checkProject(p: Partial<Project>): Project {
   if (!p || typeof p !== 'object' || !Array.isArray(p.scenes) || !p.scenes.length || p.scenes.some((s) => !s?.id || !Array.isArray(s.objects))) throw new Error('This is not a Zino project')
-  return { name: String(p.name ?? 'Game'), startScene: String(p.startScene ?? p.scenes[0].id), scenes: p.scenes.map((s) => ({ ...s, name: s.name ?? s.id, env: s.env ?? {} })), scripts: p.scripts ?? [], assets: p.assets ?? [], shaders: p.shaders ?? [], settings: p.settings ?? {} }
+  return { name: String(p.name ?? 'Game'), startScene: String(p.startScene ?? p.scenes[0].id), scenes: p.scenes.map((s) => ({ ...s, name: s.name ?? s.id, env: s.env ?? {} })), scripts: p.scripts ?? [], assets: p.assets ?? [], shaders: p.shaders ?? [], ...(Array.isArray(p.screens) && { screens: p.screens.map((s) => ({ ...s, items: s.items ?? [] })) }), settings: p.settings ?? {} }
 }
 
 interface Claude { use(name: string): Promise<{ save(o: { filename: string; data: Blob }): Promise<unknown> } | null> }
@@ -104,12 +104,14 @@ async function square(from: Blob | HTMLCanvasElement, size: number) {
 /** The 3D view without grid, handles and outlines. */
 export function cleanView() {
   const h = host!, c = document.createElement('canvas')
+  h.command('screens', { show: '' })
   h.command('clean', { on: true })
   for (let i = 0; i < 4; i++) h.m._zino_frame(0.0005)  // the drawing is only readable in the same task
   c.width = h.canvas.width
   c.height = h.canvas.height
   c.getContext('2d')!.drawImage(h.canvas, 0, 0)
   h.command('clean', { on: false })
+  showScreens()
   return c
 }
 const iconOf = async (p: Project) => (p.settings.app?.icon ? await (await fetch(p.settings.app.icon)).blob() : cleanView())

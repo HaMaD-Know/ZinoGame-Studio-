@@ -19,7 +19,7 @@ export interface Def {
 }
 export const CATEGORIES: [string, string][] = [
   ['Events', '#d99000'], ['Motion', '#3f7fe0'], ['Physics', '#0f97a8'], ['Looks', '#a058d6'], ['Sound', '#c94f9b'], ['Control', '#d9701f'],
-  ['Sensing', '#2a93c9'], ['Objects', '#c2453e'], ['Game', '#c28a12'], ['Camera', '#5f6ad1'], ['World', '#2f9d6a'], ['Math', '#3f9a3f'], ['Text', '#4b8f7a'], ['Variables', '#e0622a'], ['Functions', '#b5446e'],
+  ['Sensing', '#2a93c9'], ['Objects', '#c2453e'], ['Game', '#c28a12'], ['Screens', '#0e8f8f'], ['Camera', '#5f6ad1'], ['World', '#2f9d6a'], ['Math', '#3f9a3f'], ['Text', '#4b8f7a'], ['Variables', '#e0622a'], ['Functions', '#b5446e'],
 ]
 export const CHOICES: Record<string, string[]> = {
   key: ['space', 'left', 'right', 'up', 'down', 'enter', 'shift', 'mouse', ...'abcdefghijklmnopqrstuvwxyz0123456789'],
@@ -163,6 +163,31 @@ b('load_scene', 'Game', 'end', 'go to scene {s:scene=Main}', 'loadScene($s);', '
 b('restart', 'Game', 'end', 'restart this scene', 'restart();', '')
 b('save', 'Game', 'do', 'remember {v:num=0} as {n:menu_text=best}', 'save("$n", $v);', 'Still there the next time the game is opened')
 b('load', 'Game', 'num', 'remembered {n:menu_text=best}', 'load("$n")', '0 if there is none yet')
+
+b('set_game', 'Game', 'do', 'set game value {n:menu_text=lives} to {v:num=3}', 'setShared("$n", $v);', 'A number that every script and every screen can see')
+b('change_game', 'Game', 'do', 'change game value {n:menu_text=lives} by {v:num=-1}', 'changeShared("$n", $v);', 'Bars and texts on your screens follow by themselves')
+b('game_value', 'Game', 'num', 'game value {n:menu_text=lives}', 'shared("$n")', 'Also what a slider or switch has set')
+
+// ---- screens from the UI tab
+b('on_button', 'Screens', 'hat', 'when button {n:uiitem} is clicked', 'button $n', 'Also runs while a menu makes the game wait')
+b('on_change', 'Screens', 'hat', 'when {n:uiitem} is changed', 'change $n', 'Runs when the player moves a slider or flips a switch')
+b('on_screen', 'Screens', 'hat', 'when screen {n:uiscreen} opens', 'screen $n', '')
+b('show_screen', 'Screens', 'do', 'open screen {n:uiscreen}', 'showScreen($n);', '')
+b('hide_screen', 'Screens', 'do', 'close screen {n:uiscreen}', 'hideScreen($n);', '')
+b('hide_top', 'Screens', 'do', 'close the menu on top', 'hideScreen();', '')
+b('screen_open', 'Screens', 'bool', 'is screen {n:uiscreen} open?', 'screenOpen($n)', '')
+b('ui_text', 'Screens', 'do', 'set the words of {n:uiitem} to {t:any=Hello}', 'setUiText($n, $t);', '')
+b('ui_set', 'Screens', 'do', 'set {n:uiitem} to {v:num=1}', 'setUiValue($n, $v);', 'Moves a bar, dial, slider or switch')
+b('ui_value', 'Screens', 'num', 'value of {n:uiitem}', 'uiValue($n)', 'Switches are 0 or 1')
+b('ui_show', 'Screens', 'do', 'show {n:uiitem}', 'showUi($n);', '')
+b('ui_hide', 'Screens', 'do', 'hide {n:uiitem}', 'showUi($n, false);', '')
+b('ui_on', 'Screens', 'do', 'let {n:uiitem} be used', 'enableUi($n);', '')
+b('ui_off', 'Screens', 'do', 'grey out {n:uiitem}', 'enableUi($n, false);', 'It can not be used until you let it')
+b('ui_color', 'Screens', 'do', 'colour {n:uiitem} {c:color=#ff6a2b}', 'setUiColor($n, $c);', '')
+b('ui_picture', 'Screens', 'do', 'show picture {p:picture} in {n:uiitem}', 'setUiPicture($n, $p);', 'One of your imported pictures')
+b('ui_move', 'Screens', 'do', 'move {n:uiitem} to x {x:num=0} y {y:num=0}', 'moveUi($n, $x, $y);', 'Measured from where it is pinned')
+b('ui_animate', 'Screens', 'do', 'make {n:uiitem} {a:menu:pop|shake|jump|flash}', 'animateUi($n, "$a");', '')
+b('go_start', 'Screens', 'end', 'back to the start of the game', 'goToStart();', 'The first scene, with the screens that open there')
 
 // ---- camera
 b('camera_view', 'Camera', 'do', 'use {v:menu:third|first|top|side} person camera', 'cameraView("$v");', '')

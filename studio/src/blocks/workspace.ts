@@ -6,7 +6,7 @@ import { isValue, type BlocksState } from './gen.ts'
 import { mk, shadowOf } from './make.ts'
 
 /** What drop-downs offer that depends on the open project. */
-export const context = { objects: () => [] as string[], scenes: () => [] as string[], sounds: () => [] as string[], anims: () => [] as string[] }
+export const context = { objects: () => [] as string[], scenes: () => [] as string[], sounds: () => [] as string[], pictures: () => [] as string[], screens: () => [] as string[], items: (_types?: string[]) => [] as string[], anims: () => [] as string[] }
 type Option = [string, string]
 const nice = (s: string) => s.replace(/(\D)(\d)$/, '$1 $2')
 const objectLabel = (v: string) => ({ self: 'this object', player: 'the player', other: 'the other one' })[v] ?? v.replace(/^=/, '')
@@ -70,6 +70,7 @@ function functionsIn(ws: Blockly.Workspace | null): Option[] {
 }
 function makeField(s: Slot, block: Blockly.Block): Blockly.Field {
   const list = (l: () => string[], label = nice): Choice => new Choice(() => l().map((v) => [label(v), v]), label, s.def)
+  const first = (l: () => string[]) => new Choice(() => l().map((v): Option => [v, v]), String, s.def || (l()[0] ?? ''))
   if (s.kind === 'number') return new Blockly.FieldNumber(s.def)
   if (s.kind === 'words' || s.kind === 'menu_text') return new Blockly.FieldTextInput(s.def)
   if (s.kind.startsWith('menu:')) return new Blockly.FieldDropdown(s.kind.slice(5).split('|').map((v): Option => [v, v]))
@@ -79,6 +80,9 @@ function makeField(s: Slot, block: Blockly.Block): Blockly.Field {
     case 'object': return list(() => ['self', 'player', 'other', ...context.objects().map((n) => '=' + n)], objectLabel)
     case 'name': return list(context.objects, String)
     case 'scene': return list(context.scenes, String)
+    case 'picture': return first(context.pictures)
+    case 'uiscreen': return first(context.screens)
+    case 'uiitem': { const only = ({ on_button: ['button'], on_change: ['switch', 'slider'], ui_value: ['switch', 'slider', 'bar', 'dial'], ui_set: ['switch', 'slider', 'bar', 'dial'] } as Record<string, string[]>)[block.type]; return first(() => context.items(only)) }
     case 'sound': return list(() => [...context.sounds(), ...CHOICES.sound])
     case 'anim': return list(() => [...new Set([...context.anims(), ...CHOICES.anim])], (v) => (CHOICES.anim.includes(v) ? nice(v) : v))
     case 'func': return new Choice(() => functionsIn(block.workspace), String, '')
@@ -131,7 +135,7 @@ const theme = Blockly.Theme.defineTheme('zino', {
 
 const TYPES: [string, string][] = [['num', 'number'], ['text', 'text'], ['obj', 'object'], ['list', 'list']]
 const clean = (b: object) => JSON.parse(JSON.stringify(b, (k, v) => (k === 'id' ? undefined : v)))
-const entry = (type: string) => { const { type: t, fields, inputs } = clean(mk(type)); const d = DEFS.find((k) => k.type === type)!; for (const s of d.slots) if (s.kind.startsWith('var:')) delete fields[s.name]; return { kind: 'block', type: t, fields, inputs } }
+const entry = (type: string) => { const { type: t, fields, inputs } = clean(mk(type)); const d = DEFS.find((k) => k.type === type)!; for (const s of d.slots) if (s.kind.startsWith('var:') || ['uiitem', 'uiscreen', 'picture'].includes(s.kind)) delete fields[s.name]; return { kind: 'block', type: t, fields, inputs } }
 function variables(ws: Blockly.WorkspaceSvg): object[] {
   const out: object[] = []
   for (const [t, label] of TYPES) out.push({ kind: 'button', text: `New ${label}`, callbackkey: 'new_' + t })

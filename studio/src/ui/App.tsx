@@ -12,12 +12,16 @@ import { Icon } from './Icon'
 import { Inspector } from './Inspector'
 import { Add, clipboardKeys, Console, Objects } from './Panels'
 import { closePhoto, openPhoto, Photo } from './Photo'
+import { AddToScreen, ScreenInspector, Screens, Stage } from './ScreenEditor'
 import { Start } from './Start'
 import { Timeline } from './Timeline'
 import { close as closeTimeline, useTimeline } from '../timeline'
 
 const TOOLS: [Tool, string, string][] = [['select', 'Select', 'Q'], ['move', 'Move', 'W'], ['rotate', 'Rotate', 'E'], ['scale', 'Size', 'R']]
 const typing = () => { const e = document.activeElement; return !!e && (e.matches('input:not([type=range]):not([type=checkbox]), textarea, select, [contenteditable=true], .cm-content') || !!e.closest('.blocks, dialog')) }
+
+/** Games with their own pause screen get the Escape key; Stop is still at the top. */
+const usesEscape = (p: State['project']) => !!p.screens?.some((s) => s.key === 'escape')
 
 export function App() {
   const { projectId, view, playing, panel, ready, toast, photo } = useStudio()
@@ -50,7 +54,7 @@ export function App() {
       if (cmd && k === 's') { e.preventDefault(); void saveNow(true).then(() => useStudio.setState({ toast: { text: 'Saved', n: -1 } })); setTimeout(() => useStudio.setState((t) => (t.toast?.n === -1 ? { toast: null } : t)), 1500); return }
       if (cmd && k === 'enter') { e.preventDefault(); s.playing ? stop() : play(); return }
       if (s.photo) { if (k === 'escape') closePhoto(); return }
-      if (s.playing) { if (k === 'escape' && !document.pointerLockElement) stop(); return }
+      if (s.playing) { if (k === 'escape' && !document.pointerLockElement && !usesEscape(s.project)) stop(); return }
       if (typing() || s.view !== 'world') return
       if (cmd) {
         if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo() } else if (k === 'y') { e.preventDefault(); redo() }
@@ -69,7 +73,7 @@ export function App() {
   }, [])
   const errors = useStudio((s) => s.logs.filter((l) => l.kind === 'error').length)
   return (
-    <div className={`app ${view} ${playing ? 'playing' : ''} ${projectId ? '' : 'home'}`} data-panel={panel ?? ''} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }} onDrop={(e) => { if (e.dataTransfer.files.length && projectId) { e.preventDefault(); void importFiles([...e.dataTransfer.files]) } }}>
+    <div className={`app ${view === 'ui' && playing ? 'world' : view} ${playing ? 'playing' : ''} ${projectId ? '' : 'home'}`} data-panel={panel ?? ''} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }} onDrop={(e) => { if (e.dataTransfer.files.length && projectId) { e.preventDefault(); void importFiles([...e.dataTransfer.files]) } }}>
       {projectId && <Top />}
       {projectId && view === 'world' && (
         <aside className="left">
@@ -77,21 +81,34 @@ export function App() {
           {(panel === 'add' ? 'add' : panel === 'objects' ? 'objects' : left) === 'add' ? <Add /> : <Objects />}
         </aside>
       )}
+      {projectId && view === 'ui' && (
+        <aside className="left">
+          <div className="seg tabs" role="group" aria-label="Left panel"><button aria-pressed={left === 'objects'} onClick={() => setLeft('objects')}>Screens</button><button aria-pressed={left === 'add'} onClick={() => setLeft('add')}>Add</button></div>
+          {(panel === 'add' ? 'add' : panel === 'objects' ? 'objects' : left) === 'add' ? <AddToScreen /> : <Screens />}
+        </aside>
+      )}
       {projectId && view === 'code' && <><aside className="left"><Files /></aside><main className="editor"><CodeEditorGate><FileEditor /></CodeEditorGate></main></>}
       <div className="viewport" ref={box}>
         <canvas ref={canvas} id="zino-view" aria-label="Scene" />
         {projectId && ready && !playing && view === 'world' && !photo && <Tools />}
+        {projectId && ready && !playing && view === 'ui' && <Stage />}
         {projectId && ready && photo && <Photo />}
         {playing && !photo && <div className="playbar"><button onClick={stop}><Icon name="stop" size={18} />Stop</button><button aria-label="Pause" title="Pause" onClick={pause}><PauseIcon /></button><button aria-label="Full screen" title="Full screen" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : box.current!.requestFullscreen?.())?.catch(() => {})}><Icon name="full" size={18} /></button><button aria-label="Photo" title="Take a photo" onClick={openPhoto}><Icon name="photo" size={18} /></button></div>}
       </div>
-      {projectId && <aside className="right">{view === 'world' ? <Inspector /> : <Side />}</aside>}
+      {projectId && <aside className="right">{view === 'world' ? <Inspector /> : view === 'ui' ? <ScreenInspector /> : <Side />}</aside>}
       {projectId && <Bottom errors={errors} />}
-      {projectId && <nav className="phone">{([['objects', 'list', 'Objects'], ['add', 'plus', 'Add'], ['inspect', 'tune', 'Change'], ['code', 'blocks', 'Code'], ['console', 'console', 'Console']] as [Panel, string, string][]).map(([p, i, l]) => <button key={l} aria-pressed={panel === p} onClick={() => useStudio.setState((s: State) => ({ panel: s.panel === p ? null : p, view: p === 'code' && s.panel !== p ? 'code' : 'world' }))}><Icon name={i} /><span>{l}</span>{p === 'console' && errors > 0 && <i />}</button>)}</nav>}
+      {projectId && <PhoneBar errors={errors} />}
       {!projectId && <Start />}
       {toast && <div className="toast" role="status">{toast.text}</div>}
       <Questions />
     </div>
   )
+}
+const PANELS: [Exclude<Panel, null> | 'ui', string, string][] = [['objects', 'list', 'Objects'], ['add', 'plus', 'Add'], ['inspect', 'tune', 'Change'], ['ui', 'screen', 'UI'], ['code', 'blocks', 'Code'], ['console', 'console', 'Console']]
+function PhoneBar({ errors }: { errors: number }) {
+  const view = useStudio((s) => s.view), panel = useStudio((s) => s.panel)
+  const open = (p: (typeof PANELS)[number][0]) => useStudio.setState((s: State) => p === 'ui' ? { view: s.view === 'ui' ? 'world' : 'ui', panel: null } : { panel: s.panel === p ? null : p, view: s.view === 'ui' && p !== 'code' ? 'ui' : p === 'code' && s.panel !== p ? 'code' : 'world' })
+  return <nav className="phone">{PANELS.map(([p, i, l]) => <button key={l} aria-pressed={p === 'ui' ? view === 'ui' : panel === p} onClick={() => open(p)}><Icon name={i} /><span>{p === 'objects' && view === 'ui' ? 'Screens' : l}</span>{p === 'console' && errors > 0 && <i />}</button>)}</nav>
 }
 function PauseIcon() { const on = useStudio((s) => s.paused); return <Icon name={on ? 'play' : 'pause'} size={18} /> }
 
@@ -120,7 +137,7 @@ function Top() {
       <span className="gap" />
       <button aria-label="Undo" title="Undo" disabled={playing || (!inFile && !past.length)} onClick={() => (inFile && fileHistory.undo ? fileHistory.undo() : undo())}><Icon name="undo" /></button>
       <button aria-label="Redo" title="Redo" disabled={playing || (!inFile && !future.length)} onClick={() => (inFile && fileHistory.redo ? fileHistory.redo() : redo())}><Icon name="redo" /></button>
-      <div className="seg views" role="group" aria-label="View"><button aria-pressed={view === 'world'} onClick={() => useStudio.setState({ view: 'world' })}><Icon name="world" size={18} />World</button><button aria-pressed={view === 'code'} onClick={() => useStudio.setState({ view: 'code' })}><Icon name="blocks" size={18} />Code</button></div>
+      <div className="seg views" role="group" aria-label="View"><button aria-pressed={view === 'world'} onClick={() => useStudio.setState({ view: 'world' })}><Icon name="world" size={18} />World</button><button aria-pressed={view === 'ui'} onClick={() => useStudio.setState({ view: 'ui' })}><Icon name="screen" size={18} />UI</button><button aria-pressed={view === 'code'} onClick={() => useStudio.setState({ view: 'code' })}><Icon name="blocks" size={18} />Code</button></div>
     </header>
   )
 }

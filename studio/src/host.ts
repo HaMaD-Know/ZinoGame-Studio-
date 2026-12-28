@@ -63,7 +63,10 @@ export class Host {
   }
   load(project: object) { this.str('_zino_load', JSON.stringify(project)) }
   play() { this.m._zino_play(); this.playing = true; this.resumeAudio() }
-  stop() { this.m._zino_stop(); this.playing = false; if (document.pointerLockElement) document.exitPointerLock() }
+  stop() { this.m._zino_stop(); this.playing = false; if (document.pointerLockElement) { this.letGo = true; document.exitPointerLock() } }
+  /** The mouse was let go by the game, not with the Escape key. */
+  private letGo = false
+  private freed = 0
   quality(q: number) { this.m._zino_quality(q) }
   api(): string { return this.m.UTF8ToString(this.m._zino_api()) }
   header(): string { return this.m.UTF8ToString(this.m._zino_header()) }
@@ -135,7 +138,7 @@ export class Host {
     this.m._zino_frame(dt)
     const e = this.events()
     if (e.length) this.onEvents(e)
-    if (document.pointerLockElement === this.canvas && !this.m._zino_wants_mouse()) document.exitPointerLock()
+    if (document.pointerLockElement === this.canvas && !this.m._zino_wants_mouse()) { this.letGo = true; document.exitPointerLock() }
     this.onFrame(dt)
   }
   private gamepad() {
@@ -178,9 +181,15 @@ export class Host {
       // a trackpad scrolls in both directions and pinches with ctrl; a mouse wheel zooms
       this.m._zino_wheel(e.deltaX * k, e.deltaY * k, e.ctrlKey || e.deltaMode === 1 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50) ? 1 : 0)
     }, { passive: false })
+    // browsers keep the Escape key that frees the mouse to themselves, but the game wants it for its pause menu
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement) { this.letGo = false; return }
+      if (this.playing && !this.letGo) { this.freed = performance.now(); this.key('escape', true); this.key('escape', false) }
+      this.letGo = false
+    })
     addEventListener('keydown', (e) => {
       const k = keyName(e)
-      if (!k || e.repeat || !this.keyboard(e)) return
+      if (!k || e.repeat || !this.keyboard(e) || (k === 'escape' && performance.now() - this.freed < 200)) return
       if (this.playing && [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key)) e.preventDefault()
       this.held.add(k)
       this.key(k, true)

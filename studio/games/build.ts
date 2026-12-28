@@ -6,12 +6,14 @@ import { fileURLToPath } from 'node:url'
 import { blockScript, SCRIPTS, type NewObj } from '../src/catalog.ts'
 import { mk, program } from '../src/blocks/make.ts'
 import type { Project, Script, V3 } from '../src/types.ts'
+import { withScreens } from '../src/ready.ts'
 import { rush } from './rush/build.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..'), player = join(root, 'build/native/zino_player')
 class Game {
   objects: any[] = []
   scripts: Script[] = []
+  screens: Project['screens']
   name: string
   env: object
   settings: Project['settings']
@@ -25,7 +27,7 @@ class Game {
   blocks(name: string, make = SCRIPTS[name]) { this.scripts.push(blockScript('s' + (this.scripts.length + 1), name, make())) }
   cpp(name: string, code: string) { this.scripts.push({ id: 's' + (this.scripts.length + 1), name, mode: 'cpp', code: '#include "zino.h"\n' + code }) }
   write(file: string, shaders: Project['shaders'] = []) {
-    const p: Project = { name: this.name, startScene: 'main', scenes: [{ id: 'main', name: 'Main', env: this.env as Record<string, unknown>, objects: this.objects }], scripts: this.scripts, assets: [], shaders, settings: this.settings }
+    const p: Project = { name: this.name, startScene: 'main', scenes: [{ id: 'main', name: 'Main', env: this.env as Record<string, unknown>, objects: this.objects }], scripts: this.scripts, assets: [], shaders, settings: this.settings, ...(this.screens && { screens: this.screens }) }
     mkdirSync(join(root, 'games'), { recursive: true })
     const to = join(root, 'games', file + '.zino'), low = this.objects.filter((o) => o.ground !== undefined)
     writeFileSync(to, JSON.stringify(p))
@@ -325,9 +327,9 @@ void onCollision(Object other) {
 {
   const g = new Game('Neon Climb', { time: 23.4, clouds: 0.12, exposure: 1.1, ambient: 2.2, sun: 2, bloom: 0.1, fog: 0.012, fogColor: '#7a5cff', fogBase: -14, fogFalloff: 0.09, saturation: 1.15, vignette: 0.45 }, { music: 'space', musicVolume: 0.4 })
   g.blocks('Climber', () => program(
-    [mk('on_start'), mk('message', { t: 'Reach the portal!', s: 3 }), mk('var_set_num', { v: 'falls', x: 0 }), mk('label', { n: 'Falls', v: 0 })],
+    [mk('on_start'), mk('message', { t: 'Reach the portal!', s: 3 }), mk('var_set_num', { v: 'falls', x: 0 }), mk('set_game', { n: 'falls', v: 0 })],
     [mk('on_touch', { who: 'tag', tag: 'checkpoint' }), mk('if', { c: mk('not', { a: mk('compare', { a: mk('value_of', { n: 'used', o: 'other' }), op: '=', b: 1 }) }), body: [mk('set_value', { n: 'used', o: 'other', v: 1 }), mk('var_set_obj', { v: 'checkpoint', x: mk('object', { v: 'other' }) }), mk('set_color', { o: 'other', c: '#37ff9c' }), mk('set_glow', { o: 'other', g: 5 }), mk('play_sound', { s: 'powerup' })] })],
-    [mk('on_update'), mk('if', { c: mk('compare', { a: mk('coord', { a: 'y', v: mk('position') }), op: '<', b: mk('arith', { a: mk('coord', { a: 'y', v: mk('position', { o: mk('var_obj', { v: 'checkpoint' }) }) }), op: '-', b: 9 }) }), body: [mk('var_change', { v: 'falls', x: 1 }), mk('label', { n: 'Falls', v: mk('var_num', { v: 'falls' }) }), mk('play_sound', { s: 'whoosh' }), mk('set_velocity', { v: [0, 0, 0] }), mk('go_to', { p: mk('vec_add', { a: mk('position', { o: mk('var_obj', { v: 'checkpoint' }) }), b: [0, 1, 0] }) })] })]))
+    [mk('on_update'), mk('if', { c: mk('compare', { a: mk('coord', { a: 'y', v: mk('position') }), op: '<', b: mk('arith', { a: mk('coord', { a: 'y', v: mk('position', { o: mk('var_obj', { v: 'checkpoint' }) }) }), op: '-', b: 9 }) }), body: [mk('var_change', { v: 'falls', x: 1 }), mk('set_game', { n: 'falls', v: mk('var_num', { v: 'falls' }) }), mk('play_sound', { s: 'whoosh' }), mk('set_velocity', { v: [0, 0, 0] }), mk('go_to', { p: mk('vec_add', { a: mk('position', { o: mk('var_obj', { v: 'checkpoint' }) }), b: [0, 1, 0] }) })] })]))
   g.blocks('Slider', () => program([mk('on_start'), mk('forever', { body: [mk('glide_by', { p: [5, 0, 0], t: 2.2 }), mk('glide_by', { p: [-5, 0, 0], t: 2.2 })] })]))
   g.blocks('Lift', () => program([mk('on_start'), mk('forever', { body: [mk('glide_by', { p: [0, 5, 0], t: 2.5 }), mk('wait', { t: 1 }), mk('glide_by', { p: [0, -5, 0], t: 2.5 }), mk('wait', { t: 1 })] })]))
   g.blocks('Spinner', () => program([mk('on_update'), mk('turn', { a: mk('arith', { a: 70, op: '×', b: mk('dt') }) })]))
@@ -363,6 +365,13 @@ void onCollision(Object other) {
   let r = 7
   const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647)
   for (let i = 0; i < 46; i++) { const a = rnd() * 6.283, d = 48 + rnd() * 90, h = 20 + rnd() * 55, c = pal[i % 5], id = g.add(`Tower ${i + 1}`, { shape: 'cube', scale: [5 + rnd() * 7, h, 5 + rnd() * 7], rot: [0, Math.round(rnd() * 90), 0], mat: { color: '#1b1730', roughness: 0.4, metallic: 0.3 } }, [+(Math.sin(a) * d + 6).toFixed(1), +(h / 2 - 45 + rnd() * 12).toFixed(1), +(Math.cos(a) * d - 15).toFixed(1)]); g.add(`Tower light ${i + 1}`, { parent: id, shape: 'cube', shadow: false, scale: [1.02, 0.006, 1.02], mat: { color: c, emissive: c, glow: 7 } }, [0, +(0.2 + rnd() * 0.28).toFixed(2), 0]) }
+  // its menus come from the UI tab
+  g.settings = { ...g.settings, uiStyle: 'neon' }
+  g.screens = withScreens({ name: g.name, startScene: 'main', scenes: [], scripts: [], assets: [], shaders: [], settings: g.settings }, ['menu', 'display', 'pause', 'settings', 'win'])[0].screens!
+  for (const s of g.screens) {
+    s.items = s.items.filter((i) => i.name !== 'Best')
+    for (const i of s.items) if (i.name === 'Score') Object.assign(i, { name: 'Falls', text: 'Falls: {falls}', icon: 'down', w: 300 }); else if (i.name === 'Points') Object.assign(i, { name: 'Your time', text: '{time:time}   {falls} falls', icon: 'clock', w: 700 })
+  }
   g.write('obby', [{ id: 'portal', name: 'Portal', code: `// A ring of moving light
 void surface(SurfaceIn i, inout Surface s) {
   float a = atan(i.localPos.z, i.localPos.x);

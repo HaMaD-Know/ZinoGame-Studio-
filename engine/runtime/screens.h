@@ -94,6 +94,7 @@ class Screens {
   std::vector<Event> events_;
   std::vector<UIScreen> source_;
   std::vector<std::string> uses_;
+  std::map<std::string, float> first_;
   std::pair<int, int> hover_{-1, -1};
 };
 }  // namespace zino

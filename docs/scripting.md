@@ -33,6 +33,9 @@ Write any of these functions and the engine calls them.
 | `void onClick()` | The object is clicked or tapped |
 | `void onMessage(string message)` | Another script called `broadcast` or `send` |
 | `void onDestroy()` | Just before the object disappears |
+| `void onButton(string name)` | A button of a screen is clicked |
+| `void onChange(string name, float value)` | A slider or switch of a screen is moved |
+| `void onScreen(string name)` | A screen opens |
 
 ## Waiting
 
@@ -48,6 +51,31 @@ void start() {
   }
 }
 ```
+
+## Screens
+
+Menus and displays are made in the **UI** tab of the Studio. Most of a menu needs no script: every button can open or close a screen, start again, go to a scene or hold a key down. For the rest, scripts call screens and the things on them by name:
+
+```cpp
+void onButton(string name) {
+  if (name == "Buy") {
+    changeShared("coins", -10);
+    setUiText("Shop title", "Thank you!");
+    animateUi("Shop title", "pop");       // pop, shake, jump, flash
+    enableUi("Buy", shared("coins") >= 10);
+  }
+}
+
+void onChange(string name, float value) {
+  if (name == "Hard") setShared("hard", value);   // switches are 0 or 1
+}
+```
+
+`showScreen("Shop")` and `hideScreen("Shop")` open and close, `hideScreen()` closes the menu on top, `goToStart()` returns to the first scene and its main menu. `win` and `lose` open the screens made for them.
+
+Words can hold values in curly brackets: `{score}`, `{time}`, `{speed}`, `{title}` (the words given to `win` or `lose`), `{scene}`, and any value set with `setShared` or kept with `save`, for example `{lives}`. `{time:lap}` writes 1:23.45, `{health:%}` a percentage and `{speed:1}` one decimal. Bars and dials follow a value the same way, so `changeShared("lives", -1)` is all a row of hearts needs.
+
+A screen can make the game wait. Then `update` and `wait` stand still, but `onButton`, `onChange` and `onScreen` still run.
 
 ## Animations
 

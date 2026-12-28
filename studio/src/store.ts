@@ -1,4 +1,5 @@
 /** The document, undo history and everything the interface shows. Changes to the document flow to the engine from here. */
+import { freeName, uid } from './ready'
 import { create } from 'zustand'
 import type { ApiFn, Asset, LogLine, Obj, Problem, Project, Scene, Script, V3 } from './types'
 import type { NewObj, Item } from './catalog'
@@ -17,7 +18,9 @@ export interface State {
   past: Snap[]
   future: Snap[]
   live: Record<number, { pos: V3; rot: V3; scale: V3 }>
-  view: 'world' | 'code'
+  view: 'world' | 'code' | 'ui'
+  screenId: string  // the screen in the UI tab
+  picked: string[]  // its selected items
   file: string  // open script or shader
   tool: Tool
   snap: boolean
@@ -38,16 +41,16 @@ export interface State {
   jump: { file: string; line: number; n: number } | null
   photo: boolean
 }
-export const uid = () => Math.random().toString(36).slice(2, 9)
 export const emptyProject = (): Project => ({ name: 'My game', startScene: 'main', scenes: [{ id: 'main', name: 'Main', env: {}, objects: [] }], scripts: [], assets: [], shaders: [], settings: {} })
 
 export const useStudio = create<State>(() => ({
-  project: emptyProject(), projectId: '', sceneId: 'main', selected: [], past: [], future: [], live: {}, view: 'world', file: '', tool: 'move', snap: recall('snap', false), grid: true,
+  project: emptyProject(), projectId: '', sceneId: 'main', selected: [], past: [], future: [], live: {}, view: 'world', screenId: '', picked: [], file: '', tool: 'move', snap: recall('snap', false), grid: true,
   brush: { mode: 0, size: 8, power: 0.5 }, playing: false, paused: false, logs: [], problems: {}, api: [], names: {}, quality: 1, ready: false, failure: '', saved: 'saved', toast: null, panel: null, jump: null, photo: false,
 }))
 const get = useStudio.getState, set = useStudio.setState
 export const sceneOf = (s: { project: Project; sceneId: string }): Scene => s.project.scenes.find((c) => c.id === s.sceneId) ?? s.project.scenes[0]
 export const scene = () => sceneOf(get())
+export const screenOf = (s: { project: Project; screenId: string }) => s.project.screens?.find((k) => k.id === s.screenId) ?? s.project.screens?.[0]
 export const objectsById = (s: Scene) => new Map(s.objects.map((o) => [o.id, o]))
 let toastN = 0
 export const toast = (text: string) => { const n = ++toastN; set({ toast: { text, n } }); setTimeout(() => { if (get().toast?.n === n) set({ toast: null }) }, 3200) }
@@ -57,7 +60,7 @@ export let host: Host | undefined
 /** The timeline listens in: while it is open, moving things makes keys instead of moving them for good. */
 export const hooks: { transform?: (e: EngineEvent) => boolean; limb?: (bone: string) => void; synced?: () => void } = {}
 const sent = new Set<Asset>()
-const strip = (p: Project, start: string) => ({ ...p, startScene: start, assets: p.assets.map(({ data: _, ...a }) => a), scripts: p.scripts.map(({ blocks: _, ...s }) => s) })
+const strip = (p: Project, now: string) => ({ ...p, openScene: now, assets: p.assets.map(({ data: _, ...a }) => a), scripts: p.scripts.map(({ blocks: _, ...s }) => s) })
 function sendAssets(p: Project) {
   for (const a of sent) if (!p.assets.includes(a)) { host!.command('forget', { id: a.id }); sent.delete(a) }
   for (const a of p.assets) {
@@ -91,10 +94,17 @@ export function connect(h: Host) {
     if (s.grid !== old.grid) h.command('options', { grid: s.grid })
     if (s.brush !== old.brush) h.command('options', { brush: s.brush.mode, brushSize: s.brush.size, brushPower: s.brush.power })
     if (s.quality !== old.quality) { h.quality(s.quality); remember('quality', s.quality) }
+    if (s.project.screens !== old.project.screens || s.view !== old.view || s.screenId !== old.screenId || s.playing !== old.playing || s.projectId !== old.projectId) showScreens(s.project.screens !== old.project.screens)
     if (s.project !== old.project || s.sceneId !== old.sceneId) diff(s, old)
   })
   h.command('options', { snap: get().snap })
   syncAll()
+}
+/** The engine draws the screen that is open in the UI tab over the scene, without the editor's own lines. */
+export function showScreens(changed = false, replay = false) {
+  const s = get(), on = s.view === 'ui' && !s.playing
+  host?.command('screens', { ...(changed && !s.playing && { screens: s.project.screens ?? [] }), show: on ? screenOf(s)?.id ?? '' : '', replay })
+  host?.command('clean', { on })
 }
 let quiet = false  // set while storing a change that came from the engine itself
 function diff(s: State, old: State) {
@@ -168,7 +178,6 @@ function travel(from: 'past' | 'future') {
 export const undo = () => travel('past')
 export const redo = () => travel('future')
 
-const freeName = (names: Iterable<string>, base: string) => { const t = new Set(names); if (!t.has(base)) return base; const stem = base.replace(/ \d+$/, ''); let i = 2; while (t.has(`${stem} ${i}`)) i++; return `${stem} ${i}` }
 /** Puts something from the Add panel in front of the camera. */
 export function addItem(item: Item) {
   const c = scene()
@@ -266,12 +275,15 @@ function touch() {
 }
 export function picture(width = 480): string | undefined {
   if (!host) return
+  const s0 = get()
+  if (s0.view === 'ui' && !s0.playing) host.command('screens', { show: '' })
   const c = document.createElement('canvas'), k = host.canvas
   c.width = width
   c.height = Math.round((width * 9) / 16)
   host.command('clean', { on: true })
   host.m._zino_frame(0.0005)  // the drawing is only readable in the same task
-  host.command('clean', { on: false })
+  host.command('clean', { on: s0.view === 'ui' && !s0.playing })
+  if (s0.view === 'ui') showScreens()
   const scale = Math.max(c.width / k.width, c.height / k.height)
   c.getContext('2d')!.drawImage(k, (c.width - k.width * scale) / 2, (c.height - k.height * scale) / 2, k.width * scale, k.height * scale)
   return c.toDataURL('image/jpeg', 0.8)
@@ -289,8 +301,9 @@ export function openProject(p: Project, id = uid(), picture?: string) {
   if (get().playing) stop()
   thumb = picture
   const full: Project = { ...emptyProject(), ...p }
-  set({ project: full, projectId: id, sceneId: full.scenes.some((c) => c.id === full.startScene) ? full.startScene : full.scenes[0].id, selected: [], past: [], future: [], logs: [], problems: {}, view: 'world', file: full.scripts[0]?.id ?? '', panel: null, tool: 'move' })
+  set({ project: full, projectId: id, sceneId: full.scenes.some((c) => c.id === full.startScene) ? full.startScene : full.scenes[0].id, selected: [], past: [], future: [], logs: [], problems: {}, view: 'world', screenId: '', picked: [], file: full.scripts[0]?.id ?? '', panel: null, tool: 'move' })
   touch()
   setTimeout(() => host?.command('view', { side: 'home' }), 0)
 }
 export function closeProject() { void saveNow(true); if (get().playing) stop(); set({ projectId: '', photo: false }) }
+export { freeName, uid }

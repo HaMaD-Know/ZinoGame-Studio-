@@ -181,6 +181,9 @@ export function generate(state: BlocksState): Generated {
         put('}')
         break
       case 'on_key': guarded(handler('onKey', 'string key'), `key == ${quote(f('key'))}`); break
+      case 'on_button': guarded(handler('onButton', 'string name'), `name == ${quote(f('n'))}`); break
+      case 'on_change': guarded(handler('onChange', 'string name, float value'), `name == ${quote(f('n'))}`); break
+      case 'on_screen': guarded(handler('onScreen', 'string name'), `name == ${quote(f('n'))}`); break
       case 'on_message': guarded(handler('onMessage', 'string message'), `message == ${quote(f('m'))}`); break
       case 'on_touch': case 'on_leave': {
         const who = f('who'), tag = quote(f('tag')), end = t.type === 'on_leave'

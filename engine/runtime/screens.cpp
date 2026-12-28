@@ -119,6 +119,13 @@ int Screens::index(const std::string& n) const {
 bool Screens::here(const World& w, const UIScreen& s) const { return s.scene.empty() || s.scene == w.sceneId(); }
 void Screens::begin(World& w, bool first) {
   reset();
+  first_.clear();
+  for (auto& s : source_)  // game values begin as their bars, dials and switches show them
+    for (auto& i : s.items) {
+      float v = 0;
+      if (i.from.empty() || number(w, i.from, v)) continue;
+      w.shared[i.from] = first_[i.from] = i.value;
+    }
   for (auto when : {UIScreen::Start, UIScreen::First})
     if (when == UIScreen::Start || first) for (auto& s : source_) if (s.when == when && here(w, s)) open(w, s.id);
 }
@@ -183,9 +190,12 @@ bool Screens::number(const World& w, const std::string& n, float& v) const {
   }
   if (n == "nitro") return v = p && p->ride ? p->ride->nitro : 0, true;
   if (n == "volume" || n == "music") { auto it = w.saved.find("ui." + n); return v = it == w.saved.end() ? 1 : it->second, true; }
-  if (auto it = w.shared.find(n); it != w.shared.end()) return v = it->second, true;
   if (p) if (auto it = p->values.find(n); it != p->values.end()) return v = it->second, true;
   if (auto it = w.hud.bars.find(n); it != w.hud.bars.end()) return v = it->second.first, true;
+  if (auto it = w.shared.find(n); it != w.shared.end()) {
+    auto f = first_.find(n);  // what an item began with counts less than what the game remembers
+    if (f == first_.end() || f->second != it->second || !w.saved.count(n)) return v = it->second, true;
+  }
   if (auto it = w.saved.find(n); it != w.saved.end()) return v = it->second, true;
   return false;
 }

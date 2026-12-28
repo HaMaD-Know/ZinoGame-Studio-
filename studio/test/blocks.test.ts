@@ -40,6 +40,11 @@ describe('C++ from blocks', () => {
     expect(g.code).toContain('void onTrigger(Object other) { whenTouched(other); }')
     expect(g.lines.length).toBe(g.code.split('\n').length - 1)
   })
+  it('listens to buttons and switches of screens', () => {
+    const g = generate(program([mk('on_button', { n: 'Play "it"' }), mk('hide_top')], [mk('on_change', { n: 'Hard' }), mk('set_game', { n: 'lives', v: 1 })])).code
+    expect(g).toContain('void onButton(string name) {\n  if (name == "Play \\"it\\"") {\n    hideScreen();\n  }\n}')
+    expect(g).toContain('void onChange(string name, float value) {\n  if (name == "Hard") {\n    setShared("lives", 1);')
+  })
   it('makes safe names', () => {
     expect(identifier('2 fast!')).toBe('_2Fast')
     expect(identifier('été')).toBe('ete')

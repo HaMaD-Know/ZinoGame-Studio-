@@ -51,7 +51,7 @@ function Points({ value, onChange, id, label }: { value: unknown; onChange: (v: 
   }
   return <div className="field tall">{label}<textarea id={id} rows={Math.min(12, Math.max(3, list.length))} spellCheck={false} value={draft ?? text} onChange={(e) => setDraft(e.target.value)} onBlur={done} /></div>
 }
-function Row({ field: f, value, onChange, id }: { field: Field; value: unknown; onChange: (v: unknown) => void; id: string }) {
+export function Row({ field: f, value, onChange, id }: { field: Field; value: unknown; onChange: (v: unknown) => void; id: string }) {
   const options = useChoices(f.t === 'pick' ? f.of : [])
   const label = <label htmlFor={id} title={f.tip}>{f.label}</label>
   switch (f.t) {
@@ -77,7 +77,7 @@ function Row({ field: f, value, onChange, id }: { field: Field; value: unknown; 
 const put = (part: Part | undefined, f: Field, v: unknown): Part => { const n = { ...part }; if (v === f.d || (f.t === 'color' && v === '')) delete n[f.k]; else n[f.k] = v; return n }
 
 const shut = new Set<string>(['Picture', 'Air'])
-function Group({ name, icon, children, onRemove }: { name: string; icon?: string; children: ReactNode; onRemove?: () => void }) {
+export function Group({ name, icon, children, onRemove }: { name: string; icon?: string; children: ReactNode; onRemove?: () => void }) {
   const [, again] = useState(0), closed = shut.has(name)
   return (
     <section className="group">

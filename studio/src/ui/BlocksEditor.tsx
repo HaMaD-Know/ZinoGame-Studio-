@@ -14,6 +14,10 @@ export function BlocksEditor({ script }: { script: Script }) {
     context.objects = () => [...new Set(scene().objects.map((o) => o.name))]
     context.scenes = () => useStudio.getState().project.scenes.map((s) => s.name)
     context.anims = () => { const p = useStudio.getState().project; return [...p.scenes.flatMap((s) => s.objects.flatMap((o) => o.clips?.map((c) => c.name) ?? [])), ...p.assets.flatMap((a) => a.anims ?? [])] }
+    const screens = () => useStudio.getState().project.screens ?? []
+    context.screens = () => screens().map((s) => s.name)
+    context.items = (types) => screens().flatMap((s) => s.items.filter((i) => !types || types.includes(i.type)).map((i) => i.name))
+    context.pictures = () => useStudio.getState().project.assets.filter((a) => a.type === 'image').map((a) => a.name)
     context.sounds = () => useStudio.getState().project.assets.filter((a) => a.type === 'sound').map((a) => a.name)
     setAsk((q, v) => ask(q, v))
     const w = (ws.current = inject(div.current!))

@@ -29,9 +29,11 @@ These five games come with the Studio. Every picture is the engine's own output.
 
 **Touch.** Phones and tablets get arrows, pedals or a joystick and big buttons, and every player can move, size and swap them. [More](docs/scripting.md#touch-controls)
 
-**Block coding.** 149 blocks snap together. They write real C++, which you can read next to the blocks and take over by hand at any time.
+**UI maker.** Menus, score displays, pause and win screens are put together by dragging text, buttons, pictures, bars, dials, switches and sliders into place. They keep to their corners on every display, have six ready-made styles and animations, and most need no code. Blocks and C++ can change everything on them. [More](docs/scripting.md#screens)
 
-**C++.** Scripts are C++ with 219 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
+**Block coding.** 171 blocks snap together. They write real C++, which you can read next to the blocks and take over by hand at any time.
+
+**C++.** Scripts are C++ with 232 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
 
 **Studio.** Place, move, turn, size and sculpt objects, import models (`.glb`), pictures and sounds, undo anything, and play inside the editor. It works with a mouse, on a tablet and on a phone. Games save in the browser, save as one `.zino` file, export as a small website you can put on any host, or export as projects for Android, iPhone and iPad.
 
