@@ -59,6 +59,7 @@ void main() { vC = aI1; vT = vec4(aI0.zw, aI2.xy); vBox = aI3; vArc = aI2.zw; gl
 #else
 out vec4 oCol;
 uniform sampler2D uFont;
+uniform sampler2D uPic;
 // pictures on touch buttons, in a square from -1 to 1 with y down; below 0 is inside
 float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, d = b - a; return length(q - d * saturate(dot(q, d) / dot(d, d))); }
 float slab(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
@@ -67,7 +68,75 @@ float flame(vec2 p, float bend) {  // from a thin tip at y = -1 to a round belly
   float d = abs(x) - 0.62 * pow(max(sin(3.14159 * pow(t, 1.65)), 0.0), 0.75);
   return max(d * 0.75, abs(p.y) - 1.0);
 }
+float wedge3(vec2 p, vec2 a, vec2 b, vec2 c) {  // a triangle
+  vec2 e0 = b - a, e1 = c - b, e2 = a - c, v0 = p - a, v1 = p - b, v2 = p - c;
+  vec2 q0 = v0 - e0 * saturate(dot(v0, e0) / dot(e0, e0)), q1 = v1 - e1 * saturate(dot(v1, e1) / dot(e1, e1)), q2 = v2 - e2 * saturate(dot(v2, e2) / dot(e2, e2));
+  float s = sign(e0.x * e2.y - e0.y * e2.x);
+  vec2 d = min(min(vec2(dot(q0, q0), s * (v0.x * e0.y - v0.y * e0.x)), vec2(dot(q1, q1), s * (v1.x * e1.y - v1.y * e1.x))), vec2(dot(q2, q2), s * (v2.x * e2.y - v2.y * e2.x)));
+  return -sqrt(d.x) * sign(d.y);
+}
+float star(vec2 p, float r, float inner) {
+  float a = atan(p.x, -p.y), s = 6.2831853 / 5.0, l = length(p);
+  a = abs(mod(a + s * 0.5, s) - s * 0.5);
+  vec2 q = l * vec2(cos(a), sin(a)), t = vec2(r, 0.0), k = r * inner * vec2(cos(s * 0.5), sin(s * 0.5)), e = k - t, v = q - t;
+  return length(v - e * saturate(dot(v, e) / dot(e, e))) * sign(v.y * -e.x + v.x * e.y);
+}
+float menuIcon(vec2 p, int i) {
+  float r = length(p);
+  if (i == 4) return wedge3(p, vec2(-0.42, -0.62), vec2(-0.42, 0.62), vec2(0.62, 0.0)) - 0.12;           // play
+  if (i == 5) return slab(vec2(abs(p.x) - 0.36, p.y), vec2(0.17, 0.68), 0.08);                             // pause
+  if (i == 6) {                                                                                             // home
+    float d = min(wedge3(p, vec2(-0.80, -0.02), vec2(0.0, -0.76), vec2(0.80, -0.02)) - 0.08, slab(p - vec2(0.0, 0.36), vec2(0.56, 0.42), 0.08));
+    return max(d, -slab(p - vec2(0.0, 0.54), vec2(0.16, 0.30), 0.05));
+  }
+  if (i == 7) {                                                                                             // again
+    float a = atan(p.x, -p.y), d = abs(r - 0.60) - 0.12;
+    d = max(d, -wedge3(p, vec2(0.0), vec2(-0.02, -1.6), vec2(1.3, -1.3)));
+    return min(d, wedge3(p, vec2(-0.02, -0.98), vec2(-0.02, -0.22), vec2(0.44, -0.60)) - 0.03);
+  }
+  if (i == 8) {                                                                                             // gear
+    float a = atan(p.y, p.x), s = 6.2831853 / 8.0;
+    a = mod(a + s * 0.5, s) - s * 0.5;
+    float d = min(r - 0.58, slab(r * vec2(cos(a), sin(a)) - vec2(0.64, 0.0), vec2(0.20, 0.13), 0.05));
+    return max(d, 0.25 - r);
+  }
+  if (i == 9) return min(seg(p, vec2(-0.52), vec2(0.52)), seg(p, vec2(-0.52, 0.52), vec2(0.52, -0.52))) - 0.15;  // close
+  if (i == 10) return star(p + vec2(0.0, -0.05), 0.90, 0.50) - 0.06;                                       // star
+  if (i == 11) {                                                                                            // heart
+    vec2 q = vec2(abs(p.x), 0.62 - p.y) / 1.32;
+    float d = q.x + q.y > 1.0 ? length(q - vec2(0.25, 0.75)) - 0.35355 : sqrt(min(dot(q - vec2(0.0, 1.0), q - vec2(0.0, 1.0)), dot(q - 0.5 * max(q.x + q.y, 0.0), q - 0.5 * max(q.x + q.y, 0.0)))) * sign(q.x - q.y);
+    return d * 1.32 - 0.03;
+  }
+  if (i == 12) return min(max(r - 0.82, 0.62 - r), max(abs(p.x) - 0.12, abs(p.y) - 0.36));                 // coin
+  if (i == 13) {                                                                                            // sound
+    float d = min(slab(p - vec2(-0.62, 0.0), vec2(0.20, 0.24), 0.04), wedge3(p, vec2(-0.72, 0.0), vec2(0.0, -0.66), vec2(0.0, 0.66)) - 0.05), q = length(p - vec2(-0.02, 0.0));
+    return min(d, max(min(abs(q - 0.44), abs(q - 0.80)) - 0.085, abs(p.y) - p.x * 1.1));
+  }
+  if (i == 14) {                                                                                            // music
+    vec2 q = p - vec2(-0.42, 0.56), k = p - vec2(0.46, 0.36);
+    float d = min(length(q * vec2(0.85, 1.1)), length(k * vec2(0.85, 1.1))) - 0.24;
+    return min(d, min(min(seg(p, vec2(-0.24, 0.54), vec2(-0.24, -0.56)), seg(p, vec2(0.64, 0.34), vec2(0.64, -0.76))) - 0.075, seg(p, vec2(-0.20, -0.50), vec2(0.60, -0.70)) - 0.14));
+  }
+  if (i == 15) {                                                                                            // cup
+    float d = max(length((p - vec2(0.0, -0.30)) * vec2(1.0, 0.82)) - 0.56, -0.70 - p.y);
+    d = min(d, max(abs(length(vec2(abs(p.x) - 0.52, p.y + 0.36)) - 0.24) - 0.07, 0.46 - abs(p.x)));
+    return min(d, min(slab(p - vec2(0.0, 0.42), vec2(0.10, 0.26), 0.02), slab(p - vec2(0.0, 0.74), vec2(0.42, 0.13), 0.05)));
+  }
+  if (i == 16) {                                                                                            // lock
+    float d = max(abs(length(p - vec2(0.0, -0.28)) - 0.36) - 0.10, p.y + 0.10);
+    return min(d, max(slab(p - vec2(0.0, 0.30), vec2(0.60, 0.46), 0.10), 0.13 - length(p - vec2(0.0, 0.28))));
+  }
+  if (i == 17) return min(seg(p, vec2(-0.60, 0.06), vec2(-0.16, 0.48)), seg(p, vec2(-0.16, 0.48), vec2(0.62, -0.46))) - 0.15;  // tick
+  if (i == 18) return min(slab(p, vec2(0.68, 0.15), 0.06), slab(p, vec2(0.15, 0.68), 0.06));               // plus
+  if (i == 19) return slab(p, vec2(0.68, 0.15), 0.06);                                                      // minus
+  if (i == 20) return min(slab(p, vec2(0.70, 0.12), 0.08), slab(vec2(p.x, abs(p.y) - 0.48), vec2(0.70, 0.12), 0.08));  // menu
+  if (i == 21) return min(wedge3(p, vec2(0.30, -0.92), vec2(-0.56, 0.14), vec2(0.10, 0.14)), wedge3(p, vec2(-0.30, 0.92), vec2(0.56, -0.14), vec2(-0.10, -0.14))) - 0.03;  // bolt
+  if (i == 22) return max(max(max(abs(p.x) * 0.774 - p.y * 0.634 - 0.755, abs(p.x) * 0.745 + p.y * 0.667 - 0.547), -p.y - 0.58), 0.05 - abs(p.y + 0.14));  // gem
+  if (i == 23) return min(abs(r - 0.70) - 0.11, min(seg(p, vec2(0.0), vec2(0.0, -0.40)), seg(p, vec2(0.0), vec2(0.28, 0.16))) - 0.08);  // clock
+  return min(length(p - vec2(0.0, -0.40)) - 0.36, max(length(vec2(p.x, (p.y - 0.84) * 0.9)) - 0.68, p.y - 0.84));  // person
+}
 float icon(vec2 p, int i) {
+  if (i > 3) return menuIcon(p, i);
   if (i == 0) return seg(vec2(p.x, abs(p.y)), vec2(0.42, 0.0), vec2(-0.26, 0.62)) - 0.2;
   if (i == 1) {
     float d = min(flame((p - vec2(0.06, 0.0)) / 0.95, 0.34) * 0.95, flame((p - vec2(-0.36, 0.34)) / 0.58, -0.3) * 0.58);
@@ -94,6 +163,13 @@ void main() {
   } else if (vT.z < 0.5) {
     vec2 q = abs(vBox.xy) - vBox.zw + vT.w;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - vT.w;
+    if (vArc.y > 0.0) d = abs(d + vArc.y * 0.5) - vArc.y * 0.5;  // only the edge
+    c.a *= vArc.x > 0.0 ? smoothstep(vArc.x, -vArc.x, d) * smoothstep(vArc.x, -vArc.x, d) : saturate(0.5 - d);
+  } else if (vT.z > 4.5) {  // a picture
+    float d = slab(vBox.xy, vBox.zw, vT.w);
+    vec2 e = 0.5 / vec2(textureSize(uPic, 0));
+    vec4 t = texture(uPic, clamp(vT.xy, e, 1.0 - e));
+    c *= vec4(mix(t.rgb * 12.92, 1.055 * pow(max(t.rgb, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, t.rgb)), t.a);
     c.a *= saturate(0.5 - d);
   } else if (vT.z > 3.5) {  // a raised button
     float r = vBox.z, d = slab(vBox.xy, vBox.zw, vT.w), in1 = saturate(0.5 - d), y = vBox.y / r;

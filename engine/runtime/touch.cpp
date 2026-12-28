@@ -12,15 +12,8 @@ static float kept(const World& w, const std::string& k, float otherwise = 0) {
   return it == w.saved.end() || it->second == 0 || !std::isfinite(it->second) ? otherwise : it->second;
 }
 static void keep(World& w, const std::string& k, float v) {
-  float& now = w.saved["touch." + k];
-  if (now == v) return;
-  now = v;
-  if (!w.onEvent) return;
-  Json j = Json::object();
-  j.set("type", "save");
-  j.set("key", "touch." + k);
-  j.set("value", v);
-  w.onEvent(j);
+  if (float& now = w.saved["touch." + k]; now == v) return;
+  w.keep("touch." + k, v);
 }
 static bool steers(const std::string& id) { return id == "left" || id == "right"; }
 static bool pedal(const std::string& id) { return id == "up" || id == "down"; }
@@ -55,7 +48,7 @@ void Controls::layout(World& w, int W, int H, float s, float dt) {
     b.y = clamp(H_ - safe[3] - y, safe[1] + kTop * unit + b.r, std::max(safe[1] + kTop * unit + b.r, H_ - safe[3] - b.r));
     want.push_back(b);
   };
-  bool driven = p && p->ride && p->ride->pilot > 0, shown = editing || (touch && !w.frozen && !driven && !w.ended), pedals = car && !autoGas(w);
+  bool driven = p && p->ride && p->ride->pilot > 0, shown = editing || (touch && !w.frozen && !w.ui.modal() && !driven && !w.ended), pedals = car && !autoGas(w);
   auto& more = w.hud.buttons;
   if (shown && car) {
     if (arrows(w)) { add("left", "", 60, 72, 46, true); add("right", "", 162, 72, 46, true); }
@@ -139,7 +132,7 @@ void Controls::down(World& w, int id, float x, float y, bool isTouch, float, int
     if (const Button* b = under(x, y)) { selected = b->key; dragFinger = id; grab = {b->x - x, b->y - y}; } else selected.clear();
     return;
   }
-  if (w.ended) return;
+  if (w.ui.down(w, id, x, y) || w.ended) return;
   if (gear && length(Vec2{x - gearAt().x, y - gearAt().y}) < 30 * unit) { open(w); return; }
   if (const Button* b = under(x, y)) { fingers[id] = b->key; press(w, b->key); return; }
   if (isTouch && hasStick && stickFinger < 0 && std::fabs(x - rest.x) < std::max(float(W) * 0.26f, stickR * 1.6f) && y > std::min(float(H) * 0.35f, rest.y - stickR * 1.6f)) {
@@ -164,6 +157,7 @@ void Controls::move(World& w, int id, float x, float y, float s) {
     dragged = true;
     return;
   }
+  if (w.ui.move(w, id, x, y, touch)) { pointer = {x, y}; return; }
   if (id == stickFinger) {
     Vec2 d = Vec2{x, y} - stickAt;
     float l = length(d);
@@ -201,6 +195,7 @@ void Controls::up(World& w, int id, float x, float y, float s) {
     return;
   }
   if (!touch) w.input.down.erase("mouse");
+  if (w.ui.up(w, id, x, y)) return;
   if (id == stickFinger) {
     stickFinger = -1;
     stick_ = {};
@@ -209,7 +204,7 @@ void Controls::up(World& w, int id, float x, float y, float s) {
     return;
   }
   if (auto f = fingers.find(id); f != fingers.end()) { std::string key = f->second; fingers.erase(f); release(w, key); return; }
-  if (w.ended) { if (w.clock - downTime < 1) w.restart(); return; }
+  if (w.ended && !w.ui.endsGame(w)) { if (w.clock - downTime < 1) w.restart(); return; }
   if (id == lookFinger) lookFinger = -1;
   w.input.pointerDown = false;
   if (moved < 9 * s && w.clock - downTime < 0.6) { pointer = {x, y}; w.input.tapped = true; }
@@ -219,6 +214,7 @@ void Controls::cancel(World& w) {
   fingers.clear();
   stick_ = {};
   steer_ = 0;
+  w.ui.cancel();
   w.input = Input();
 }
 

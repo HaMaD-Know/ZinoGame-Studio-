@@ -23,6 +23,7 @@ class Audio {
   void note(int note, float seconds, const std::string& instrument, float volume = 1);
   void music(const std::string& name, float volume = 0.6f);  ///< "" stops
   void setMaster(float v);
+  void setVolume(float all, float music);  ///< the player's own settings, 0 to 1
   void setListener(Vec3 pos, Vec3 right);
   void addSample(const std::string& name, std::vector<float> mono, int rate);
   void stopAll();
@@ -52,7 +53,7 @@ class Audio {
   std::vector<Voice> voices_;
   std::vector<Tone> tones_;
   Vec3 ear_, right_{1, 0, 0};
-  float master_ = 0.8f;
+  float master_ = 0.8f, player_ = 1, musicV_ = 1;
   // music
   std::string song_;
   float songVol_ = 0.6f;

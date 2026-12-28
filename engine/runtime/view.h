@@ -55,7 +55,7 @@ class View {
   /// Fills `in` from the world. `editing` also shows hidden objects and icons.
   void build(float dt, bool editing);
   void touchPad(const Controls& c);
-  void hud(const Controls& c, float s);    ///< s: pixels per point
+  void hud(const Controls& c, float s, float dt);  ///< s: pixels per point
   Vec3 project(Vec3 p) const;              ///< pixels, z = distance (negative when behind the camera)
   Ray ray(float px, float py) const;
   void label(const std::string& text, float x, float y, float px, Vec4 color, float bold, int align = 0, float outline = 0);
@@ -69,8 +69,13 @@ class View {
   static const std::vector<std::string>& botBones();
 
   void drawings();
+  void screens(float dt);                  ///< menus and displays (screens.cpp)
 
  private:
+  std::vector<std::string> wrapped(const std::string& s, float px, float width) const;
+  void blended(float x, float y, float w, float h, float r, Vec4 top, Vec4 bottom);
+  void paragraph(const std::string& s, float x, float y, float w, float h, float px, Vec4 c, float bold, int align, float outline);
+  void item(UIItem& i, Screens::Box b, float u, float dt);
   void draw(Obj& o, float dt, bool editing);
   void bot(Obj& o, const Mat4& m, const Mat4& delta, float dt);
   void car(Obj& o, const Mat4& m, const Mat4& delta, float dt);

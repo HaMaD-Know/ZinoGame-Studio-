@@ -101,6 +101,7 @@ void App::frame(float dt) {
     view.in.lines.clear();
     view.in.tris.clear();
     view.in.ui.clear();
+    view.in.pictures.clear();
     view.in.gridStep = 0;
     renderer.render(view.in);
     return;
@@ -115,6 +116,8 @@ void App::frame(float dt) {
   bool cut = world.rig.cut;
   world.screen = {float(renderer.width()), float(renderer.height())};
   if (!world.measure) world.measure = [this](const std::string& t, float px) { return renderer.font().measure(t, px); };
+  world.controlsOpen = controls.editing;
+  for (int i = 0; i < 4; i++) world.ui.safe[i] = world.playing ? controls.safe[i] : 0;
   if (world.playing) {
     world.input.touch = controls.touch;
     world.input.at = controls.pointer * (720.f / std::max(1.f, world.screen.y));
@@ -131,13 +134,13 @@ void App::frame(float dt) {
   view.build(dt, edit);
   view.in.cameraCut = cut && world.playing;
   if (edit) editor.overlay(dpr_);
-  if (hud) view.hud(controls, dpr_);
+  if (hud) view.hud(controls, dpr_, dt);
   if (hud && wantsMouse() && !controls.touch && !world.ended) uiBox(view.in.ui, float(renderer.width()) / 2 - 2.5f * dpr_, float(renderer.height()) / 2 - 2.5f * dpr_, 5 * dpr_, 5 * dpr_, 2.5f * dpr_, {1, 1, 1, 0.85f}, renderer.width(), renderer.height());
   if (edit) view.in.selected = editor.selected; else view.in.selected.clear();
   renderer.render(view.in);
 }
 
-bool App::wantsMouse() const { return !world.ended && world.firstPerson(); }
+bool App::wantsMouse() const { return !world.ended && !world.ui.modal() && world.firstPerson(); }
 void App::pointer(Pointer t, int id, float x, float y, int button, bool touch, bool add) {
   if (photoMax_ && world.playing) return;
   if (world.playing) {
@@ -157,7 +160,8 @@ void App::key(const std::string& n, bool down) {
   if (world.playing) {
     if (controls.editing) { if (down && (n == "escape" || n == "enter")) controls.close(world); return; }
     if (down) controls.touch = false;
-    if (down) { if (!world.input.down.count(n)) world.input.pressed.insert(n); world.input.down.insert(n); if (world.ended && (n == "enter" || n == "space")) world.restart(); }
+    if (world.ui.key(world, n, down)) return;
+    if (down) { if (!world.input.down.count(n)) world.input.pressed.insert(n); world.input.down.insert(n); if (world.ended && !world.ui.endsGame(world) && (n == "enter" || n == "space")) world.restart(); }
     else world.input.down.erase(n);
   } else if (down) editor.keys.insert(n); else editor.keys.erase(n);
 }
@@ -166,6 +170,14 @@ void App::gamepad(float lx, float ly, float rx, float ry) {
   auto dead = [](float v) { return std::fabs(v) < 0.18f ? 0.f : (v - std::copysign(0.18f, v)) / 0.82f; };
   Vec2 l{dead(lx), -dead(ly)};
   if (length(l) > 0 && !controls.editing) controls.touch = false;
+  if (world.ui.modal() && !controls.editing) {  // the stick chooses in menus
+    bool on = std::max(std::fabs(l.x), std::fabs(l.y)) > (padStep_ ? 0.3f : 0.55f);
+    if (on && !padStep_) key(std::fabs(l.x) > std::fabs(l.y) ? (l.x > 0 ? "right" : "left") : l.y > 0 ? "up" : "down", true);
+    padStep_ = on;
+    world.input.stick = {};
+    return;
+  }
+  padStep_ = false;
   if (!controls.touch && (length(l) > 0 || pad_)) world.input.stick = l;
   pad_ = length(l) > 0;
   world.input.look += {dead(rx) * 2.6f, dead(ry) * 1.9f};
@@ -178,7 +190,11 @@ std::string App::command(const std::string& text) {
   const std::string& c = j["cmd"].str();
   if (photoMax_ && (c == "objects" || c == "remove" || c == "env" || c == "scene" || c == "preview" || c == "shader")) { renderer.restartPhoto(); photoDraw_ = true; }
   if (c == "photo") { if (j.has("on")) photo(j["on"].boolean(), int(j["samples"].num(256))); photoDraw_ = true; }  // without "on": draw it again, to save it
-  else if (c == "clean") clean_ = j["on"].boolean();  // the editor's lines stay out of thumbnails and icons
+  else if (c == "screens") {  // the UI tab: what it shows, and "replay" for the opening animation
+    if (j.has("screens")) world.ui.load(j["screens"]);
+    world.ui.preview = j["show"].str("");
+    world.ui.previewAt = j["replay"].boolean() ? world.clock : -1e9;
+  } else if (c == "clean") clean_ = j["on"].boolean();  // the editor's lines stay out of thumbnails and icons
   else if (c == "objects") { world.holdPreview(); for (auto& o : j["items"].items()) world.applyJson(o); world.showPreview(); }
   else if (c == "remove") { world.holdPreview(); for (uint32_t id : ids(j["ids"])) world.remove(id); world.showPreview(); }
   else if (c == "preview") {  // one moment of an animation clip; no id ends it
@@ -278,6 +294,10 @@ std::string App::command(const std::string& text) {
     r.set("rays", s.rayTriangles);
     r.set("photo", renderer.photoSamples());
     r.set("photoOf", photoMax_);
+    Json open = Json::array();
+    for (int i : world.ui.stack) open.push(world.ui.all[size_t(i)].name);
+    r.set("screens", open);
+    r.set("menu", world.ui.modal());
     r.set("scene", world.sceneId());
     r.set("camera", world.camera.pos);
     if (Obj* p = world.get(world.playerId)) r.set("player", world.worldTrs(*p).p);

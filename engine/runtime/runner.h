@@ -10,7 +10,8 @@ struct ScriptRunner {
   std::string id;
   virtual ~ScriptRunner() = default;
   virtual int fire(const std::string& event, const std::vector<script::Value>& args, bool skipIfBusy) = 0;
-  virtual void step(float now) = 0;
+  /// `menu`: only what a screen started (buttons and the like). Those run by the wall clock, also while the game stands still.
+  virtual void step(float now, bool menu = false) = 0;
   virtual void kill() = 0;
 };
 
@@ -19,7 +20,7 @@ struct VmRunner final : ScriptRunner {
   std::unique_ptr<script::Instance> in;
   VmRunner(script::Vm& vm, std::shared_ptr<script::Program> p, uint32_t entity) : vm(vm), in(vm.instantiate(std::move(p), entity)) {}
   int fire(const std::string& e, const std::vector<script::Value>& a, bool skip) override { return vm.fire(*in, e, a, skip); }
-  void step(float now) override { vm.step(*in, now); }
+  void step(float now, bool menu) override { vm.step(*in, now, menu); }
   void kill() override { in->dead = true; }
 };
 

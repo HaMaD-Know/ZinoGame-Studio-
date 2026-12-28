@@ -418,6 +418,113 @@ static void testRoads() {
     CHECK(front < 0.75f * (m.box.hi.x - m.box.lo.x) * (m.box.hi.y - m.box.lo.y));
   }
 }
+static void testScreens() {  // menus made in the UI tab
+  Json project = Json::parse(R"({"startScene":"a","scenes":[
+    {"id":"a","name":"One","env":{},"objects":[{"id":1,"name":"Boss","shape":"cube","pos":[0,1,0],"scripts":["s"]}]},
+    {"id":"b","name":"Two","env":{},"objects":[{"id":1,"name":"Boss","shape":"cube","pos":[0,1,0],"scripts":["s"]}]}],
+    "scripts":[{"id":"s","name":"S","mode":"cpp","code":"int n = 0; void start() { setShared(\"started\", 1); } void update(float dt) { changeShared(\"ticks\", 1); } void onButton(string name) { if (name == \"Boom\") { n++; setUiText(\"Boom\", n); lose(\"Ouch\"); } if (name == \"Fire\") changeShared(\"shots\", 1); } void onChange(string name, float v) { setShared(\"heard\", v); } void onScreen(string name) { if (name == \"Pause\") { wait(0.05); changeShared(\"pauses\", 1); } } void onKey(string k) { if (k == \"f\") changeShared(\"keys\", 1); }"}],
+    "screens":[
+     {"id":"m","name":"Menu","when":"open","pause":true,"items":[
+        {"id":"m1","name":"Play","type":"button","x":0,"y":-60,"w":300,"h":90,"pin":"c","do":"close"},
+        {"id":"m2","name":"Settings","type":"button","x":0,"y":60,"w":300,"h":90,"pin":"c","do":"show","to":"o"}]},
+     {"id":"o","name":"Options","pause":true,"items":[
+        {"id":"o1","name":"Volume","type":"slider","x":0,"y":-60,"w":400,"h":60,"from":"volume"},
+        {"id":"o2","name":"Hard","type":"switch","x":0,"y":60,"w":400,"h":60,"from":"hard","keep":true}]},
+     {"id":"h","name":"Display","when":"start","items":[
+        {"id":"h1","name":"Points","type":"text","text":"Points {score}, {time}, {hard}, {none:2}","x":20,"y":20,"w":300,"h":50,"pin":"tl"},
+        {"id":"h2","name":"Boom","type":"button","x":-20,"y":20,"w":100,"h":80,"pin":"tr"},
+        {"id":"h3","name":"Fire","type":"button","x":-20,"y":-20,"w":100,"h":80,"pin":"br","do":"key","to":"f"},
+        {"id":"h4","name":"Strip","type":"panel","x":10,"y":-5,"w":1,"h":40,"pin":"b","fillW":true,"fill":"#000000"}]},
+     {"id":"p","name":"Pause","key":"escape","pause":true,"items":[{"id":"p1","name":"Back","type":"button","x":0,"y":0,"w":300,"h":90,"do":"close"},{"id":"p2","name":"Home","type":"button","x":0,"y":120,"w":300,"h":90,"do":"begin"},{"id":"p3","name":"Next","type":"button","x":0,"y":240,"w":300,"h":90,"do":"scene","to":"b"}]},
+     {"id":"l","name":"Lost","when":"lose","items":[{"id":"l1","name":"Again","type":"button","x":0,"y":0,"w":300,"h":90,"do":"restart"},{"id":"l2","name":"Why","type":"text","text":"{title}!","x":0,"y":200,"w":300,"h":90}]}]})");
+  World w;
+  std::map<std::string, float> told;
+  int problems = 0;
+  w.onEvent = [&](const Json& j) { if (j["type"].str() == "save") told[j["key"].str()] = float(j["value"].num()); else if (j["type"].str() == "log") { problems++; printf("    %s\n", j["text"].str().c_str()); } };
+  w.loadProject(project);
+  CHECK(w.scriptErrors.empty());
+  w.screen = {1600, 900};
+  w.play();
+  Controls c;
+  auto frames = [&](int n) { for (int i = 0; i < n; i++) { c.layout(w, 1600, 900, 1, 1 / 60.f); w.update(1 / 60.f); } };
+  auto middle = [&](const char* n) { auto b = w.ui.box(*w.ui.item(n), 1600, 900); return Vec2{b.x + b.w / 2, b.y + b.h / 2}; };
+  auto tap = [&](const char* n) { Vec2 p = middle(n); c.down(w, 5, p.x, p.y, true, 1, 1600, 900); frames(1); c.up(w, 5, p.x, p.y, 1); frames(1); };
+  // the first menu holds the game; scripts begin when it closes
+  frames(20);
+  CHECK(w.ui.isOpen("Menu") && w.ui.isOpen("Display") && w.ui.holding() && w.time == 0 && !w.shared.count("started"));
+  // places: 720 units on the shorter side, pinned to corners, the notch left free
+  auto b = w.ui.box(*w.ui.item("Points"), 1600, 900);
+  CHECK(std::fabs(b.x - 25) < 0.01f && std::fabs(b.y - 25) < 0.01f && std::fabs(b.w - 375) < 0.01f);
+  b = w.ui.box(*w.ui.item("Boom"), 1600, 900);
+  CHECK(std::fabs(b.x + b.w - 1575) < 0.01f);
+  w.ui.safe[2] = 80;
+  CHECK(std::fabs(w.ui.box(*w.ui.item("Boom"), 1600, 900).x + b.w - 1495) < 0.01f);
+  w.ui.safe[2] = 0;
+  b = w.ui.box(*w.ui.item("Strip"), 900, 1600);
+  CHECK(std::fabs(b.x - 12.5f) < 0.01f && std::fabs(b.w - 875) < 0.01f && std::fabs(b.y + b.h - 1593.75f) < 0.01f);
+  // what lies under a menu can't be used
+  tap("Boom");
+  CHECK(!w.ended);
+  tap("Settings");
+  CHECK(w.ui.isOpen("Options") && w.ui.isOpen("Menu"));
+  tap("Hard");
+  CHECK(w.shared["hard"] == 1 && told["hard"] == 1);
+  Vec2 v = middle("Volume");
+  c.down(w, 5, v.x, v.y, true, 1, 1600, 900);
+  frames(1);
+  CHECK(std::fabs(told["ui.volume"] - 0.5f) < 0.01f);
+  c.move(w, 5, v.x - 900, v.y, 1);
+  c.up(w, 5, v.x - 900, v.y, 1);
+  frames(1);
+  CHECK(told["ui.volume"] == 0);
+  CHECK(w.ui.key(w, "escape", true) && !w.ui.isOpen("Options") && w.ui.isOpen("Menu"));
+  CHECK(w.ui.key(w, "escape", true) && w.ui.isOpen("Menu"));  // the first menu stays
+  tap("Play");
+  frames(75);
+  CHECK(!w.ui.holding() && w.shared["started"] == 1 && w.time > 1.1f && w.shared["heard"] == 0 && w.shared.count("heard"));
+  w.score = 7;
+  CHECK(w.ui.words(w, "{score}|{time}|{hard}|{none:2}|{score:time}") == "7|0:01|1|0.00|0:07" && w.ui.uses("score") && !w.ui.uses("coins"));
+  // a button that is a key, held and let go; a tap beside it reaches the game
+  Vec2 f = middle("Fire");
+  c.down(w, 7, f.x, f.y, true, 1, 1600, 900);
+  frames(3);
+  CHECK(w.input.down.count("f") && w.shared["keys"] == 1);
+  c.up(w, 7, f.x, f.y, 1);
+  frames(2);
+  CHECK(!w.input.down.count("f") && w.shared["shots"] == 1);
+  c.down(w, 7, 800, 300, false, 1, 1600, 900);
+  CHECK(w.input.down.count("mouse"));
+  c.up(w, 7, 800, 300, 1);
+  // pause with a key, choose with keys
+  float was = w.time;
+  CHECK(w.ui.key(w, "escape", true) && w.ui.isOpen("Pause"));
+  frames(10);
+  CHECK(w.time == was && w.shared["pauses"] == 1);
+  w.ui.key(w, "down", true);
+  CHECK(w.ui.focus == 0);
+  w.ui.key(w, "down", true);
+  w.ui.key(w, "down", true);
+  CHECK(w.ui.focus == 2);
+  w.ui.key(w, "enter", true);
+  frames(3);
+  CHECK(w.sceneId() == "b" && !w.ui.isOpen("Pause") && !w.ui.isOpen("Menu") && w.ui.isOpen("Display") && w.time > 0);
+  // losing opens its own screen
+  tap("Boom");
+  frames(1);
+  CHECK(w.ended && w.ui.isOpen("Lost") && w.ui.words(w, w.ui.item("Why")->text) == "Ouch!" && w.ui.item("Boom")->text == "1");
+  c.down(w, 5, 30, 800, true, 1, 1600, 900);
+  c.up(w, 5, 30, 800, 1);
+  frames(2);
+  CHECK(w.ended);  // a tap beside the button doesn't restart
+  tap("Again");
+  frames(2);
+  CHECK(!w.ended && !w.ui.isOpen("Lost") && w.sceneId() == "b" && w.ui.item("Boom")->text.empty());
+  w.ui.key(w, "escape", true);
+  tap("Home");
+  frames(2);
+  CHECK(w.sceneId() == "a" && w.ui.isOpen("Menu") && w.ui.holding());
+  CHECK(problems == 0);
+}
 static void testTouch() {  // thumbs on a phone: 844 x 390 points, two pixels each
   Json project = Json::parse(readFile("games/rush.zino"));
   World w;
@@ -596,7 +703,7 @@ int main(int argc, char** argv) {
     return problems.empty() ? 0 : 1;
   }
   std::string only = a.get("--only", "");
-  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"rays", testRays}, {"audio", testAudio}, {"samples", testSamples}, {"roads", testRoads}, {"rush", testRush}, {"touch", testTouch}};
+  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"rays", testRays}, {"audio", testAudio}, {"samples", testSamples}, {"roads", testRoads}, {"rush", testRush}, {"touch", testTouch}, {"screens", testScreens}};
   for (auto& t : tests) {
     if (!only.empty() && only != t.name) continue;
     current = t.name;

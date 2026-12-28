@@ -180,6 +180,7 @@ void Audio::update(int h, float vol, float pitch, Vec3 p) { std::lock_guard<std:
 void Audio::stop(int h) { std::lock_guard<std::mutex> l(m_); for (auto& v : voices_) if (v.id == h) v.stopping = true; }
 void Audio::stopAll() { std::lock_guard<std::mutex> l(m_); for (auto& v : voices_) v.stopping = true; tones_.clear(); song_.clear(); }
 void Audio::setMaster(float v) { std::lock_guard<std::mutex> l(m_); master_ = saturate(v); }
+void Audio::setVolume(float all, float music) { std::lock_guard<std::mutex> l(m_); player_ = saturate(all); musicV_ = saturate(music); }
 void Audio::setListener(Vec3 p, Vec3 r) { std::lock_guard<std::mutex> l(m_); ear_ = p; right_ = r; }
 void Audio::addSample(const std::string& n, std::vector<float> d, int r) {
   std::lock_guard<std::mutex> l(m_);
@@ -214,7 +215,7 @@ void Audio::sequence(int frames) {
   float q = 60 / s->bpm;
   if (s->style == Bhangra) untilStep_ += double(rate_) * 60 / s->bpm / 4 * (beat % 4 < 2 ? 0.30 : -0.30);  // the swing of a dhol
   if (s->style == Garage) untilStep_ += double(rate_) * 60 / s->bpm / 4 * (beat % 2 ? -0.18 : 0.18);
-  auto add = [&](float n, float len, float v, float pan, int inst) { if (tones_.size() < 80) tones_.push_back({hz(n), 0, 0, 0, len, v * songVol_, pan, inst}); };
+  auto add = [&](float n, float len, float v, float pan, int inst) { if (tones_.size() < 80) tones_.push_back({hz(n), 0, 0, 0, len, v * songVol_ * musicV_, pan, inst}); };
   if (s->style != Plain) {
     float root = float(s->root);
     auto kick = [&](float v) { add(24, .22f, .30f * v, 0, Drum); };
@@ -402,7 +403,7 @@ void Audio::mix(float* out, int frames) {
         if (++ci_[c] >= comb_[c].size()) ci_[c] = 0;
       }
       for (int c = 0; c < 2; c++) { float& s = all_[c][ai_[c]]; float y = s - wet * 0.5f; s = wet + y * 0.5f; wet = y; if (++ai_[c] >= all_[c].size()) ai_[c] = 0; }
-      float l = (o[i * 2] + wet * 0.35f) * master_, r = (o[i * 2 + 1] - wet * 0.35f) * master_, peak = std::max(std::fabs(l), std::fabs(r));
+      float l = (o[i * 2] + wet * 0.35f) * master_ * player_, r = (o[i * 2 + 1] - wet * 0.35f) * master_ * player_, peak = std::max(std::fabs(l), std::fabs(r));
       limit_ = std::min(limit_ + 1.f / float(rate_), 1.f);
       if (peak * limit_ > 0.95f) limit_ = 0.95f / peak;
       o[i * 2] = l * limit_;

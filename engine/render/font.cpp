@@ -82,6 +82,23 @@ void uiBox(std::vector<UIQuad>& out, float x, float y, float w, float h, float r
   Vec4 b[4] = {{-hx - 1, -hy - 1, hx, hy}, {hx + 1, -hy - 1, hx, hy}, {hx + 1, hy + 1, hx, hy}, {-hx - 1, hy + 1, hx, hy}};
   quad(out, p, t, b, c, {0, std::min(r, std::min(hx, hy)), 0, 0}, W, H);
 }
+void uiSoft(std::vector<UIQuad>& out, float x, float y, float w, float h, float r, float soft, Vec4 c, int W, int H) {
+  float hx = w / 2, hy = h / 2, cx = x + hx, cy = y + hy, ex = hx + soft, ey = hy + soft;
+  Vec2 p[4] = {{cx - ex, cy - ey}, {cx + ex, cy - ey}, {cx + ex, cy + ey}, {cx - ex, cy + ey}}, t[4];
+  Vec4 b[4] = {{-ex, -ey, hx, hy}, {ex, -ey, hx, hy}, {ex, ey, hx, hy}, {-ex, ey, hx, hy}};
+  quad(out, p, t, b, c, {0, std::min(r, std::min(hx, hy)), soft, 0}, W, H);
+}
+void uiFrame(std::vector<UIQuad>& out, float x, float y, float w, float h, float r, float thick, Vec4 c, int W, int H) {
+  size_t at = out.size();
+  uiBox(out, x, y, w, h, r, c, W, H);
+  for (; at < out.size(); at++) out[at].mode.w = thick;
+}
+void uiPicture(std::vector<UIQuad>& out, float x, float y, float w, float h, float r, Vec2 uv0, Vec2 uv1, Vec4 c, int W, int H) {
+  float hx = w / 2, hy = h / 2;
+  Vec2 p[4] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}, t[4] = {uv0, {uv1.x, uv0.y}, uv1, {uv0.x, uv1.y}};
+  Vec4 b[4] = {{-hx, -hy, hx, hy}, {hx, -hy, hx, hy}, {hx, hy, hx, hy}, {-hx, hy, hx, hy}};
+  quad(out, p, t, b, c, {5, std::min(r, std::min(hx, hy)), 0, 0}, W, H);
+}
 void uiRing(std::vector<UIQuad>& out, float cx, float cy, float r, float th, Vec4 c, int W, int H, float from, float to) {
   float e = r + th;
   Vec2 p[4] = {{cx - e, cy - e}, {cx + e, cy - e}, {cx + e, cy + e}, {cx - e, cy + e}}, t[4];

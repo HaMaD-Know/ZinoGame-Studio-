@@ -44,7 +44,7 @@ class App {
  private:
   void push(const Json& j);
   std::vector<std::string> events_;
-  bool pad_ = false, clean_ = false;
+  bool pad_ = false, padStep_ = false, clean_ = false;
   int photoMax_ = 0;
   bool photoDraw_ = false;  ///< draw once more although all samples are there
   float photoScale_ = 1, photoTime_ = 0.045f, pace_ = 1 / 60.f;  ///< seconds one frame may take in photo mode, and took before

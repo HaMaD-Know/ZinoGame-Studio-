@@ -53,6 +53,9 @@ void World::loadProject(const Json& p) {
     if (prog) programs_[id] = prog;
   }
   playing = false;
+  fresh = true;
+  ui.load(p["screens"]);
+  if (const std::string& s = p["openScene"].str(""); !s.empty() && openScene(s)) return;
   if (!openScene(p["startScene"].str(""))) openScene(p["scenes"].at(0)["id"].str());
 }
 
@@ -92,6 +95,8 @@ bool World::openScene(const std::string& key) {
   markVersion++;
   drawing.clear();
   frozen = false;
+  ui.reset();
+  opened = clock;
   for (auto& o : objs_) if (o->e.terrain) build(*o);
   layRoads();
   for (auto& o : objs_) if (!o->e.terrain) build(*o);
@@ -130,9 +135,31 @@ void World::play() {
   markVersion++;
   const Json& s = project_["settings"];
   if (audio) audio->music(s["music"].str(""), s["musicVolume"].num(0.5f));
+  applyVolume();
+  ui.begin(*this, std::exchange(fresh, false));
   for (size_t i = 0; i < objs_.size(); i++) { attachScripts(*objs_[i]); if (objs_[i]->e.clip(objs_[i]->e.anim)) animate(*objs_[i], objs_[i]->e.anim); }
 }
 void World::restart() { nextScene = scene_; }
+void World::toStart() {
+  fresh = true;
+  nextScene = project_["startScene"].str("");
+  if (nextScene.empty()) nextScene = project_["scenes"].at(0)["id"].str();
+}
+void World::keep(const std::string& k, float v) {
+  saved[k] = v;
+  if (!onEvent) return;
+  Json j = Json::object();
+  j.set("type", "save");
+  j.set("key", k);
+  j.set("value", v);
+  onEvent(j);
+}
+void World::applyVolume() {
+  if (!audio) return;
+  auto of = [&](const char* k) { auto it = saved.find(k); return it == saved.end() ? 1.f : it->second; };
+  audio->setVolume(of("ui.volume"), of("ui.music"));
+}
+float World::speedOf(const Obj& o) const { return o.body >= 0 && o.bodyDynamic ? length(phys_->velocity(o.body)) : o.vehicle >= 0 ? length(phys_->velocity(o.body)) : 0; }
 
 // ---------------------------------------------------------------- objects
 Obj* World::add(Entity e) {
@@ -715,7 +742,12 @@ void World::update(float dt) {
     if (openScene(n)) play();
     else log("error", "There is no scene called \"" + n + "\"");
   }
-  if (playing && !paused) {
+  bool held = playing && ui.holding();
+  if (playing && !paused && held) {  // a menu is open: the game stands still behind it
+    for (auto& o : objs_) if (o->ride) quiet(*o);
+    input.pressed.clear();
+    input.tapped = false;
+  } else if (playing && !paused) {
     acc_ += dt * clamp(timeScale, 0.f, 4.f);
     int n = 0;
     while (acc_ >= kStep && n++ < 8 && nextScene.empty()) {
@@ -730,6 +762,10 @@ void World::update(float dt) {
   } else {
     alpha = 1;
     if (!playing) updateParticles(dt);
+  }
+  if (playing) {
+    if (ended && !ui.finished) ui.finish(*this, hud.won);
+    ui.update(*this, dt);
   }
   frame++;
   if (playing) updateCamera(dt);

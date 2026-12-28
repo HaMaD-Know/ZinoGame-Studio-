@@ -23,7 +23,7 @@ struct Task {
   void* script;
   std::vector<script::Value> args;
   float wake = -1;
-  bool started = false, done = false, stop = false;
+  bool started = false, done = false, stop = false, menu = false;
   std::string error;
 #if defined(_WIN32)
   void *fiber = nullptr, *back = nullptr;
@@ -105,14 +105,15 @@ struct NativeRunner final : ScriptRunner {
       t->h = &h;
       t->script = obj;
       t->args = args;
+      t->menu = script::menuEvent(ev);
       tasks.push_back(std::move(t));
       n++;
     }
     return n;
   }
-  void step(float now) override {
+  void step(float now, bool menu) override {
     size_t n = tasks.size();
-    for (size_t i = 0; i < n && !dead; i++) if (!tasks[i]->done && tasks[i]->wake <= now) resume(*tasks[i]);
+    for (size_t i = 0; i < n && !dead; i++) if (!tasks[i]->done && tasks[i]->menu == menu && tasks[i]->wake <= now) resume(*tasks[i]);
     for (size_t i = 0; i < tasks.size();) if (tasks[i]->done) { release(*tasks[i]); tasks.erase(tasks.begin() + long(i)); } else i++;
   }
   void kill() override { dead = true; }
@@ -138,7 +139,7 @@ namespace script { Value callNative(int id, Value* a, int n) {
   f.fn(c);
   if (tTask) {
     bool gone = !tWorld->get(tEntity);
-    if (c.sleep >= 0 && !gone) { tTask->wake = tWorld->time + c.sleep; leave(*tTask); gone = tTask->stop; }
+    if (c.sleep >= 0 && !gone) { tTask->wake = (tTask->menu ? tWorld->menuTime() : tWorld->time) + c.sleep; leave(*tTask); gone = tTask->stop; }
     if (gone && !std::uncaught_exceptions()) throw Stop();
   }
   return std::move(c.ret);
@@ -163,7 +164,7 @@ std::string nativeSource(const Json& project, const script::Api& api, std::vecto
       i = e + 1;
     }
     o += "struct " + name + " : Script {\n#line 1 \"" + s["name"].str() + ".cpp\"\n" + body + "};\nstatic RegisterNative reg" + name + "({" + Json(s["id"].str()).dump() + ", [] { return static_cast<void*>(new " + name + "); }, [](void* p) { delete static_cast<" + name + "*>(p); }, {\n";
-    static const std::pair<const char*, const char*> events[] = {{"start", ""}, {"update", "a[0].f"}, {"onCollision", "Object(uint32_t(a[0].i))"}, {"onCollisionEnd", "Object(uint32_t(a[0].i))"}, {"onTrigger", "Object(uint32_t(a[0].i))"}, {"onTriggerEnd", "Object(uint32_t(a[0].i))"}, {"onClick", ""}, {"onMessage", "string(a[0].str())"}, {"onKey", "string(a[0].str())"}, {"onDestroy", ""}};
+    static const std::pair<const char*, const char*> events[] = {{"start", ""}, {"update", "a[0].f"}, {"onCollision", "Object(uint32_t(a[0].i))"}, {"onCollisionEnd", "Object(uint32_t(a[0].i))"}, {"onTrigger", "Object(uint32_t(a[0].i))"}, {"onTriggerEnd", "Object(uint32_t(a[0].i))"}, {"onClick", ""}, {"onMessage", "string(a[0].str())"}, {"onKey", "string(a[0].str())"}, {"onDestroy", ""}, {"onButton", "string(a[0].str())"}, {"onScreen", "string(a[0].str())"}, {"onChange", "string(a[0].str()), a[1].f"}};
     for (auto& [ev, arg] : events)
       for (int h : p->handlers(ev)) o += "  {\"" + std::string(ev) + "\", [](void* p, const Value* a) { (void)a; static_cast<" + name + "*>(p)->" + p->fns[size_t(h)].name + "(" + (p->fns[size_t(h)].params ? arg : "") + "); }},\n";
     o += "}});\n";

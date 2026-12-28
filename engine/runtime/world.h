@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include "audio/audio.h"
 #include "runtime/runner.h"
+#include "runtime/screens.h"
 #include "scene/scene.h"
 
 namespace zino {
@@ -114,7 +115,7 @@ struct Input {
 };
 
 struct Hud {
-  bool showScore = false;
+  bool showScore = false, won = false;
   std::string message, title, subtitle;  // title: big end screen
   float messageUntil = 0;
   std::vector<std::pair<std::string, std::string>> labels;
@@ -254,6 +255,17 @@ class World {
   Vec4 mapBox;                                    ///< where drawRoad put the road: x, y, scale, unused
   Vec3 mapMid;
   bool frozen = false;                            ///< scripts run, everything else waits: for menus
+
+  // ---- menus and displays from the Studio's UI tab
+  Screens ui;
+  float menuTime() const { return float(clock - opened); }  ///< runs on while the game stands still
+  double opened = 0;
+  bool fresh = true;                              ///< the game was just opened: its first screens are due
+  bool controlsOpen = false;                      ///< the player arranges the touch controls
+  void toStart();                                 ///< back to the very beginning, as if just opened
+  void keep(const std::string& name, float v);    ///< remembers a number after the game closes
+  void applyVolume();
+  float speedOf(const Obj& o) const;              ///< metres per second
 
   // ---- roads and arcade cars
   Road* road() const { for (auto& o : objs_) if (o->road && !o->dead) return o->road.get(); return nullptr; }

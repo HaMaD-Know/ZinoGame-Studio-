@@ -109,7 +109,7 @@ void World::buildApi(script::Api& a) {
   a.add("Flow", "void Object.setValue(string name, float value)", "Stores a number on an object, like its health", FN { OBJ; o->values[c.s(1)] = c.f(2); });
   a.add("Flow", "float Object.value(string name)", "Reads a number stored on an object", FN { OBJ; auto it = o->values.find(c.s(1)); c.ret = Value::Float(it == o->values.end() ? 0 : it->second); });
   a.add("Flow", "void Object.changeValue(string name, float amount = 1)", "Adds to a number stored on an object", FN { OBJ; o->values[c.s(1)] += c.f(2); });
-  a.add("Flow", "void save(string name, float value)", "Remembers a number after the game closes", FN { W.saved[c.s(0)] = c.f(1); if (W.onEvent) { Json j = Json::object(); j.set("type", "save"); j.set("key", c.s(0)); j.set("value", c.f(1)); W.onEvent(j); } });
+  a.add("Flow", "void save(string name, float value)", "Remembers a number after the game closes", FN { W.keep(c.s(0), c.f(1)); });
   a.add("Flow", "float load(string name, float otherwise = 0)", "Reads a number stored with save", FN { auto it = W.saved.find(c.s(0)); c.ret = Value::Float(it == W.saved.end() ? c.f(1) : it->second); });
 
   // ------------------------------------------------ objects
@@ -260,13 +260,30 @@ void World::buildApi(script::Api& a) {
     if (!c.s(1).empty() && l.size() < 12) l.push_back({c.s(0), c.s(1)});
   });
   a.add("Game", "void setBar(string name, float fraction, string color = \"green\")", "Shows a bar from 0 to 1, for health or fuel. A negative number removes it", FN { if (c.f(1) < 0) { W.hud.bars.erase(c.s(0)); return; } Vec3 k(0.1f, 0.8f, 0.3f); parseColor(c.s(2), k); W.hud.bars[c.s(0)] = {saturate(c.f(1)), k}; });
-  a.add("Game", "void win(string text = \"You win!\")", "Ends the game happily", FN { if (W.ended) return; W.ended = true; W.hud.title = c.s(0); W.hud.subtitle = "Tap to play again"; if (W.audio) W.audio->play("win"); if (Obj* p = W.get(W.playerId)) { W.burst("confetti", W.worldTrs(*p).p + Vec3(0, 2, 0), 1.5f); p->emote = "cheer"; p->emoteT = 0; } });
+  a.add("Game", "void win(string text = \"You win!\")", "Ends the game happily", FN { if (W.ended) return; W.ended = W.hud.won = true; W.hud.title = c.s(0); W.hud.subtitle = "Tap to play again"; if (W.audio) W.audio->play("win"); if (Obj* p = W.get(W.playerId)) { W.burst("confetti", W.worldTrs(*p).p + Vec3(0, 2, 0), 1.5f); p->emote = "cheer"; p->emoteT = 0; } });
   a.add("Game", "void lose(string text = \"Game over\")", "Ends the game", FN { if (W.ended) return; W.ended = true; W.hud.title = c.s(0); W.hud.subtitle = "Tap to try again"; if (W.audio) W.audio->play("lose"); });
   a.add("Game", "bool isOver()", "Has win or lose been called?", FN { c.ret = flag(W.ended); });
   a.add("Game", "void restart()", "Starts the scene again", FN { W.nextScene = W.scene_; });
   a.add("Game", "void loadScene(string name)", "Goes to another scene", FN { W.nextScene = c.s(0); });
 
   a.add("Game", "void freeze(bool on = true)", "Stops everything except scripts, for menus and pauses", FN { W.frozen = c.b(0); });
+
+  a.add("Game", "void goToStart()", "Back to the very beginning: the first scene, with the screens that open there", FN { W.toStart(); });
+
+  // ------------------------------------------------ screens made in the UI tab. Items are meant by name: "Play", or "Menu/Play" if two have the same
+#define ITEM UIItem* i = W.ui.item(c.s(0)); if (!i) { W.log("warn", "No screen has an item called \"" + c.s(0) + "\""); return; }
+  a.add("Screens", "void showScreen(string name)", "Opens a screen from the UI tab, on top of the others", FN { if (!W.ui.open(W, c.s(0))) W.log("warn", "There is no screen called \"" + c.s(0) + "\""); });
+  a.add("Screens", "void hideScreen(string name = \"\")", "Closes a screen. Without a name: the one on top", FN { W.ui.close(W, c.s(0)); });
+  a.add("Screens", "bool screenOpen(string name)", "Is this screen open?", FN { c.ret = flag(W.ui.isOpen(c.s(0))); });
+  a.add("Screens", "void setUiText(string item, any text)", "Changes the words of an item", FN { ITEM i->text = c.s(1); });
+  a.add("Screens", "void setUiValue(string item, float value)", "Moves a bar, dial, slider or switch", FN { ITEM W.ui.setValue(W, *i, c.f(1), false); });
+  a.add("Screens", "float uiValue(string item)", "What a slider or switch is set to. Switches are 0 or 1", FN { UIItem* i = W.ui.item(c.s(0)); c.ret = num(i ? W.ui.value(W, *i) : 0); });
+  a.add("Screens", "void setUiColor(string item, string color)", "Colours an item: words and pictures themselves, everything else its surface", FN { ITEM Vec4 k; if (!parseInk(c.s(1), k)) return; if (i->type == UIItem::Text || i->type == UIItem::Image) i->color = k; else { i->fill = k; i->blend = false; } });
+  a.add("Screens", "void setUiPicture(string item, string picture)", "Shows another picture from the project", FN { ITEM i->image = c.s(1); for (auto& s : W.project_["assets"].items()) if (s["name"].str() == c.s(1)) i->image = s["id"].str(); });
+  a.add("Screens", "void showUi(string item, bool on = true)", "Shows or hides an item", FN { ITEM i->hidden = !c.b(1); });
+  a.add("Screens", "void enableUi(string item, bool on = true)", "Lets a button, switch or slider be used, or greys it out", FN { ITEM i->off = !c.b(1); });
+  a.add("Screens", "void moveUi(string item, float x, float y)", "Puts an item somewhere else, measured from where it is pinned", FN { ITEM i->x = c.f(1); i->y = c.f(2); });
+  a.add("Screens", "void animateUi(string item, string how = \"pop\")", "Draws attention to an item: \"pop\", \"shake\", \"jump\" or \"flash\"", FN { ITEM i->nudge = c.s(1); i->nudgeAt = W.clock; });
 
   // ------------------------------------------------ drawing. The screen is 720 high; x grows to the right and y down
   a.add("Drawing", "float screenWidth()", "Width of the screen in drawing units. The height is always 720", FN { c.ret = num(W.wide()); });

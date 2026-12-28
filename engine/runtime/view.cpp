@@ -663,7 +663,8 @@ void View::drawings() {
     if (d.slant != 0 && d.kind != Draw::Line) for (size_t i = first; i < in.ui.size(); i++) { float y = (1 - in.ui[i].pos.y) / 2 * float(H); in.ui[i].pos.x += (base - y) * d.slant * 2 / float(W); }
   }
 }
-void View::hud(const Controls& ctl, float s) {
+std::vector<std::string> View::wrapped(const std::string& s, float px, float width) const { return wrap(r_.font(), s, px, width); }
+void View::hud(const Controls& ctl, float s, float dt) {
   int W = r_.width(), H = r_.height();
   float fw = float(W), fh = float(H);
   Font& f = r_.font();
@@ -697,13 +698,13 @@ void View::hud(const Controls& ctl, float s) {
       for (size_t i = 0; i < lines.size(); i++) label(lines[i], t.p.x, t.p.y + px * (0.35f + float(i) * 1.2f - float(lines.size() - 1) * 0.6f), px, {c.color, a}, 0.15f, 1, 0.55f);
     }
   }
-  if (!w_.playing) return;
+  if (!w_.playing) { screens(dt); return; }
   drawings();
 
   const Hud& g = w_.hud;
   float m = 16 * s, y = m;
   Vec4 panel{0.03f, 0.04f, 0.06f, 0.55f}, white{1, 1, 1, 1};
-  if (g.showScore) {
+  if (g.showScore && !w_.ui.uses("score")) {
     std::string t = std::to_string(w_.score);
     float px = 26 * s, w = f.measure(t, px) + 62 * s;
     uiBox(in.ui, m, y, w, 44 * s, 22 * s, panel, W, H);
@@ -713,6 +714,7 @@ void View::hud(const Controls& ctl, float s) {
     y += 52 * s;
   }
   for (auto& [n, v] : g.labels) {
+    if (w_.ui.uses(n)) continue;
     std::string t = n + ": " + v;
     float px = 17 * s, w = f.measure(t, px) + 26 * s;
     uiBox(in.ui, m, y, w, 32 * s, 16 * s, panel, W, H);
@@ -721,6 +723,7 @@ void View::hud(const Controls& ctl, float s) {
   }
   float by = m;
   for (auto& [n, b] : g.bars) {
+    if (w_.ui.uses(n)) continue;
     float w = std::min(220 * s, fw * 0.4f), x = (fw - w) / 2;
     label(n, fw / 2, by + 12 * s, 13 * s, white, 0.1f, 1, 0.5f);
     uiBox(in.ui, x, by + 18 * s, w, 14 * s, 7 * s, panel, W, H);
@@ -732,7 +735,8 @@ void View::hud(const Controls& ctl, float s) {
     auto lines = wrap(f, g.message, px, fw * 0.9f);
     for (size_t i = 0; i < lines.size(); i++) label(lines[i], fw / 2, fh * 0.30f + float(i) * px * 1.2f, px, {1, 1, 1, a}, 0.35f, 1, 0.6f);
   }
-  if (w_.ended) {
+  screens(dt);
+  if (w_.ended && !w_.ui.endsGame(w_)) {
     uiBox(in.ui, 0, 0, fw, fh, 0, {0.02f, 0.03f, 0.06f, 0.45f}, W, H);
     float px = std::min(68 * s, fw * 0.86f / std::max(1.f, f.measure(g.title, 1)));
     label(g.title, fw / 2, fh * 0.45f, px, white, 0.45f, 1, 0.5f);

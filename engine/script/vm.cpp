@@ -65,16 +65,17 @@ int Vm::fire(Instance& in, const std::string& ev, std::vector<Value> args, bool 
     f.stack.resize(size_t(std::max(in.prog->fns[h].locals, in.prog->fns[h].params)));
     f.frames.push_back({h, in.prog->fns[h].entry, 0});
     f.wake = -1;
+    f.menu = menuEvent(ev);
     in.fibers.push_back(std::move(f));
     n++;
   }
   return n;
 }
-void Vm::step(Instance& in, float now) {
+void Vm::step(Instance& in, float now, bool menu) {
   size_t count = in.fibers.size();  // scripts started during this step run next time
   for (size_t i = 0; i < count && !in.dead; i++) {
     Fiber& f = in.fibers[i];
-    if (!f.done && f.wake <= now) f.done = run(in, f, now);
+    if (!f.done && f.menu == menu && f.wake <= now) f.done = run(in, f, now);
   }
   while (!in.fibers.empty() && in.fibers.front().done) in.fibers.pop_front();
   if (in.fibers.size() > 32) in.fibers.erase(std::remove_if(in.fibers.begin(), in.fibers.end(), [](auto& f) { return f.done; }), in.fibers.end());

@@ -97,6 +97,7 @@ struct Quality {
 struct Line { Vec3 a, b; Vec4 color; float width = 2; bool onTop = false; };
 struct Tri { Vec3 p[3]; Vec4 color; };
 struct UIQuad { Vec4 pos, color, mode, box; };
+struct UIPicture { size_t first = 0; const gfx::Texture* tex = nullptr; };  ///< from this vertex on, pictures come from `tex`
 
 struct FrameInput {
   Camera cam;
@@ -117,9 +118,10 @@ struct FrameInput {
   std::vector<Line> lines;
   std::vector<Tri> tris;
   std::vector<UIQuad> ui;
+  std::vector<UIPicture> pictures;
   float gridStep = 0;     ///< > 0 shows the editor grid
   bool cameraCut = false; ///< skip temporal history (teleports)
-  void clear() { draws.clear(); lights.clear(); water.clear(); grass.clear(); particles.clear(); joints.clear(); lines.clear(); tris.clear(); ui.clear(); cameraCut = false; gridStep = 0; }
+  void clear() { draws.clear(); lights.clear(); water.clear(); grass.clear(); particles.clear(); joints.clear(); lines.clear(); tris.clear(); ui.clear(); pictures.clear(); cameraCut = false; gridStep = 0; }
 };
 
 struct FrameStats { int draws = 0, instances = 0, triangles = 0, lights = 0, rayTriangles = 0; };
@@ -182,6 +184,11 @@ void uiRing(std::vector<UIQuad>& out, float cx, float cy, float r, float thick, 
 void uiKey(std::vector<UIQuad>& out, float cx, float cy, float r, float radius, Vec4 color, float press, int screenW, int screenH);
 /// Pictures for buttons: 0 arrow (turned by `turn` quarter turns, 0 = right), 1 flame, 2 sliding car, 3 brake
 void uiIcon(std::vector<UIQuad>& out, float cx, float cy, float r, int icon, Vec4 color, int screenW, int screenH, int turn = 0);
+/// A box with soft edges, for shadows and glows.
+void uiSoft(std::vector<UIQuad>& out, float x, float y, float w, float h, float radius, float soft, Vec4 color, int screenW, int screenH);
+void uiFrame(std::vector<UIQuad>& out, float x, float y, float w, float h, float radius, float thick, Vec4 color, int screenW, int screenH);
+/// Part of a picture; note its texture in FrameInput::pictures first.
+void uiPicture(std::vector<UIQuad>& out, float x, float y, float w, float h, float radius, Vec2 uv0, Vec2 uv1, Vec4 tint, int screenW, int screenH);
 void uiLine(std::vector<UIQuad>& out, Vec2 a, Vec2 b, float thick, Vec4 color, int screenW, int screenH);
 
 }  // namespace zino

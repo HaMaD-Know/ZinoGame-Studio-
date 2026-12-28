@@ -830,8 +830,15 @@ void Renderer::Impl::drawOverlays(FrameInput& in, const Mat4& vp) {
     glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(in.ui.size() * sizeof(UIQuad)), in.ui.data(), GL_STREAM_DRAW);
     sUI.use();
     sUI.tex("uFont", 0, font.atlas);
+    sUI.tex("uPic", 1, in.pictures.empty() ? font.atlas : *in.pictures[0].tex);
     glBindVertexArray(dynVao[2]);
-    glDrawArrays(GL_TRIANGLES, 0, GLsizei(in.ui.size()));
+    size_t from = 0;
+    for (size_t i = 0; i <= in.pictures.size(); i++) {
+      size_t to = i < in.pictures.size() ? in.pictures[i].first : in.ui.size();
+      if (to > from) glDrawArrays(GL_TRIANGLES, GLint(from), GLsizei(to - from));
+      if (i < in.pictures.size()) sUI.tex("uPic", 1, *in.pictures[i].tex);
+      from = to;
+    }
   }
   blendState(Blend::Off);
 }

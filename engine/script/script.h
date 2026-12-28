@@ -109,12 +109,14 @@ struct Program {
 std::shared_ptr<Program> compile(const std::string& source, const Api& api, std::vector<Diagnostic>& errors);
 
 struct Frame { int fn, pc, base; };
+/// Events that come from screens instead of the game.
+inline bool menuEvent(const std::string& e) { return e == "onButton" || e == "onChange" || e == "onScreen"; }
 struct Fiber {
   std::vector<Value> stack;
   std::vector<Frame> frames;
   float wake = 0;  ///< script clock time when it continues
   int event = 0;
-  bool done = false;
+  bool done = false, menu = false;
 };
 struct Instance {
   std::shared_ptr<Program> prog;
@@ -130,7 +132,7 @@ class Vm {
   /// Starts every handler of `event`. Returns how many started.
   int fire(Instance& in, const std::string& event, std::vector<Value> args = {}, bool skipIfBusy = false);
   /// Continues all sleeping scripts whose time has come.
-  void step(Instance& in, float now);
+  void step(Instance& in, float now, bool menu = false);
   std::function<void(Instance&, int line, const std::string&)> onError;
   std::function<void(const std::string&)> onPrint;
   const Api& api;

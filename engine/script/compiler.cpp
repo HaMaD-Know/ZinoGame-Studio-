@@ -1438,7 +1438,7 @@ struct Compiler {
     while (cur().t != END && errors.size() < 8) { size_t before = p; guarded([&] { topLevel(); }); if (!errors.empty() && errors.size() && p < t.size() && before == p) resync(); else if (!errors.empty()) resync(); }
     if (!errors.empty()) return;
 
-    static const std::unordered_map<std::string, std::vector<Type>> events = {{"start", {}}, {"update", {Float}}, {"onCollision", {Object}}, {"onCollisionEnd", {Object}}, {"onTrigger", {Object}}, {"onTriggerEnd", {Object}}, {"onClick", {}}, {"onMessage", {String}}, {"onKey", {String}}, {"onDestroy", {}}};
+    static const std::unordered_map<std::string, std::vector<Type>> events = {{"start", {}}, {"update", {Float}}, {"onCollision", {Object}}, {"onCollisionEnd", {Object}}, {"onTrigger", {Object}}, {"onTriggerEnd", {Object}}, {"onClick", {}}, {"onMessage", {String}}, {"onKey", {String}}, {"onDestroy", {}}, {"onButton", {String}}, {"onScreen", {String}}, {"onChange", {String, Float}}};
     pr.fns.resize(fns.size() + 1);
     pr.fns[0].name = "<variables>";
     for (size_t i = 0; i < fns.size(); i++) {
@@ -1456,7 +1456,7 @@ struct Compiler {
         auto ev = events.find(f.name.substr(0, u));
         if (ev != events.end() && (u == std::string::npos || (u + 1 < f.name.size() && f.name.find_first_not_of("0123456789", u + 1) == std::string::npos))) {
           if (o.paramTypes != ev->second) {
-            std::string sig = "void " + ev->first + "(" + (ev->second.empty() ? "" : ev->second[0] == Float ? "float dt" : ev->second[0] == String ? "string text" : "Object other") + ")";
+            std::string sig = "void " + ev->first + "(" + (ev->second.empty() ? "" : ev->second.size() > 1 ? "string name, float value" : ev->second[0] == Float ? "float dt" : ev->second[0] == String ? "string text" : "Object other") + ")";
             guarded([&] { fail(f.at, "Write this event as: " + sig); });
           }
         }
