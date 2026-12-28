@@ -247,6 +247,7 @@ export function openScene(id: string) { if (!get().playing) set({ sceneId: id, s
 // ------------------------------------------------------------------ playing
 export function play() {
   if (!host || get().playing) return
+  ;(document.activeElement as HTMLElement | null)?.blur?.()  // or Enter would press Stop instead of a button in the game
   set({ logs: [], problems: {}, playing: true, paused: false, live: {} })
   sendAssets(get().project)
   host.load(strip(get().project, get().sceneId))

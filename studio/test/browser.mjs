@@ -321,6 +321,10 @@ for (const name of ['800 Rush', 'Coin Island', 'Dune Racer', 'Crash Lab', 'Neon 
     await p.locator('.cards button', { hasText: name }).click()
     await until(p, '(s) => s.projectId')
     await p.getByRole('button', { name: 'Play', exact: true }).click()
+    if (name === 'Neon Climb') {  // begins with a menu: the first key marks Play, the second presses it
+      await until(p, "(s, z) => z.host.command('state').screens.includes('Main menu')")
+      for (let i = 0; i < 2; i++) { await p.waitForTimeout(700); await p.keyboard.press('Enter', { delay: 250 }) }
+    }
     await until(p, "(s, z) => z.host.command('state').time > 1.5")
     t('plays without errors', !(await bad(p)).length, await bad(p))
     const px = await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
