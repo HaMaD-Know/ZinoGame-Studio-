@@ -98,8 +98,6 @@ void World::play() {
   if (audio) audio->stopAll();
   playing = true;
   paused = ended = false;
-  playerId = playerSource_ = 0;
-  joined_.clear();
   score = 0;
   shared.clear();
   hud = Hud();
@@ -107,7 +105,6 @@ void World::play() {
   env = sceneEnv;
   for (size_t i = 0; i < objs_.size(); i++) {
     Obj& o = *objs_[i];
-    o.src = o.e.id;
     if (o.e.parent && ((o.e.body && o.e.body->type == "dynamic") || o.e.player || o.e.car)) {  // simulated things move on their own
       Trs w = worldTrs(o);
       o.e.parent = 0;
@@ -120,15 +117,12 @@ void World::play() {
   for (size_t i = 0; i < objs_.size(); i++) if (!objs_[i]->e.terrain) build(*objs_[i]);
   for (auto& o : objs_) if (o->e.player && !playerId) playerId = o->e.id;
   for (auto& o : objs_) if (o->e.car && o->e.car->drivable && !playerId) playerId = o->e.id;
-  if (Obj* p = get(playerId)) { rig.yaw = p->facing; playerSource_ = playerId; playerStart_ = p->spawn; joined_.push_back(playerId); }
-  if (net.client()) { playerId = 0; joined_.clear(); }  // the host says which one is ours
+  if (Obj* p = get(playerId)) rig.yaw = p->facing;
   const Json& s = project_["settings"];
-  music = s["music"].str("");
-  if (audio) audio->music(music, s["musicVolume"].num(0.5f));
-  for (size_t i = 0; i < objs_.size(); i++) { if (!net.client()) attachScripts(*objs_[i]); if (objs_[i]->e.clip(objs_[i]->e.anim)) animate(*objs_[i], objs_[i]->e.anim); }
-  if (net.on()) net.sceneStarted();
+  if (audio) audio->music(s["music"].str(""), s["musicVolume"].num(0.5f));
+  for (size_t i = 0; i < objs_.size(); i++) { attachScripts(*objs_[i]); if (objs_[i]->e.clip(objs_[i]->e.anim)) animate(*objs_[i], objs_[i]->e.anim); }
 }
-void World::restart() { if (net.client()) net.askRestart(); else nextScene = scene_; }
+void World::restart() { nextScene = scene_; }
 
 // ---------------------------------------------------------------- objects
 Obj* World::add(Entity e) {
@@ -170,7 +164,6 @@ void World::remove(uint32_t id) {
   Obj* o = get(id);
   if (!o) return;
   if (playing) fire(*o, "onDestroy");
-  net.gone(id);
   o->dead = true;
   for (auto& s : o->scripts) s->kill();
   if (o->soundId && audio) audio->stop(o->soundId);
@@ -199,12 +192,9 @@ bool World::insertCopy(const std::vector<Entity>& from, uint32_t src, uint32_t p
   e.id = 0;
   e.parent = parent;
   if (at) { e.pos = *at; e.visible = true; }
-  uint32_t origin = src;
-  if (&from != &originals_) if (Obj* k = get(src)) origin = k->src;
   Obj* o = add(std::move(e));
-  o->src = origin;
   build(*o);
-  if (!net.client()) attachScripts(*o);
+  attachScripts(*o);
   if (out) *out = o;
   uint32_t me = o->e.id;
   for (auto& c : from) if (c.parent == src) insertCopy(from, c.id, me, nullptr, nullptr);
@@ -303,7 +293,6 @@ void World::build(Obj& o) {
     o.spawn = w.p;
     o.spawnRot = w.r;
     o.facing = toEuler(w.r).y;
-    o.shownAt = w.p;
     makeBody(o);
     if (o.e.sound && o.e.sound->autoplay && audio && o.e.visible) o.soundId = audio->playAt(o.e.sound->name, w.p, o.e.sound->range, o.e.sound->volume, o.e.sound->pitch, o.e.sound->loop);
   }
@@ -350,9 +339,8 @@ void World::makeBody(Obj& o) {
   d.entity = e.id;
   d.pos = w.p;
   d.rot = w.r;
-  bool shown = net.proxy(o);  // the host simulates it, here it only pushes our own player away
   if (e.car) {
-    d.motion = shown ? BodyDesc::Kinematic : BodyDesc::Dynamic;
+    d.motion = BodyDesc::Dynamic;
     d.half = kCarHalf * s + Vec3(0, 0.12f * s.y, 0);
     d.offset = {0, 0.18f * s.y, 0};
     d.mass = e.body && e.body->mass > 0 ? e.body->mass : 1300 * s.x * s.y * s.z;
@@ -360,9 +348,7 @@ void World::makeBody(Obj& o) {
     d.damping = 0.03f;
     d.spinDamping = 0.35f;
     o.body = phys_->addBody(d);
-    o.bodyDynamic = !shown;
-    o.bodyStatic = false;
-    if (shown) return;
+    o.bodyDynamic = true;
     VehicleDesc v;
     v.body = o.body;
     v.half = kCarHalf * s;
@@ -387,7 +373,7 @@ void World::makeBody(Obj& o) {
   }
   if (!e.body || e.water) return;
   const BodyCfg& b = *e.body;
-  d.motion = b.type == "dynamic" ? shown ? BodyDesc::Kinematic : BodyDesc::Dynamic : b.type == "kinematic" ? BodyDesc::Kinematic : BodyDesc::Static;
+  d.motion = b.type == "dynamic" ? BodyDesc::Dynamic : b.type == "kinematic" ? BodyDesc::Kinematic : BodyDesc::Static;
   d.mass = b.mass;
   d.friction = b.friction;
   d.bounce = b.bounce;
@@ -568,7 +554,7 @@ void World::contacts() {
     if (!b->dead) fire(*b, ev, {Value::Int(int(c.a))});
     if (c.begin && !trig && c.speed > 2.2f && time > 0.5f && audio && sounds < 3 && (a->bodyDynamic || b->bodyDynamic) && a->character < 0 && b->character < 0) {
       float& last = lastHit_[{c.a, c.b}];
-      if (time - last > 0.2f) { last = time; sounds++; soundAt("thud", c.pos, 30, saturate(c.speed / 14) * 0.6f, rng.range(0.85f, 1.15f)); }
+      if (time - last > 0.2f) { last = time; sounds++; audio->playAt("thud", c.pos, 30, saturate(c.speed / 14) * 0.6f, rng.range(0.85f, 1.15f)); }
     }
   }
 }
@@ -598,7 +584,6 @@ void World::update(float dt) {
     alpha = 1;
     if (!playing) updateParticles(dt);
   }
-  net.tick(dt);
   frame++;
   if (playing) updateCamera(dt);
   input.look = {};
@@ -607,35 +592,18 @@ void World::update(float dt) {
 
 void World::step() {
   const float h = kStep;
-  if (net.client()) { stepShown(h); return; }
   time += h;
   size_t n = objs_.size();
   for (size_t i = 0; i < n; i++) { Obj& o = *objs_[i]; o.prev = {o.e.pos, o.e.scale, o.e.rot}; }
-  net.beforeScripts();
   if (input.tapped) { float d; if (uint32_t id = pick(input.pointer, &d)) if (Obj* o = get(id)) fire(*o, "onClick"); }
-  auto keys = [&](const std::set<std::string>& pressed, const Net::Player* who) {  // a script on a character only hears its own player
-    for (auto& k : std::set<std::string>(pressed))
-      for (size_t i = 0; i < n; i++) {
-        if (objs_[i]->scripts.empty() || objs_[i]->dead) continue;
-        if (net.many()) if (auto* own = net.playerOf(objs_[i]->e.id); own && own != who) continue;
-        fire(*objs_[i], "onKey", {Value::Str(k)});
-      }
-  };
-  keys(input.pressed, net.me());
-  for (auto& p : net.players) {
-    if (!p->peer) continue;
-    for (uint32_t id : std::exchange(p->taps, {})) if (Obj* o = get(id)) fire(*o, "onClick");
-    keys(p->input.pressed, p.get());
-  }
+  for (auto& k : std::set<std::string>(input.pressed)) for (size_t i = 0; i < n; i++) if (!objs_[i]->scripts.empty() && !objs_[i]->dead) fire(*objs_[i], "onKey", {Value::Str(k)});
   for (size_t i = 0; i < n; i++) {
     Obj& o = *objs_[i];
     if (o.scripts.empty() || o.dead) continue;
     if (!o.started) { o.started = true; fire(o, "start"); }
     fire(o, "update", {Value::Float(h)}, true);
   }
-  for (uint32_t id : std::exchange(joined_, {})) if (get(id)) for (size_t i = 0; i < n; i++) if (!objs_[i]->dead) fire(*objs_[i], "onPlayerJoin", {Value::Int(int(id))});
   for (size_t i = 0; i < n; i++) for (size_t k = 0; k < objs_[i]->scripts.size() && !objs_[i]->dead; k++) objs_[i]->scripts[k]->step(time);
-  net.afterScripts();
   for (size_t i = 0; i < n; i++) {
     Obj& o = *objs_[i];
     if (o.dead) continue;
@@ -651,48 +619,7 @@ void World::step() {
     if (o.vehicle >= 0) stepCar(o, h);
     if (o.soundId && audio && o.e.sound) audio->update(o.soundId, o.e.sound->volume, o.e.sound->pitch, worldTrs(o).p);
   }
-  for (auto& p : net.players) p->input.pressed.clear();
   syncBodies(h);
-  stepWater(h);
-  phys_->step(h);
-  readBodies();
-  contacts();
-  sweep();
-}
-void World::stepShown(float h) {
-  time += h;
-  for (auto& o : objs_) o->prev = {o->e.pos, o->e.scale, o->e.rot};
-  net.capture();
-  for (size_t i = 0; i < objs_.size(); i++) { Obj& o = *objs_[i]; if (!o.dead && (o.act.clip || !o.act.parts.empty() || !o.act.bones.empty())) stepClip(o, h); }
-  net.before(h);
-  for (auto& op : objs_) {
-    Obj& o = *op;
-    if (o.dead) continue;
-    if (net.proxy(o)) {
-      if (o.e.shape == "bot" || o.character >= 0) {
-        Vec3 now = worldTrs(o).p, d = (now - o.shownAt) / h;
-        o.shownAt = now;
-        gait(o, length(d) < 60 ? d : Vec3(), h);
-        o.facing = toEuler(o.e.rot).y;
-        o.air = o.grounded ? 0 : o.air + h;
-      } else if (o.e.car) {
-        o.gait = length(o.e.pos - o.prev.p) / h;
-        o.stride += dot(o.e.pos - o.prev.p, o.e.rot * Vec3(0, 0, -1)) / 0.37f;
-      }
-    } else {
-      if (o.character >= 0) stepPlayer(o, h);
-      if (o.vehicle >= 0) stepCar(o, h);
-    }
-    if (o.soundId && audio && o.e.sound) audio->update(o.soundId, o.e.sound->volume, o.e.sound->pitch, worldTrs(o).p);
-  }
-  syncBodies(h);
-  stepWater(h);
-  phys_->step(h);
-  readBodies();
-  phys_->takeEvents();
-  sweep();
-}
-void World::stepWater(float h) {
   for (auto& o : objs_)
     if (o->e.water && o->e.visible && !o->dead) {
       Trs w = worldTrs(*o);
@@ -702,6 +629,10 @@ void World::stepWater(float h) {
       a.add(w.p + Vec3(half.x, 2, half.z));
       phys_->buoyancy(a, w.p.y, h);
     }
+  phys_->step(h);
+  readBodies();
+  contacts();
+  sweep();
 }
 
 void World::syncBodies(float h) {
@@ -748,28 +679,19 @@ void World::readBodies() {
       o.sync.p = o.e.pos;
       o.sync.r = o.e.rot;
     }
-    if (net.proxy(o)) continue;
-    if (net.host()) if (auto* p = net.character(o.e.id); p && p->peer && p->heard) continue;  // that computer notices itself
     if ((o.bodyDynamic || o.character >= 0) && o.e.pos.y < std::min(o.spawn.y, 0.f) - 60) {
       if (o.character >= 0 || o.vehicle >= 0) {  // fell off the world: back to the start
-        respawn(o);
-        net.fell++;
+        o.vel = {};
+        o.vy = 0;
+        o.e.pos = o.prev.p = o.spawn;
+        if (o.body >= 0) { o.e.rot = o.spawnRot; phys_->setTransform(o.body, o.spawn, o.spawnRot); phys_->setVelocity(o.body, {}); phys_->setSpin(o.body, {}); }
+        else phys_->setCharacterPos(o.character, o.spawn - Vec3(0, o.e.shape == "bot" ? 0 : figureHeight(o.e, assets, vabs(o.e.scale)) / 2, 0));
+        o.sync.p = o.e.pos;
+        o.sync.r = o.e.rot;
         send(o, "fell");
       } else if (o.e.pos.y < -400) remove(o.e.id);
     }
   }
-}
-void World::respawn(Obj& o) {
-  o.vel = {};
-  o.vy = o.gas = o.steer = 0;
-  o.gliding = false;
-  setWorldPos(o, o.spawn);
-  o.prev.p = o.e.pos;
-  if (o.character < 0) { setWorld(o, o.spawn, o.spawnRot); o.prev.r = o.e.rot; }
-  if (o.body >= 0 && o.bodyDynamic) { phys_->setTransform(o.body, o.spawn, o.spawnRot); phys_->setVelocity(o.body, {}); phys_->setSpin(o.body, {}); }
-  if (o.character >= 0) phys_->setCharacterPos(o.character, o.spawn - Vec3(0, o.e.shape == "bot" ? 0 : figureHeight(o.e, assets, vabs(o.e.scale)) / 2, 0));
-  o.sync.p = o.spawn;
-  if (o.character < 0) o.sync.r = o.spawnRot;
 }
 void World::explode(Vec3 at, float radius, float power) {
   phys_->explode(at, radius, power);
@@ -779,75 +701,9 @@ void World::explode(Vec3 at, float radius, float power) {
       float k = saturate(1 - length(d) / radius);
       if (k > 0) { Vec3 v = normalize(d) * (power * k); o->vel += Vec3(v.x, 0, v.z); o->vy = std::max(o->vy, v.y + power * k * 0.4f); }
     }
-  explosion(at, radius);
-  if (net.many()) { Json e = Json::object(); e.set("k", "boom"); e.set("x", at); e.set("r", radius); net.event(e); }
-}
-void World::explosion(Vec3 at, float radius) {
   burst("explosion", at, std::max(0.6f, radius / 6), {}, std::max(0.5f, radius / 6));
   if (audio) audio->playAt("explosion", at, 80, 1, rng.range(0.85f, 1.1f));
   float k = saturate(1 - length(camera.pos - at) / (radius * 5 + 10));
   if (k > 0) { rig.shake = std::max(rig.shake, 0.5f * k); rig.shakeTime = std::max(rig.shakeTime, 0.5f); }
-}
-
-// ---------------------------------------------------------------- who a script talks to when several people play
-Obj* World::playerFor(uint32_t self) const {
-  if (!net.many()) return get(playerId);
-  if (auto* p = net.playerOf(self)) if (Obj* o = get(p->obj)) return o;
-  Obj *me = get(self), *best = nullptr;
-  if (!me) return get(playerId);
-  Vec3 at = worldTrs(*me).p;
-  float near = 1e30f;
-  for (auto& p : net.players) if (Obj* o = get(p->obj)) { float d = length(worldTrs(*o).p - at) + (o->e.visible ? 0.f : 1e6f); if (d < near) { near = d; best = o; } }
-  return best;
-}
-void World::screens(uint32_t self, const std::function<void(Hud&, Rig&)>& f) {
-  if (!net.host()) { f(hud, rig); return; }
-  if (auto* p = net.playerOf(self)) { if (p->peer) f(p->hud, p->rig); else f(hud, rig); return; }
-  f(net.everyone, net.everyoneRig);
-  f(hud, rig);
-  for (auto& p : net.players) if (p->peer) f(p->hud, p->rig);
-}
-const Net::Player* World::watcher(uint32_t self) const {
-  auto* p = net.many() ? net.playerOf(self) : nullptr;
-  return p && p->peer ? p : nullptr;
-}
-bool World::anyInput(uint32_t self, const std::function<bool(const Input&)>& f) const {
-  if (!net.many()) return f(input);
-  auto* own = net.playerOf(self);
-  for (auto& p : net.players) if ((!own || own == p.get()) && f(p->peer ? p->input : input)) return true;
-  return false;
-}
-void World::sound(uint32_t self, const std::string& name, float volume, float pitch) {
-  auto* own = net.many() ? net.playerOf(self) : nullptr;
-  if (audio && (!own || !own->peer)) audio->play(name, volume, pitch);
-  if (!net.many() || (own && !own->peer)) return;
-  Json e = Json::object();
-  e.set("k", "snd");
-  e.set("n", name);
-  e.set("v", volume);
-  e.set("p", pitch);
-  net.event(e, own);
-}
-void World::soundAt(const std::string& name, Vec3 at, float range, float volume, float pitch) {
-  if (audio) audio->playAt(name, at, range, volume, pitch);
-  if (!net.many()) return;
-  Json e = Json::object();
-  e.set("k", "sat");
-  e.set("n", name);
-  e.set("x", at);
-  e.set("r", range);
-  e.set("v", volume);
-  if (pitch != 1) e.set("p", pitch);
-  net.event(e);
-}
-void World::effect(const std::string& preset, Vec3 at, float amount) {
-  burst(preset, at, amount);
-  if (!net.many()) return;
-  Json e = Json::object();
-  e.set("k", "fx");
-  e.set("n", preset);
-  e.set("x", at);
-  e.set("a", amount);
-  net.event(e);
 }
 }  // namespace zino

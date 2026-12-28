@@ -1438,7 +1438,7 @@ struct Compiler {
     while (cur().t != END && errors.size() < 8) { size_t before = p; guarded([&] { topLevel(); }); if (!errors.empty() && errors.size() && p < t.size() && before == p) resync(); else if (!errors.empty()) resync(); }
     if (!errors.empty()) return;
 
-    static const std::unordered_map<std::string, std::vector<Type>> events = {{"start", {}}, {"update", {Float}}, {"onCollision", {Object}}, {"onCollisionEnd", {Object}}, {"onTrigger", {Object}}, {"onTriggerEnd", {Object}}, {"onClick", {}}, {"onMessage", {String}}, {"onKey", {String}}, {"onDestroy", {}}, {"onPlayerJoin", {Object}}, {"onPlayerLeave", {Object}}};
+    static const std::unordered_map<std::string, std::vector<Type>> events = {{"start", {}}, {"update", {Float}}, {"onCollision", {Object}}, {"onCollisionEnd", {Object}}, {"onTrigger", {Object}}, {"onTriggerEnd", {Object}}, {"onClick", {}}, {"onMessage", {String}}, {"onKey", {String}}, {"onDestroy", {}}};
     pr.fns.resize(fns.size() + 1);
     pr.fns[0].name = "<variables>";
     for (size_t i = 0; i < fns.size(); i++) {

@@ -5,7 +5,6 @@
 #include <set>
 #include <unordered_map>
 #include "audio/audio.h"
-#include "runtime/net.h"
 #include "runtime/runner.h"
 #include "scene/scene.h"
 
@@ -39,7 +38,7 @@ struct Obj {
   Mat4 lastDraw;                    // last rendered matrix (motion vectors)
   bool drawn = false;
   // --- character motion
-  Vec3 vel, spawn, shownAt;
+  Vec3 vel, spawn;
   Quat spawnRot;
   float facing = 0, vy = 0, air = 0, jumpWanted = 0, stride = 0, land = 0, gait = 0, stepAcc = 0;
   int jumpsLeft = 0;
@@ -65,13 +64,32 @@ struct Obj {
   std::map<std::string, float> values;
   std::set<uint32_t> touching;
   bool started = false, dead = false;
-  uint32_t src = 0;                 // the object of the scene this one is (a copy of); 0 = made by a script
-  int plays = 0;                    // counts animations, so that other computers notice each start
   uint32_t stamp = 0;               // cache for world matrices
   Mat4 worldCache;
 };
 
 struct Particle { Vec3 pos, vel; float life, age, size, grow, rot, spin, shape, lit, seed, gravity, drag, stretch; Vec4 c0, c1; };
+
+struct Input {
+  std::set<std::string> down, pressed;   // normalised names: "a", "space", "left", "enter"...
+  Vec2 stick;                            // virtual joystick, -1..1
+  Vec2 look;                             // camera drag since the last frame, in degrees
+  float zoom = 0;
+  bool pointerDown = false;
+  Ray pointer;                           // through the cursor / last touch
+  bool tapped = false;
+  bool key(const std::string& k) const { return down.count(k) || pressed.count(k); }
+};
+
+struct Hud {
+  bool showScore = false;
+  std::string message, title, subtitle;  // title: big end screen
+  float messageUntil = 0;
+  std::vector<std::pair<std::string, std::string>> labels;
+  struct Button { std::string label, key; };
+  std::vector<Button> buttons;
+  std::map<std::string, std::pair<float, Vec3>> bars;
+};
 
 class World {
  public:
@@ -124,7 +142,6 @@ class World {
   // ---- physics helpers
   Physics& physics() { return *phys_; }
   void jump(Obj& o, float height);
-  void respawn(Obj& o);                          ///< back to where it started
   void explode(Vec3 at, float radius, float power);
   float groundHeight(float x, float z) const;    ///< terrain height; 0 without terrain
   float waterLevel(Vec3 p) const;                ///< -1e9 when not above/in water
@@ -151,7 +168,15 @@ class World {
   // ---- camera
   void updateCamera(float dt);
   Camera camera;
-  Rig rig;
+  struct Rig {
+    uint32_t target = 0;
+    std::string view;         // empty = from the target
+    float yaw = 0, pitch = -14, distance = 0, height = 0, fov = 0, zoom = 1, shake = 0, shakeTime = 0;
+    bool fixed = false, cut = true;
+    Vec3 pos, focus;
+    Vec3 fixedPos, fixedAt;
+    float idle = 0;
+  } rig;
 
   // ---- game state
   Assets assets;
@@ -166,23 +191,7 @@ class World {
   int score = 0;
   Vec3 gravity{0, -20, 0};
   std::map<std::string, float> shared, saved;
-  uint32_t playerId = 0;                          ///< the player of this computer
-  std::string music;
-
-  // ---- playing together (net.cpp)
-  Net net{*this};
-  /// The player a script means by "player": its own one, or else the nearest
-  Obj* playerFor(uint32_t self) const;
-  bool isPlayer(const Obj& o) const { return o.e.id == playerId || net.character(o.e.id); }
-  /// Every screen a script's texts and camera changes go to: its own player's, or everybody's
-  void screens(uint32_t self, const std::function<void(Hud&, Rig&)>& f);
-  /// Whose keys, finger and camera a script asks about
-  bool anyInput(uint32_t self, const std::function<bool(const Input&)>& f) const;
-  const Net::Player* watcher(uint32_t self) const;  ///< null: this computer
-  void sound(uint32_t self, const std::string& name, float volume, float pitch);
-  void soundAt(const std::string& name, Vec3 at, float range, float volume, float pitch = 1);
-  void effect(const std::string& preset, Vec3 at, float amount);  ///< burst() on every screen
-  void explosion(Vec3 at, float radius);                          ///< only what one sees and hears
+  uint32_t playerId = 0;
   std::string nextScene;                          ///< set by loadScene/restart; handled between steps
   std::function<void(const Json&)> onEvent;       ///< messages for the host (log, script errors, saves)
   void log(const std::string& kind, const std::string& text, const std::string& script = "", int line = 0);
@@ -190,7 +199,6 @@ class World {
 
  private:
   friend struct ApiImpl;
-  friend class Net;
   void build(Obj& o);
   void removeBodies(Obj& o);
   void makeBody(Obj& o);
@@ -198,9 +206,6 @@ class World {
   void attachScripts(Obj& o);
   void stepPlayer(Obj& o, float h);
   void stepCar(Obj& o, float h);
-  void gait(Obj& o, Vec3 speed, float h);         ///< steps, their sound and landing, from how fast it really moves
-  void stepShown(float h);                        ///< one step on a computer that only shows what the host does
-  void stepWater(float h);
   void syncBodies(float h);
   void readBodies();
   void contacts();
@@ -216,9 +221,6 @@ class World {
   std::vector<std::unique_ptr<Obj>> objs_;
   std::unordered_map<uint32_t, Obj*> byId_;
   std::vector<Entity> originals_;
-  uint32_t playerSource_ = 0;                     // the player object of the scene
-  Vec3 playerStart_;
-  std::vector<uint32_t> joined_;                  // players the scripts have not been told about
   uint32_t nextId_ = 1;
   std::unique_ptr<Physics> phys_;
   float acc_ = 0;

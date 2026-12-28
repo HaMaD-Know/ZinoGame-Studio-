@@ -16,16 +16,8 @@ static std::string low(std::string s) { for (auto& c : s) c = char(tolower((unsi
 static float yawOf(Quat q) { Vec3 f = q * Vec3(0, 0, -1); return degrees(std::atan2(-f.x, -f.z)); }
 static void setRot(World& w, Obj& o, Quat q) {
   o.e.rot = normalize(q);
-  if (o.character < 0) return;
-  o.facing = yawOf(o.e.rot);
-  if (o.e.id == w.playerId) w.rig.yaw = o.facing;
-  else if (auto* p = w.net.character(o.e.id)) { p->rig.yaw = o.facing; p->rig.turns++; }
+  if (o.character >= 0) { o.facing = yawOf(o.e.rot); if (o.e.id == w.playerId) w.rig.yaw = o.facing; }
 }
-static float axis(const Input& in, bool across) {
-  auto k = [&](const char* a, const char* b) { return in.key(a) || in.key(b) ? 1.f : 0.f; };
-  return clamp(across ? in.stick.x + k("d", "right") - k("a", "left") : in.stick.y + k("w", "up") - k("s", "down"), -1.f, 1.f);
-}
-static Net::Player* seat(World& w, uint32_t id) { return w.net.many() ? w.net.playerOf(id) : nullptr; }
 
 void World::buildApi(script::Api& a) {
   // ------------------------------------------------ C++ basics (already part of C++ in native builds, marked *)
@@ -88,7 +80,7 @@ void World::buildApi(script::Api& a) {
 
   // ------------------------------------------------ objects
   a.add("Objects", "Object self()", "The object this script belongs to", FN { c.ret = Value::Int(int(c.self)); });
-  a.add("Objects", "Object player()", "The player's character or car. When several people play: the one this script belongs to, or else the nearest", FN { c.ret = obj(W.playerFor(c.self)); });
+  a.add("Objects", "Object player()", "The player's character or car", FN { c.ret = obj(W.get(W.playerId)); });
   a.add("Objects", "Object find(string name)", "Finds an object by name", FN { c.ret = obj(W.find(c.s(0))); });
   a.add("Objects", "Object findTag(string tag)", "Nearest object with a tag", FN {
     Obj* me = W.get(c.self);
@@ -208,88 +200,52 @@ void World::buildApi(script::Api& a) {
   a.add("Looks", "bool Object.isPlaying(string animation = \"\")", "Is one of your animations running? Leave out the name for any of them", FN { OBJ; c.ret = flag(o->act.on && o->act.clip && (c.s(1).empty() || o->act.clip->name == c.s(1))); });
   a.add("Looks", "void Object.setAnimationSpeed(float speed)", "1 = normal, 2 = twice as fast, 0 = stands still", FN { OBJ; o->act.speed = o->e.animSpeed = clamp(c.f(1), 0.f, 20.f); });
   a.add("Looks", "void Object.setLight(float brightness)", "Brightness of a light. 0 turns it off", FN { OBJ; if (o->e.light) o->e.light->intensity = std::max(0.f, c.f(1)); });
-  a.add("Looks", "void burst(string effect, vec3 position, float amount = 1)", "One puff of particles: \"explosion\", \"confetti\", \"sparkle\", \"splash\"...", FN { W.effect(std::string(c.s(0)), c.v(1), clamp(c.f(2), 0.f, 20.f)); });
+  a.add("Looks", "void burst(string effect, vec3 position, float amount = 1)", "One puff of particles: \"explosion\", \"confetti\", \"sparkle\", \"splash\"...", FN { W.burst(std::string(c.s(0)), c.v(1), clamp(c.f(2), 0.f, 20.f)); });
   a.add("Looks", "void Object.setParticles(string effect)", "Steady particles like \"fire\" or \"smoke\". \"\" turns them off", FN { OBJ; if (c.s(1).empty()) { o->e.particles.reset(); return; } if (!o->e.particles) o->e.particles.emplace(); o->e.particles->preset = c.s(1); o->e.particles->on = true; });
 
   // ------------------------------------------------ input
-  a.add("Input", "bool keyDown(string key)", "Is a key held? Names: \"space\", \"left\", \"a\", \"enter\", \"mouse\"...", FN { std::string k = low(c.s(0)); c.ret = flag(W.anyInput(c.self, [&](const Input& in) { return in.key(k); })); });
-  a.add("Input", "bool keyPressed(string key)", "Was a key pressed just now?", FN { std::string k = low(c.s(0)); c.ret = flag(W.anyInput(c.self, [&](const Input& in) { return in.pressed.count(k) > 0; })); });
-  a.add("Input", "float axisX()", "Left/right from keys or joystick, -1 to 1", FN { float v = 0; W.anyInput(c.self, [&](const Input& in) { v = axis(in, true); return std::fabs(v) > 0.01f; }); c.ret = Value::Float(v); });
-  a.add("Input", "float axisY()", "Down/up from keys or joystick, -1 to 1", FN { float v = 0; W.anyInput(c.self, [&](const Input& in) { v = axis(in, false); return std::fabs(v) > 0.01f; }); c.ret = Value::Float(v); });
-  a.add("Input", "bool pointerDown()", "Is the screen touched or the mouse pressed?", FN { c.ret = flag(W.anyInput(c.self, [](const Input& in) { return in.pointerDown; })); });
-  a.add("Input", "vec3 pointer()", "The place in the world under the finger or mouse", FN { RayHit h; auto* p = W.watcher(c.self); Ray r = p ? p->input.pointer : W.input.pointer; c.ret = Value::V3(W.phys_->raycast(r.o, r.d, 500, h, c.self) ? h.pos : r.o + zino::normalize(r.d) * 20.f); });
-  a.add("Input", "Object pointerObject()", "The object under the finger or mouse", FN { RayHit h; auto* p = W.watcher(c.self); Ray r = p ? p->input.pointer : W.input.pointer; if (W.phys_->raycast(r.o, r.d, 500, h, c.self)) c.ret = Value::Int(int(h.entity)); });
-  a.add("Input", "void addButton(string label, string key)", "Adds a touch button that works like a key", FN { std::string t = c.s(0), k = low(c.s(1)); W.screens(c.self, [&](Hud& h, Rig&) { for (auto& b : h.buttons) if (b.key == k) { b.label = t; return; } h.buttons.push_back({t, k}); }); });
+  a.add("Input", "bool keyDown(string key)", "Is a key held? Names: \"space\", \"left\", \"a\", \"enter\", \"mouse\"...", FN { c.ret = flag(W.input.key(low(c.s(0)))); });
+  a.add("Input", "bool keyPressed(string key)", "Was a key pressed just now?", FN { c.ret = flag(W.input.pressed.count(low(c.s(0))) > 0); });
+  a.add("Input", "float axisX()", "Left/right from keys or joystick, -1 to 1", FN { c.ret = Value::Float(clamp(W.input.stick.x + (W.input.key("d") || W.input.key("right") ? 1.f : 0.f) - (W.input.key("a") || W.input.key("left") ? 1.f : 0.f), -1.f, 1.f)); });
+  a.add("Input", "float axisY()", "Down/up from keys or joystick, -1 to 1", FN { c.ret = Value::Float(clamp(W.input.stick.y + (W.input.key("w") || W.input.key("up") ? 1.f : 0.f) - (W.input.key("s") || W.input.key("down") ? 1.f : 0.f), -1.f, 1.f)); });
+  a.add("Input", "bool pointerDown()", "Is the screen touched or the mouse pressed?", FN { c.ret = flag(W.input.pointerDown); });
+  a.add("Input", "vec3 pointer()", "The place in the world under the finger or mouse", FN { RayHit h; Ray r = W.input.pointer; c.ret = Value::V3(W.phys_->raycast(r.o, r.d, 500, h, c.self) ? h.pos : r.o + zino::normalize(r.d) * 20.f); });
+  a.add("Input", "Object pointerObject()", "The object under the finger or mouse", FN { RayHit h; Ray r = W.input.pointer; if (W.phys_->raycast(r.o, r.d, 500, h, c.self)) c.ret = Value::Int(int(h.entity)); });
+  a.add("Input", "void addButton(string label, string key)", "Adds a touch button that works like a key", FN { for (auto& b : W.hud.buttons) if (b.key == low(c.s(1))) { b.label = c.s(0); return; } W.hud.buttons.push_back({c.s(0), low(c.s(1))}); });
 
   // ------------------------------------------------ game
   a.add("Game", "int score()", "The score", FN { c.ret = Value::Int(W.score); });
-  a.add("Game", "void setScore(int score)", "Sets the score and shows it", FN { W.score = c.i(0); W.screens(0, [](Hud& h, Rig&) { h.showScore = true; }); });
-  a.add("Game", "void addScore(int points = 1)", "Adds to the score and shows it", FN { W.score += c.i(0); W.screens(0, [](Hud& h, Rig&) { h.showScore = true; }); });
-  a.add("Game", "void showMessage(any text, float seconds = 2)", "Big text in the middle of the screen", FN { std::string t = c.s(0); float until = W.time + c.f(1); W.screens(c.self, [&](Hud& h, Rig&) { h.message = t; h.messageUntil = until; }); });
+  a.add("Game", "void setScore(int score)", "Sets the score and shows it", FN { W.score = c.i(0); W.hud.showScore = true; });
+  a.add("Game", "void addScore(int points = 1)", "Adds to the score and shows it", FN { W.score += c.i(0); W.hud.showScore = true; });
+  a.add("Game", "void showMessage(any text, float seconds = 2)", "Big text in the middle of the screen", FN { W.hud.message = c.s(0); W.hud.messageUntil = W.time + c.f(1); });
   a.add("Game", "void setLabel(string name, any value)", "Shows a named value in the corner, like Lives: 3. \"\" removes it", FN {
-    std::string n = c.s(0), v = c.s(1);
-    W.screens(c.self, [&](Hud& h, Rig&) {
-      auto& l = h.labels;
-      for (size_t i = 0; i < l.size(); i++) if (l[i].first == n) { if (v.empty()) l.erase(l.begin() + long(i)); else l[i].second = v; return; }
-      if (!v.empty() && l.size() < 12) l.push_back({n, v});
-    });
+    auto& l = W.hud.labels;
+    for (size_t i = 0; i < l.size(); i++) if (l[i].first == c.s(0)) { if (c.s(1).empty()) l.erase(l.begin() + long(i)); else l[i].second = c.s(1); return; }
+    if (!c.s(1).empty() && l.size() < 12) l.push_back({c.s(0), c.s(1)});
   });
-  a.add("Game", "void setBar(string name, float fraction, string color = \"green\")", "Shows a bar from 0 to 1, for health or fuel. A negative number removes it", FN { std::string n = c.s(0); float v = c.f(1); Vec3 k(0.1f, 0.8f, 0.3f); parseColor(c.s(2), k); W.screens(c.self, [&](Hud& h, Rig&) { if (v < 0) h.bars.erase(n); else h.bars[n] = {saturate(v), k}; }); });
-  a.add("Game", "void win(string text = \"You win!\")", "Ends the game happily. When several people play, the others read who won", FN {
-    if (W.ended) return;
-    W.ended = true;
-    Obj* o = W.playerFor(c.self);
-    auto* who = o ? seat(W, o->e.id) : nullptr;
-    W.screens(0, [](Hud& h, Rig&) { h.title = "Game over"; h.subtitle = "Tap to play again"; });
-    if (who) W.screens(0, [&](Hud& h, Rig&) { h.title = who->name + " wins!"; });
-    if (who) W.screens(who->obj, [&](Hud& h, Rig&) { h.title = c.s(0); });
-    else W.hud.title = c.s(0);
-    W.sound(0, "win", 1, 1);
-    if (o) { W.effect("confetti", W.worldTrs(*o).p + Vec3(0, 2, 0), 1.5f); o->emote = "cheer"; o->emoteT = 0; }
-  });
-  a.add("Game", "void lose(string text = \"Game over\")", "Ends the game", FN {
-    if (W.ended) return;
-    W.ended = true;
-    W.screens(0, [&](Hud& h, Rig&) { h.title = c.s(0); h.subtitle = "Tap to try again"; });
-    W.sound(0, "lose", 1, 1);
-  });
+  a.add("Game", "void setBar(string name, float fraction, string color = \"green\")", "Shows a bar from 0 to 1, for health or fuel. A negative number removes it", FN { if (c.f(1) < 0) { W.hud.bars.erase(c.s(0)); return; } Vec3 k(0.1f, 0.8f, 0.3f); parseColor(c.s(2), k); W.hud.bars[c.s(0)] = {saturate(c.f(1)), k}; });
+  a.add("Game", "void win(string text = \"You win!\")", "Ends the game happily", FN { if (W.ended) return; W.ended = true; W.hud.title = c.s(0); W.hud.subtitle = "Tap to play again"; if (W.audio) W.audio->play("win"); if (Obj* p = W.get(W.playerId)) { W.burst("confetti", W.worldTrs(*p).p + Vec3(0, 2, 0), 1.5f); p->emote = "cheer"; p->emoteT = 0; } });
+  a.add("Game", "void lose(string text = \"Game over\")", "Ends the game", FN { if (W.ended) return; W.ended = true; W.hud.title = c.s(0); W.hud.subtitle = "Tap to try again"; if (W.audio) W.audio->play("lose"); });
   a.add("Game", "bool isOver()", "Has win or lose been called?", FN { c.ret = flag(W.ended); });
   a.add("Game", "void restart()", "Starts the scene again", FN { W.nextScene = W.scene_; });
   a.add("Game", "void loadScene(string name)", "Goes to another scene", FN { W.nextScene = c.s(0); });
 
-  // ------------------------------------------------ players
-  a.add("Players", "int playerCount()", "How many people are playing", FN { c.ret = Value::Int(std::max(1, int(W.net.players.size()))); });
-  a.add("Players", "Object playerAt(int index)", "One of the players' characters, counting from 0", FN {
-    if (!W.net.many()) { if (c.i(0) == 0) c.ret = obj(W.get(W.playerId)); return; }
-    if (c.i(0) >= 0 && c.i(0) < int(W.net.players.size())) c.ret = obj(W.get(W.net.players[size_t(c.i(0))]->obj));
-  });
-  a.add("Players", "bool Object.isPlayer()", "Is this somebody's character or car?", FN { OBJ; c.ret = flag(W.isPlayer(*o)); });
-  a.add("Players", "string Object.playerName()", "The name of the person playing this character", FN { c.ret = Value::Str(""); OBJ; if (auto* p = W.net.playerOf(o->e.id)) c.ret = Value::Str(p->name); else if (o->e.id == W.playerId) c.ret = Value::Str("Player 1"); });
-  a.add("Players", "int Object.playerNumber()", "1 for the first player, 2 for the second... 0 if it isn't a player", FN { OBJ; if (auto* p = W.net.playerOf(o->e.id)) c.ret = Value::Int(p->num); else c.ret = flag(o->e.id == W.playerId); });
-  a.add("Players", "int Object.points()", "The points of one player", FN { OBJ; if (auto* p = seat(W, o->e.id)) c.ret = Value::Int(p->points); else c.ret = Value::Int(W.score); });
-  a.add("Players", "void Object.addPoints(int points = 1)", "Gives points to one player. Everybody's points are listed on the screen. Playing alone, it is the score", FN { OBJ; if (auto* p = seat(W, o->e.id)) p->points += c.i(1); else { W.score += c.i(1); W.hud.showScore = true; } });
-  a.add("Players", "void Object.setPoints(int points)", "Sets the points of one player", FN { OBJ; if (auto* p = seat(W, o->e.id)) p->points = c.i(1); else { W.score = c.i(1); W.hud.showScore = true; } });
-  a.add("Players", "Object leader()", "The player with the most points", FN { if (!W.net.many()) { c.ret = obj(W.get(W.playerId)); return; } Net::Player* b = nullptr; for (auto& p : W.net.players) if (!b || p->points > b->points) b = p.get(); c.ret = obj(W.get(b->obj)); });
-  a.add("Players", "void Object.tell(any text, float seconds = 2)", "Big text that only this player sees", FN { OBJ; std::string t = c.s(1); float until = W.time + c.f(2); W.screens(o->e.id, [&](Hud& h, Rig&) { h.message = t; h.messageUntil = until; }); });
-  a.add("Players", "void Object.respawn()", "Puts something back where it started, standing still", FN { OBJ; W.respawn(*o); });
-  a.add("Players", "void Object.setStart(vec3 position)", "Changes the place respawn goes to, for checkpoints", FN { OBJ; o->spawn = c.v(1); });
-
   // ------------------------------------------------ sound
-  a.add("Sound", "void playSound(string name, float volume = 1, float pitch = 1)", "Plays a sound effect such as \"coin\" or one of your own", FN { W.sound(c.self, c.s(0), c.f(1), c.f(2)); });
-  a.add("Sound", "void Object.playSoundHere(string name, float volume = 1)", "Plays a sound that comes from an object", FN { OBJ; W.soundAt(c.s(1), W.worldTrs(*o).p, 35, c.f(2)); });
-  a.add("Sound", "void playNote(int note, float seconds = 0.4, string instrument = \"piano\")", "Plays a note. 60 is middle C", FN { if (W.audio) W.audio->note(c.i(0), c.f(1), c.s(2)); if (!W.net.many()) return; Json e = Json::object(); e.set("k", "not"); e.set("n", c.i(0)); e.set("s", c.f(1)); e.set("i", c.s(2)); W.net.event(e); });
-  a.add("Sound", "void playMusic(string name)", "Background music: \"adventure\", \"happy\", \"calm\", \"action\", \"spooky\", \"space\"", FN { W.music = c.s(0); if (W.audio) W.audio->music(W.music); });
-  a.add("Sound", "void stopMusic()", "Stops the music", FN { W.music.clear(); if (W.audio) W.audio->music(""); });
+  a.add("Sound", "void playSound(string name, float volume = 1, float pitch = 1)", "Plays a sound effect such as \"coin\" or one of your own", FN { if (W.audio) W.audio->play(c.s(0), c.f(1), c.f(2)); });
+  a.add("Sound", "void Object.playSoundHere(string name, float volume = 1)", "Plays a sound that comes from an object", FN { OBJ; if (W.audio) W.audio->playAt(c.s(1), W.worldTrs(*o).p, 35, c.f(2)); });
+  a.add("Sound", "void playNote(int note, float seconds = 0.4, string instrument = \"piano\")", "Plays a note. 60 is middle C", FN { if (W.audio) W.audio->note(c.i(0), c.f(1), c.s(2)); });
+  a.add("Sound", "void playMusic(string name)", "Background music: \"adventure\", \"happy\", \"calm\", \"action\", \"spooky\", \"space\"", FN { if (W.audio) W.audio->music(c.s(0)); });
+  a.add("Sound", "void stopMusic()", "Stops the music", FN { if (W.audio) W.audio->music(""); });
 
   // ------------------------------------------------ camera
-  a.add("Camera", "void cameraFollow(Object target, float distance = 7, float height = 1.5)", "The camera follows an object", FN { W.screens(c.self, [&](Hud&, Rig& r) { r.target = c.o(0); r.distance = c.f(1); r.height = c.f(2); r.fixed = false; }); });
-  a.add("Camera", "void cameraFrom(vec3 position, vec3 lookAt)", "Puts the camera at a fixed place", FN { W.screens(c.self, [&](Hud&, Rig& r) { r.cut = !r.fixed; r.fixed = true; r.fixedPos = c.v(0); r.fixedAt = c.v(1); }); });
-  a.add("Camera", "void cameraReset()", "Goes back to the normal camera", FN { W.screens(c.self, [](Hud&, Rig& r) { Rig n; n.yaw = r.yaw; n.shakes = r.shakes; n.turns = r.turns; n.cuts = r.cuts + 1; r = n; }); });
-  a.add("Camera", "void cameraView(string view)", "\"third\", \"first\", \"top\" or \"side\"", FN { std::string v = low(c.s(0)); W.screens(c.self, [&](Hud&, Rig& r) { r.view = v; r.fixed = false; r.cut = true; r.cuts++; }); });
-  a.add("Camera", "void cameraShake(float strength = 0.5, float seconds = 0.4)", "Shakes the camera", FN { W.screens(c.self, [&](Hud&, Rig& r) { r.shake = c.f(0); r.shakeTime = c.f(1); r.shakes++; }); });
-  a.add("Camera", "void cameraZoom(float angle)", "Viewing angle in degrees. Smaller = closer", FN { W.screens(c.self, [&](Hud&, Rig& r) { r.fov = clamp(c.f(0), 0.f, 130.f); }); });
-  a.add("Camera", "vec3 cameraPosition()", "Where the camera is", FN { auto* p = W.watcher(c.self); c.ret = Value::V3(p ? p->camPos : W.camera.pos); });
-  a.add("Camera", "vec3 cameraForward()", "Which way the camera looks", FN { auto* p = W.watcher(c.self); c.ret = Value::V3(p ? p->camDir : W.camera.forward()); });
+  a.add("Camera", "void cameraFollow(Object target, float distance = 7, float height = 1.5)", "The camera follows an object", FN { W.rig.target = c.o(0); W.rig.distance = c.f(1); W.rig.height = c.f(2); W.rig.fixed = false; });
+  a.add("Camera", "void cameraFrom(vec3 position, vec3 lookAt)", "Puts the camera at a fixed place", FN { W.rig.cut = !W.rig.fixed; W.rig.fixed = true; W.rig.fixedPos = c.v(0); W.rig.fixedAt = c.v(1); });
+  a.add("Camera", "void cameraReset()", "Goes back to the normal camera", FN { float y = W.rig.yaw; W.rig = Rig(); W.rig.yaw = y; });
+  a.add("Camera", "void cameraView(string view)", "\"third\", \"first\", \"top\" or \"side\"", FN { W.rig.view = low(c.s(0)); W.rig.fixed = false; W.rig.cut = true; });
+  a.add("Camera", "void cameraShake(float strength = 0.5, float seconds = 0.4)", "Shakes the camera", FN { W.rig.shake = c.f(0); W.rig.shakeTime = c.f(1); });
+  a.add("Camera", "void cameraZoom(float angle)", "Viewing angle in degrees. Smaller = closer", FN { W.rig.fov = clamp(c.f(0), 0.f, 130.f); });
+  a.add("Camera", "vec3 cameraPosition()", "Where the camera is", FN { c.ret = Value::V3(W.camera.pos); });
+  a.add("Camera", "vec3 cameraForward()", "Which way the camera looks", FN { c.ret = Value::V3(W.camera.forward()); });
 
   // ------------------------------------------------ world
   a.add("World", "void setTimeOfDay(float hour)", "Moves the sun: 0 to 24", FN { W.env.time = c.f(0) - 24 * std::floor(c.f(0) / 24); });

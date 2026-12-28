@@ -23,11 +23,7 @@ void World::jump(Obj& o, float height) {
 
 void World::stepPlayer(Obj& o, float h) {
   const PlayerCfg& p = *o.e.player;
-  Net::Player* who = net.host() ? net.character(o.e.id) : nullptr;  // their keys decide, wherever they sit
-  const Input& input = who && who->peer ? who->input : this->input;
-  const Rig& rig = who && who->peer ? who->rig : this->rig;
-  bool mine = (o.e.id == playerId || who) && !ended, bot = o.e.shape == "bot";
-  if (who && who->peer && net.drive(o, h)) return;
+  bool mine = o.e.id == playerId && !ended, bot = o.e.shape == "bot";
   Vec3 scale = vabs(worldTrs(o).s);
   float tall = bot ? kBotHeight * scale.y : scale.y * localBounds(o).extent().y * 2, g = std::max(0.1f, -gravity.y);
   Vec2 in = mine ? moveInput(input) : Vec2();
@@ -85,6 +81,7 @@ void World::stepPlayer(Obj& o, float h) {
     if (o.air == 0 && time > 0.3f && audio) audio->playAt("step", now, 20, 0.5f, 0.8f);
     if (o.land > 0.75f) burst("puff", now, 1);
   }
+  o.land = std::max(0.f, o.land - h * 4);
   setWorldPos(o, now + Vec3(0, bot ? 0 : tall / 2, 0));
   o.sync.p = worldTrs(o).p;
 
@@ -93,22 +90,15 @@ void World::stepPlayer(Obj& o, float h) {
   else if (length(want) > 0.2f) o.facing = turnTo(o.facing, degrees(std::atan2(-want.x, -want.z)), damp(p.turn, h));
   if (mine || length(want) > 0.2f) o.e.rot = Quat::euler({0, o.facing, 0});
   o.sync.r = worldTrs(o).r;
-  gait(o, got - gv, h);
-}
-void World::gait(Obj& o, Vec3 v, float h) {
-  float speed = length(Vec3(v.x, 0, v.z)), size = std::fabs(o.e.scale.y);
-  o.land = std::max(0.f, o.land - h * 4);
+  float speed = length(Vec3(got.x - gv.x, 0, got.z - gv.z));
   o.gait = lerp(o.gait, std::min(speed, 14.f), damp(12, h));
   float before = o.stride;
-  o.stride += o.gait * h / (0.55f + 0.11f * o.gait) / std::max(0.3f, size) * PI;
-  if (o.grounded && o.gait > 0.6f && std::floor(before / PI) != std::floor(o.stride / PI) && audio) audio->playAt("step", o.e.pos, 18, 0.10f + 0.02f * o.gait, rng.range(0.9f, 1.15f));
+  o.stride += o.gait * h / (0.55f + 0.11f * o.gait) / std::max(0.3f, scale.y) * PI;
+  if (ground && o.gait > 0.6f && std::floor(before / PI) != std::floor(o.stride / PI) && audio) audio->playAt("step", now, 18, 0.10f + 0.02f * o.gait, rng.range(0.9f, 1.15f));
 }
 
 void World::stepCar(Obj& o, float h) {
-  Net::Player* who = net.host() ? net.character(o.e.id) : nullptr;
-  const Input& input = who && who->peer ? who->input : this->input;
-  bool here = o.e.id == playerId, mine = (here || who) && !ended && o.e.car->drivable && !o.scriptDriven;
-  if (who && who->peer && net.drive(o, h)) return;
+  bool mine = o.e.id == playerId && !ended && o.e.car->drivable && !o.scriptDriven;
   Vec2 in = mine ? moveInput(input) : Vec2();
   float gas = o.scriptDriven ? o.gas : in.y, st = o.scriptDriven ? o.vel.x : in.x, brake = mine && input.key("space") ? 1.f : 0.f;
   o.steer = lerp(o.steer, st, damp(7, h));
@@ -137,7 +127,7 @@ void World::stepCar(Obj& o, float h) {
   }
   if (audio) {
     float rev = saturate(phys_->rpm(o.vehicle) / 7000);
-    if (!o.soundId && mine && here) o.soundId = audio->playAt("engine", o.e.pos, 40, 0.25f, 1, true);
+    if (!o.soundId && mine) o.soundId = audio->playAt("engine", o.e.pos, 40, 0.25f, 1, true);
     if (o.soundId && !o.e.sound) audio->update(o.soundId, 0.16f + 0.2f * std::fabs(gas) * (0.4f + rev), 0.55f + 1.35f * rev, o.e.pos);
     o.stepAcc -= h;
     if (skid && o.stepAcc <= 0) { o.stepAcc = 0.22f; audio->playAt("skid", o.e.pos, 40, 0.18f, rng.range(0.9f, 1.1f)); }
