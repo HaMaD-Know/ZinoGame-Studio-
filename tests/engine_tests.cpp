@@ -225,6 +225,62 @@ static void testWorld() {
   g.run(0.1f);
   CHECK(g.w.score == 0 && g.w.playing && g.w.find("Ball") && g.pos("Ball").y > 15);
 }
+static void testAnimation() {
+  const std::string door = R"({"id":2,"name":"Door","shape":"cube","pos":[3,1,0],"rot":[0,90,0],"scale":[1,2,1],"scripts":["s1"],"clips":[
+    {"name":"Open","length":1,"tracks":[{"prop":"pos","keys":[{"t":0,"v":[0,0,0]},{"t":1,"v":[0,2,-1]}]},{"prop":"rot","keys":[{"t":0,"v":[0,0,0]},{"t":1,"v":[0,360,0]}]},
+      {"to":"Knob","prop":"scale","keys":[{"t":0,"v":[1,1,1]},{"t":0.5,"v":[3,3,3],"ease":"hold"},{"t":1,"v":[3,3,3]}]},{"prop":"color","keys":[{"t":0,"v":"#ff0000"}]},{"prop":"event","keys":[{"t":0.5,"v":"half"}]}]},
+    {"name":"Bob","length":0.5,"loop":true,"tracks":[{"prop":"pos","keys":[{"t":0,"v":[0,0,0]},{"t":0.25,"v":[0,1,0]},{"t":0.5,"v":[0,0,0]}]},{"prop":"event","keys":[{"t":0.25,"v":"top"}]}]}]},
+    {"id":3,"parent":2,"name":"Knob","shape":"sphere","pos":[0.4,0,0],"scale":[0.1,0.1,0.1]})";
+  {
+    Game g(scene(door), {R"(#include "zino.h"
+int tops = 0;
+void start() { wait(0.5); self().playAndWait("Open"); print("opened"); print(self().isPlaying()); wait(0.2); self().play(""); wait(0.5); print("shut"); self().play("Bob"); }
+void onMessage(string m) { if (m == "half") print("half"); if (m == "top") { tops++; if (tops == 3) print("bobbed"); } }
+)"});
+    g.run(1.1f);
+    CHECK(g.said("half") && !g.said("opened"));
+    NEAR(g.pos("Door").y, 2.2f, 0.25);
+    g.run(0.5f);
+    CHECK(g.said("opened") && g.said("false"));
+    // forward is -z of the door, which was turned by 90 degrees: that is -x
+    NEAR(g.pos("Door").x, 2, 0.01); NEAR(g.pos("Door").y, 3, 0.01); NEAR(g.pos("Door").z, 0, 0.01);
+    NEAR(g.w.find("Knob")->e.scale.x, 0.3f, 0.001f);
+    NEAR(g.w.find("Door")->e.mat.color.y, 0, 0.001f);
+    g.run(0.5f);
+    NEAR(g.pos("Door").x, 3, 0.01); NEAR(g.pos("Door").y, 1, 0.01);
+    NEAR(g.w.find("Knob")->e.scale.x, 0.1f, 0.001f);
+    g.run(2.f);
+    CHECK(g.said("bobbed"));
+    CHECK(g.errors.empty());
+  }
+  {  // a spawned copy animates where it stands, and scripts can keep moving it
+    Game k("[" + std::string(kFloor) + "," + door + R"(,{"id":9,"name":"Runner","scripts":["s2"]}])", {"void start() {}", R"(#include "zino.h"
+void start() { Object d = spawn("Door", vec3(-5, 1, 4)); d.play("Bob"); for (int i = 0; i < 60; i++) { d.move(0.1, 0, 0); nextFrame(); } d.play(""); wait(0.4); print(round(d.position().x * 10), round(d.position().y * 10)); }
+)"});
+    k.run(2);
+    CHECK(k.said("10 10"));
+  }
+  {  // limbs of a figure, and the preview used while editing
+    World w;
+    Json p = Json::parse(R"({"scenes":[{"id":"main","objects":[{"id":1,"name":"Bot","shape":"bot","pos":[1,0,0]}]}]})");
+    w.loadProject(p);
+    Json c = Json::parse(R"({"name":"Hi","length":1,"tracks":[{"prop":"pos","keys":[{"t":0,"v":[0,0,0]},{"t":1,"v":[0,4,0]}]},{"bone":"Head","prop":"rot","keys":[{"t":0,"v":[0,0,0],"ease":"linear"},{"t":1,"v":[0,80,0]}]}]})");
+    w.preview(1, &c, 1);
+    Obj* o = w.get(1);
+    NEAR(o->e.pos.y, 4, 1e-4f);
+    CHECK(o->act.bone("Head") && std::fabs(o->act.bone("Head")->r.y - 80) < 0.01f && o->act.bone("Head")->w == 1);
+    w.preview(1, nullptr, 0.5f);
+    NEAR(o->e.pos.y, 2, 1e-4f);
+    NEAR(o->act.bone("Head")->r.y, 40, 0.01f);
+    o->e.pos = {1, 3, 1};
+    Trs rel; Vec3 rot;
+    CHECK(w.previewOffset(*o, rel, rot));
+    NEAR(rel.p.y, 3, 1e-4f); NEAR(rel.p.z, 1, 1e-4f); NEAR(rel.p.x, 0, 1e-4f);
+    w.preview(0, nullptr, 0);
+    NEAR(o->e.pos.y, 0, 1e-5f);
+    CHECK(o->act.bones.empty());
+  }
+}
 static void testAudio() {
   Audio a(48000);
   std::vector<float> buf(4800 * 2);
@@ -313,7 +369,7 @@ int main(int argc, char** argv) {
     return problems.empty() ? 0 : 1;
   }
   std::string only = a.get("--only", "");
-  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"audio", testAudio}, {"samples", testSamples}};
+  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"audio", testAudio}, {"samples", testSamples}};
   for (auto& t : tests) {
     if (!only.empty() && only != t.name) continue;
     current = t.name;

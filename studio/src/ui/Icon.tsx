@@ -1,5 +1,6 @@
 /** Line icons on a 24-unit grid. `~` starts a filled part. */
 const P: Record<string, string> = {
+  film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.300h4M16 9.700h4M16 14.300h4',
   play: '~M7 4.5v15l12.5-7.5z', stop: '~M6 6h12v12H6z', pause: '~M7 5h3.5v14H7zM13.5 5H17v14h-3.5z', undo: 'M8 5 4 9l4 4M4.5 9H14a5.5 5.5 0 0 1 0 11h-3', redo: 'm16 5 4 4-4 4M19.5 9H10a5.5 5.5 0 0 0 0 11h3',
   select: 'M6 4l12 8-5.2 1.1L10 18.5z', move: 'M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5', rotate: 'M19.5 12a7.5 7.5 0 1 1-2.3-5.4M17.5 3v4h-4', scale: 'M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7M8 8h.01', sculpt: 'M3 19c4 0 4-8 9-8s5 8 9 8M12 7V3M10 5l2-2 2 2',
   magnet: 'M6 4v8a6 6 0 0 0 12 0V4M6 8h3.5M14.5 8H18M9.5 4v8a2.5 2.5 0 0 0 5 0V4M6 4h3.5M14.5 4H18', focus: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M12 12h.01', grid: 'M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16', top: 'M12 3v10M8.5 9.5 12 13l3.5-3.5M4 17l8 4 8-4-8-4z',

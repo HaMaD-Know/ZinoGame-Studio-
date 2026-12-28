@@ -11,6 +11,8 @@ import { Icon } from './Icon'
 import { Inspector } from './Inspector'
 import { Add, clipboardKeys, Console, Objects } from './Panels'
 import { Start } from './Start'
+import { Timeline } from './Timeline'
+import { close as closeTimeline, useTimeline } from '../timeline'
 
 const TOOLS: [Tool, string, string][] = [['select', 'Select', 'Q'], ['move', 'Move', 'W'], ['rotate', 'Rotate', 'E'], ['scale', 'Size', 'R']]
 const typing = () => { const e = document.activeElement; return !!e && (e.matches('input:not([type=range]):not([type=checkbox]), textarea, select, [contenteditable=true], .cm-content') || !!e.closest('.blocks, dialog')) }
@@ -53,7 +55,7 @@ export function App() {
         return
       }
       if (k === 'delete' || e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSelected() }
-      else if (k === 'escape') useStudio.setState({ selected: [] })
+      else if (k === 'escape') { if (useTimeline.getState().open) closeTimeline(); else useStudio.setState({ selected: [] }) }
       else if (!flying.current && s.selected.length) { const t = TOOLS.find((t) => t[2].toLowerCase() === k); if (t) useStudio.setState({ tool: t[0] }); else if (k === 'f') host?.command('focus', { ids: s.selected }) }
     }
     addEventListener('keydown', key)
@@ -133,10 +135,11 @@ function Tools() {
   )
 }
 function Bottom({ errors }: { errors: number }) {
-  const [open, setOpen] = useState(recall('console', false)), last = useStudio((s) => s.logs.at(-1)), [stats, setStats] = useState('')
+  const [open, setOpen] = useState(recall('console', false)), playing = useStudio((s) => s.playing), animating = useTimeline((s) => !!s.open) && !playing, last = useStudio((s) => s.logs.at(-1)), [stats, setStats] = useState('')
   useEffect(() => { const t = setInterval(() => { const s = host?.command<{ fps: number; draws: number; triangles: number }>('state'); if (s) setStats(`${Math.round(s.fps)} fps, ${(s.triangles / 1000).toFixed(0)}k triangles`) }, 1000); return () => clearInterval(t) }, [])
   return (
-    <footer className={'bottom ' + (open ? 'open' : '')}>
+    <footer className={'bottom ' + (animating ? 'animating' : open ? 'open' : '')}>
+      {animating && <Timeline />}
       <button className="bar" aria-expanded={open} onClick={() => { setOpen(!open); remember('console', !open) }}><Icon name="console" size={17} /><b>Console</b>{errors > 0 && <em>{errors} {errors === 1 ? 'mistake' : 'mistakes'}</em>}{!open && last && <span className={last.kind}>{last.text}</span>}<span className="gap" /><small>{stats}</small></button>
       <Console />
     </footer>

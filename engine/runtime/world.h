@@ -12,6 +12,21 @@ namespace zino {
 
 struct Trs { Vec3 p, s{1, 1, 1}; Quat r; Mat4 mat() const { return Mat4::trs(p, r, s); } };
 
+/// What an animation clip currently does to an object, its parts and its limbs.
+struct Acting {
+  std::shared_ptr<const std::vector<Clip>> keep;
+  const Clip* clip = nullptr;
+  float t = 0, speed = 1, fade = 1;  // fade: 0..1 from the pose before
+  bool on = false;
+  /// Offsets from the object's own place, size and direction. The `0` values are where the fade started.
+  struct Part { uint32_t id = 0; bool visual = false, hit = false; Vec3 p, r, s{1, 1, 1}, p0, r0, s0{1, 1, 1}; };
+  struct Bone { std::string name; bool hit = false; Vec3 p, r, p0, r0; float w = 0, w0 = 0; };
+  std::vector<uint32_t> ids;         // the object each track moves
+  std::vector<Part> parts;
+  std::vector<Bone> bones;
+  const Bone* bone(const std::string& n) const { for (auto& b : bones) if (b.name == n) return &b; return nullptr; }
+};
+
 struct Obj {
   Entity e;
   // --- physics
@@ -38,6 +53,7 @@ struct Obj {
   // --- looks
   std::string say, emote;
   float sayUntil = 0, emoteT = 0, animTime = 0, blink = 0;
+  Acting act;
   std::shared_ptr<Terrain> terrain;
   struct Scattered { std::shared_ptr<MeshAsset> mesh[2]; Material mat[2]; std::vector<Mat4> at; };
   std::vector<Scattered> scattered;
@@ -114,6 +130,15 @@ class World {
   uint32_t frame = 1;                            ///< bump to invalidate the render-matrix cache
   float alpha = 1;
 
+  // ---- animation clips (animation.cpp)
+  void animate(Obj& o, const std::string& name);       ///< a clip of the object, or a figure's or model's own animation; "" stops
+  float animationLength(const Obj& o, const std::string& name) const;
+  void preview(uint32_t id, const Json* clip, float t);///< shows one moment of a clip while editing; id 0 ends it
+  void holdPreview();                                  ///< puts everything back for a moment, until showPreview
+  void showPreview();
+  /// While previewing: how far a changed object is from its place in the scene.
+  bool previewOffset(const Obj& o, Trs& rel, Vec3& rot) const;
+
   // ---- physics helpers
   Physics& physics() { return *phys_; }
   void jump(Obj& o, float height);
@@ -185,6 +210,9 @@ class World {
   void readBodies();
   void contacts();
   void emitParticles(Obj& o, float dt);
+  void stepClip(Obj& o, float h);
+  void startClip(Obj& o, const Clip* c, float fade);
+  void pose(Obj& o, float t);
   void sweep();
   bool insertCopy(const std::vector<Entity>& from, uint32_t src, uint32_t parent, const Vec3* at, Obj** out);
 
@@ -202,6 +230,8 @@ class World {
   std::unordered_map<std::string, std::string> scriptNames_;
   std::string printBuf_;
   std::map<std::pair<uint32_t, uint32_t>, float> lastHit_;
+  struct Rest { Vec3 p, s; Quat r; Material mat; float light = 0; Vec3 lightColor, textColor; };
+  struct { uint32_t id = 0; std::shared_ptr<std::vector<Clip>> clip; float t = 0; std::map<uint32_t, Rest> rest; } preview_;
 };
 constexpr float kStep = 1.f / 60;
 /// Approximate size of the built-in figures at scale 1.

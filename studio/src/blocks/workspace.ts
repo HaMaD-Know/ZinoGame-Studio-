@@ -6,7 +6,7 @@ import { isValue, type BlocksState } from './gen.ts'
 import { mk, shadowOf } from './make.ts'
 
 /** What drop-downs offer that depends on the open project. */
-export const context = { objects: () => [] as string[], scenes: () => [] as string[], sounds: () => [] as string[] }
+export const context = { objects: () => [] as string[], scenes: () => [] as string[], sounds: () => [] as string[], anims: () => [] as string[] }
 type Option = [string, string]
 const nice = (s: string) => s.replace(/(\D)(\d)$/, '$1 $2')
 const objectLabel = (v: string) => ({ self: 'this object', player: 'the player', other: 'the other one' })[v] ?? v.replace(/^=/, '')
@@ -80,6 +80,7 @@ function makeField(s: Slot, block: Blockly.Block): Blockly.Field {
     case 'name': return list(context.objects, String)
     case 'scene': return list(context.scenes, String)
     case 'sound': return list(() => [...context.sounds(), ...CHOICES.sound])
+    case 'anim': return list(() => [...new Set([...context.anims(), ...CHOICES.anim])], (v) => (CHOICES.anim.includes(v) ? nice(v) : v))
     case 'func': return new Choice(() => functionsIn(block.workspace), String, '')
   }
   return list(() => CHOICES[s.kind] ?? [])

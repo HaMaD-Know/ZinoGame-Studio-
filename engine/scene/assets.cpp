@@ -271,7 +271,14 @@ int ModelAsset::findAnim(const std::string& name) const {
   for (size_t i = 0; i < anims.size(); i++) if (low(anims[i].name).find(n) != std::string::npos) return int(i);
   return -1;
 }
-void ModelAsset::pose(int anim, float t, std::vector<Mat4>& out) const {
+std::vector<std::string> ModelAsset::bones() const {
+  std::vector<std::string> r;
+  std::vector<bool> used(nodes.size(), skins.empty());
+  for (auto& s : skins) for (int j : s.joints) if (j >= 0 && size_t(j) < nodes.size()) used[size_t(j)] = true;
+  for (size_t i = 0; i < nodes.size(); i++) if (used[i] && !nodes[i].name.empty() && std::find(r.begin(), r.end(), nodes[i].name) == r.end()) r.push_back(nodes[i].name);
+  return r;
+}
+void ModelAsset::pose(int anim, float t, std::vector<Mat4>& out, const std::vector<Bend>* bend, std::vector<Mat4>* frames) const {
   std::vector<Vec3> T(nodes.size()), S(nodes.size());
   std::vector<Quat> R(nodes.size());
   for (size_t i = 0; i < nodes.size(); i++) { T[i] = nodes[i].t; R[i] = nodes[i].r; S[i] = nodes[i].s; }
@@ -283,10 +290,14 @@ void ModelAsset::pose(int anim, float t, std::vector<Mat4>& out) const {
       if (c.path == 1) R[size_t(c.node)] = slerp({a.x, a.y, a.z, a.w}, {b.x, b.y, b.z, b.w}, f);
       else (c.path ? S : T)[size_t(c.node)] = lerp(a.xyz(), b.xyz(), f);
     }
+  std::vector<Quat> turn(bend ? nodes.size() : 0);
+  if (bend) for (auto& b : *bend) if (b.node >= 0 && size_t(b.node) < nodes.size()) { T[size_t(b.node)] += R[size_t(b.node)] * b.p; turn[size_t(b.node)] = b.r; }
   out.resize(nodes.size());
+  if (frames) frames->resize(nodes.size());
   for (size_t i = 0; i < nodes.size(); i++) {
-    Mat4 l = Mat4::trs(T[i], R[i], S[i]);
-    out[i] = nodes[i].parent >= 0 ? out[size_t(nodes[i].parent)] * l : l;
+    Mat4 up = nodes[i].parent >= 0 ? out[size_t(nodes[i].parent)] : Mat4();
+    if (frames) (*frames)[i] = up * Mat4::trs(T[i], R[i], {1, 1, 1});
+    out[i] = up * Mat4::trs(T[i], bend ? R[i] * turn[i] : R[i], S[i]);
   }
 }
 

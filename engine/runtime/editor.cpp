@@ -4,13 +4,31 @@ namespace zino {
 
 static const Vec4 kAxis[3] = {{0.95f, 0.22f, 0.27f, 1}, {0.38f, 0.82f, 0.25f, 1}, {0.24f, 0.52f, 0.98f, 1}};
 
+static Quat turnOf(const Mat4& m) { Trs t; decompose(m, t.p, t.r, t.s); return t.r; }
+const View::Joint* Editor::joint() const {
+  if (!v_.posing || bone.empty() || tool != "rotate") return nullptr;
+  for (auto& j : v_.joints) if (j.name == bone) return &j;
+  return nullptr;
+}
+const View::Joint* Editor::jointAt(float x, float y) const {
+  const View::Joint* best = nullptr;
+  float near = (touch_ ? 26 : 14) * s_;
+  if (v_.posing) for (auto& k : v_.joints) { Vec3 p = v_.project(k.frame.col(3)); float d = length(Vec2{p.x - x, p.y - y}); if (p.z > 0 && d < near) { near = d; best = &k; } }
+  return best;
+}
 Vec3 Editor::pivot() const {
+  if (auto* j = joint()) return j->frame.col(3);
   for (uint32_t id : selected) if (Obj* o = w_.get(id)) return w_.world(*o).col(3);
   return {};
 }
 Quat Editor::axes() const {
   if (active_ != None && active_ != Body) return axes0_;
   if (tool == "move") return {};
+  if (auto* j = joint()) {
+    Obj* o = w_.get(v_.posing);
+    const Acting::Bone* b = o ? o->act.bone(bone) : nullptr;
+    return turnOf(j->frame) * (b ? Quat::euler(b->r) : Quat());
+  }
   for (uint32_t id : selected) if (Obj* o = w_.get(id)) return w_.worldTrs(*o).r;
   return {};
 }
@@ -102,8 +120,9 @@ void Editor::down(int id, float x, float y, int button, bool touch, bool additiv
   }
   Ray r = v_.ray(x, y);
   pivot0_ = pivot();
-  if (h != None && !start_.empty()) {
+  if (h != None && (!start_.empty() || joint())) {
     axes0_ = axes();
+    if (auto* j = joint()) { frame0_ = turnOf(j->frame); bend0_ = normalize(frame0_.conj() * axes0_); start_.clear(); }
     active_ = h;
     if (h >= X && h <= Z && tool != "rotate") t0_ = along(r, pivot0_, axis(h - X));
     else if (h >= YZ && h <= XY) { Vec3 n = axis(h - YZ); float k = dot(r.d, n); hit0_ = r.o + r.d * (dot(pivot0_ - r.o, n) / (std::fabs(k) < 1e-4f ? 1e-4f : k)); }
@@ -160,7 +179,12 @@ void Editor::up(int id, float x, float y) {
         break;
       }
   } else if (active_ != None && changed_) commit(true);
-  else if (!moved_ && !pan_) {
+  else if (const View::Joint* k = moved_ || pan_ ? nullptr : jointAt(x, y)) {  // tap a joint to animate it
+    Json j = Json::object();
+    j.set("type", "limb");
+    j.set("bone", k->name);
+    if (w_.onEvent) w_.onEvent(j);
+  } else if (!moved_ && !pan_) {
     uint32_t p = w_.pick(v_.ray(x, y), nullptr, nullptr, [](const Obj& o) { return o.e.locked; });
     Json j = Json::object();
     j.set("type", "select");
@@ -226,6 +250,17 @@ void Editor::drag(float x, float y) {
     }
     turned_ = ang;
     Quat q = Quat::axisAngle(a, radians(snapTo(ang, snapAngle)));
+    if (joint()) {  // turn one limb: the Studio writes the key and sends the new pose back
+      Quat turned = normalize(frame0_.conj() * q * frame0_ * bend0_);
+      Obj* o = w_.get(v_.posing);
+      if (!o) return;
+      Vec3 e = toEuler(turned);
+      Acting::Bone* b = nullptr;
+      for (auto& k : o->act.bones) if (k.name == bone) b = &k;
+      if (!b) { o->act.bones.push_back({bone}); b = &o->act.bones.back(); }
+      b->r = e;
+      b->w = 1;
+    }
     for (auto& st : start_) if (Obj* o = w_.get(st.id)) w_.setWorld(*o, pivot0_ + q * (st.t.p - pivot0_), q * st.t.r);
   } else if (tool == "scale") {
     float k;
@@ -249,6 +284,17 @@ void Editor::drag(float x, float y) {
 
 void Editor::commit(bool final) {
   Json j = Json::object(), items = Json::array();
+  if (joint()) {
+    Obj* o = w_.get(v_.posing);
+    const Acting::Bone* b = o ? o->act.bone(bone) : nullptr;
+    if (!b || !w_.onEvent) return;
+    j.set("type", "bend");
+    j.set("final", final);
+    j.set("bone", bone);
+    j.set("rot", b->r);
+    w_.onEvent(j);
+    return;
+  }
   j.set("type", "transform");
   j.set("final", final);
   for (auto& st : start_) {
@@ -258,10 +304,12 @@ void Editor::commit(bool final) {
     if (o->e.scatter) w_.refresh(*o);
     auto tidy = [](Vec3 v, float k) { for (int i = 0; i < 3; i++) v[i] = std::round(v[i] * k) / k + 0.f; return v; };
     Json e = Json::object();
+    Vec3 er;
     e.set("id", int(st.id));
     e.set("pos", tidy(o->e.pos, 1000));
     e.set("rot", tidy(toEuler(o->e.rot), 100));
     e.set("scale", tidy(o->e.scale, 1000));
+    if (Trs rel; w_.previewOffset(*o, rel, er)) { e.set("offPos", tidy(rel.p, 1000)); e.set("offRot", tidy(er, 100)); e.set("offScale", tidy(rel.s, 1000)); }
     items.push(e);
   }
   j.set("items", items);
@@ -405,6 +453,14 @@ void Editor::overlay(float s) {
       last = p;
     }
   }
+  if (v_.posing)
+    for (auto& k : v_.joints) {  // dots to tap
+      Vec3 p = v_.project(k.frame.col(3));
+      if (p.z <= 0) continue;
+      float r = (k.name == bone ? 7 : 5) * s;
+      uiBox(in.ui, p.x - r - 1.5f * s, p.y - r - 1.5f * s, 2 * r + 3 * s, 2 * r + 3 * s, r + 1.5f * s, {0.05f, 0.05f, 0.08f, 0.8f}, r_.width(), r_.height());
+      uiBox(in.ui, p.x - r, p.y - r, 2 * r, 2 * r, r, k.name == bone ? Vec4(1, 0.55f, 0.1f, 1) : Vec4(1, 1, 1, 0.9f), r_.width(), r_.height());
+    }
   if (selected.empty() || tool == "select" || tool == "sculpt" || !w_.get(selected[0])) return;
   Vec3 o = pivot(), eye = normalize(in.cam.pos - o);
   float k = handleSize();

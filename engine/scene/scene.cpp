@@ -113,7 +113,17 @@ void Entity::read(const Json& j) {
   if (const Json& c = j["text"]; c.isObject()) { TextCfg t; rd(c, "text", t.text); rd(c, "size", t.size); rc(c, "color", t.color); rd(c, "fixed", t.fixed); e.text = t; }
   if (const Json& c = j["camera"]; c.isObject()) { CameraCfg k; rd(c, "fov", k.fov); rd(c, "target", k.target); rd(c, "distance", k.distance); rd(c, "height", k.height); e.camera = k; }
   for (auto& s : j["scripts"].items()) e.scripts.push_back(s.str());
+  if (j["clips"].size()) {
+    auto list = std::make_shared<std::vector<Clip>>(j["clips"].size());
+    for (size_t i = 0; i < list->size(); i++) (*list)[i].read(j["clips"].at(i));
+    e.clips = list;
+  }
   *this = std::move(e);
+}
+
+const Clip* Entity::clip(const std::string& n) const {
+  if (clips) for (auto& c : *clips) if (c.name == n) return &c;
+  return nullptr;
 }
 
 void readEnvironment(const Json& j, Environment& e) {

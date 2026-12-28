@@ -64,6 +64,7 @@ bool World::openScene(const std::string& key) {
   for (auto& o : objs_) for (auto& s : o->scripts) s->kill();
   objs_.clear();
   byId_.clear();
+  preview_ = {};
   phys_ = std::make_unique<Physics>();
   particles.clear();
   lastHit_.clear();
@@ -91,6 +92,7 @@ bool World::openScene(const std::string& key) {
 }
 
 void World::play() {
+  preview(0, nullptr, 0);
   originals_.clear();
   for (auto& o : objs_) originals_.push_back(o->e);
   if (audio) audio->stopAll();
@@ -118,7 +120,7 @@ void World::play() {
   if (Obj* p = get(playerId)) rig.yaw = p->facing;
   const Json& s = project_["settings"];
   if (audio) audio->music(s["music"].str(""), s["musicVolume"].num(0.5f));
-  for (size_t i = 0; i < objs_.size(); i++) attachScripts(*objs_[i]);
+  for (size_t i = 0; i < objs_.size(); i++) { attachScripts(*objs_[i]); if (objs_[i]->e.clip(objs_[i]->e.anim)) animate(*objs_[i], objs_[i]->e.anim); }
 }
 void World::restart() { nextScene = scene_; }
 
@@ -196,6 +198,7 @@ bool World::insertCopy(const std::vector<Entity>& from, uint32_t src, uint32_t p
   if (out) *out = o;
   uint32_t me = o->e.id;
   for (auto& c : from) if (c.parent == src) insertCopy(from, c.id, me, nullptr, nullptr);
+  if (Obj* self = playing ? get(me) : nullptr; self && self->e.clip(self->e.anim)) animate(*self, self->e.anim);
   return true;
 }
 Obj* World::clone(Obj& o, const Vec3* at) {
@@ -610,6 +613,8 @@ void World::step() {
       setWorldPos(o, lerp(o.from, o.to, t * t * (3 - 2 * t)));
       if (t >= 1) o.gliding = false;
     }
+    if (o.act.clip || !o.act.parts.empty() || !o.act.bones.empty()) stepClip(o, h);
+    if (o.dead) continue;
     if (o.character >= 0) stepPlayer(o, h);
     if (o.vehicle >= 0) stepCar(o, h);
     if (o.soundId && audio && o.e.sound) audio->update(o.soundId, o.e.sound->volume, o.e.sound->pitch, worldTrs(o).p);

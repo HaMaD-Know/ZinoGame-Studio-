@@ -3,6 +3,8 @@ import { LOOK, PARTS, WORLD, type Field } from '../fields'
 import { CHOICES } from '../blocks/defs.ts'
 import { addScript, edit, editScene, editSelected, host, openFile, sceneOf, useStudio } from '../store'
 import type { Obj, Part, V3 } from '../types'
+import { READY, READY_BOT } from '../clips'
+import { addClip, open as openClip, removeClip } from '../timeline'
 import { Icon } from './Icon'
 
 /** A number you can type, or change by dragging sideways on its label. */
@@ -95,6 +97,7 @@ export function Inspector() {
       </Group>
       <Scripts o={o} />
       {(solid || o.shape !== undefined) && <Look o={o} />}
+      {!many && !o.terrain && !o.water && !o.scatter && <Animations o={o} />}
       {PARTS.map((p) => o[p.key as 'body'] && (
         <Group key={p.key} name={p.name} icon={p.icon} onRemove={() => editSelected('', (k) => ({ ...k, [p.key]: undefined }))}>
           {p.key === 'terrain' && <Sculpt />}
@@ -112,7 +115,6 @@ export function Inspector() {
 }
 function Look({ o }: { o: Obj }) {
   const shapes = useChoices('shape'), assets = useStudio((s) => s.project.assets), params = (o.mat?.params as number[]) ?? [0, 0, 0, 0]
-  const model = assets.find((a) => 'model:' + a.id === o.shape), anims = o.shape === 'bot' ? ['wave', 'dance', 'cheer', 'sit'] : model?.anims ?? []
   const tree = /^tree:(\d+):(\d+)$/.exec(o.shape ?? '')
   return (
     <Group name="Look" icon="shader">
@@ -120,10 +122,22 @@ function Look({ o }: { o: Obj }) {
         <option value="">None</option>{shapes.map(([k, l]) => <option key={k} value={k}>{l}</option>)}<option value="bot">Bot</option><option value="car">Car</option>{['Tree', 'Pine', 'Palm', 'Bush'].map((l, i) => <option key={l} value={tree && +tree[1] === i ? o.shape : `tree:${i}:3`}>{l}</option>)}{assets.filter((a) => a.type === 'model').map((a) => <option key={a.id} value={'model:' + a.id}>{a.name}</option>)}
       </select></div>}
       {tree && <Row id="tree-seed" field={{ k: 'seed', label: 'Variation', t: 'num', d: 3, step: 1, min: 0 }} value={+tree[2]} onChange={(v) => editSelected('seed', (k) => ({ ...k, shape: `tree:${tree[1]}:${Math.max(0, Math.round(Number(v)))}` }))} />}
-      {anims.length > 0 && <Row id="anim" field={{ k: 'anim', label: 'Animation', t: 'pick', d: '', of: [['', 'Automatic'], ...anims.map((a): [string, string] => [a, nice(a)])] }} value={o.anim} onChange={(v) => editSelected('', (k) => ({ ...k, anim: (v as string) || undefined }))} />}
       {LOOK.map((f) => <Row key={f.k} id={'mat-' + f.k} field={f} value={o.mat?.[f.k]} onChange={(v) => editSelected('mat' + f.k, (k) => ({ ...k, mat: put(k.mat, f, v) }))} />)}
       {!!o.mat?.shader && [0, 1, 2, 3].map((i) => <Row key={i} id={'param-' + i} field={{ k: '', label: `Shader value ${i + 1}`, t: 'num', d: 0, min: 0, max: 1, step: 0.01, slider: true }} value={params[i]} onChange={(v) => editSelected('param' + i, (k) => { const n = [...((k.mat?.params as number[]) ?? [0, 0, 0, 0])]; n[i] = Number(v); return { ...k, mat: { ...k.mat, params: n } } })} />)}
       <div className="field"><label htmlFor="shadow">Casts a shadow</label><input id="shadow" type="checkbox" checked={o.shadow !== false} onChange={(e) => editSelected('', (k) => ({ ...k, shadow: e.target.checked ? undefined : false }))} /></div>
+    </Group>
+  )
+}
+function Animations({ o }: { o: Obj }) {
+  const model = useStudio((s) => s.project.assets.find((a) => 'model:' + a.id === o.shape)), built = o.shape === 'bot' ? ['wave', 'dance', 'cheer', 'sit'] : model?.anims ?? [], own = o.clips?.map((c) => c.name) ?? []
+  return (
+    <Group name="Animations" icon="film">
+      {own.map((n) => <div className="script" key={n}><button onClick={() => openClip(o.id, n)}><Icon name="film" size={17} /><span>{n}</span></button><button aria-label={`Remove ${n}`} title="Remove" onClick={() => removeClip(o, n)}><Icon name="close" size={14} /></button></div>)}
+      {own.length + built.length > 0 && <Row id="anim" field={{ k: 'anim', label: 'At the start', t: 'pick', d: '', of: [['', built.length ? 'Automatic' : 'None'], ...own.map((a): [string, string] => [a, a]), ...built.map((a): [string, string] => [a, nice(a)])] }} value={o.anim} onChange={(v) => editSelected('', (k) => ({ ...k, anim: (v as string) || undefined }))} />}
+      <div className="row wrap">
+        <button onClick={() => addClip(o)}><Icon name="plus" size={16} />New</button>
+        <select id="ready-clip" aria-label="Ready-made animation" value="" onChange={(e) => addClip(o, e.target.value)}><option value="">Ready-made…</option>{[...(o.shape === 'bot' ? READY_BOT : []), ...READY].map((c) => <option key={c.name}>{c.name}</option>)}</select>
+      </div>
     </Group>
   )
 }

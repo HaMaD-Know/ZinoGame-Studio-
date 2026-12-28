@@ -195,7 +195,10 @@ void World::buildApi(script::Api& a) {
   a.add("Looks", "bool Object.isVisible()", "Is the object shown?", FN { OBJ; c.ret = flag(o->e.visible); });
   a.add("Looks", "void Object.say(any text, float seconds = 3)", "Shows a speech bubble", FN { OBJ; o->say = c.s(1); o->sayUntil = W.time + c.f(2); });
   a.add("Looks", "void Object.setText(any text)", "Changes the words of a text object", FN { OBJ; if (!o->e.text) o->e.text.emplace(); o->e.text->text = c.s(1); });
-  a.add("Looks", "void Object.play(string animation)", "Plays an animation of a model, or \"wave\", \"dance\", \"cheer\", \"sit\" on a bot. \"\" stops", FN { OBJ; if (o->emote != c.s(1)) o->emoteT = 0; o->emote = o->e.anim = c.s(1); });
+  a.add("Looks", "void Object.play(string animation)", "Plays an animation you made, one from a 3D model, or \"wave\", \"dance\", \"cheer\", \"sit\" on a bot. \"\" stops", FN { OBJ; W.animate(*o, std::string(c.s(1))); });
+  a.add("Looks", "void Object.playAndWait(string animation)", "Plays an animation and waits until it has finished once", FN { OBJ; std::string n = c.s(1); W.animate(*o, n); c.sleep = W.animationLength(*o, n) / std::max(0.05f, o->act.speed); });
+  a.add("Looks", "bool Object.isPlaying(string animation = \"\")", "Is one of your animations running? Leave out the name for any of them", FN { OBJ; c.ret = flag(o->act.on && o->act.clip && (c.s(1).empty() || o->act.clip->name == c.s(1))); });
+  a.add("Looks", "void Object.setAnimationSpeed(float speed)", "1 = normal, 2 = twice as fast, 0 = stands still", FN { OBJ; o->act.speed = o->e.animSpeed = clamp(c.f(1), 0.f, 20.f); });
   a.add("Looks", "void Object.setLight(float brightness)", "Brightness of a light. 0 turns it off", FN { OBJ; if (o->e.light) o->e.light->intensity = std::max(0.f, c.f(1)); });
   a.add("Looks", "void burst(string effect, vec3 position, float amount = 1)", "One puff of particles: \"explosion\", \"confetti\", \"sparkle\", \"splash\"...", FN { W.burst(std::string(c.s(0)), c.v(1), clamp(c.f(2), 0.f, 20.f)); });
   a.add("Looks", "void Object.setParticles(string effect)", "Steady particles like \"fire\" or \"smoke\". \"\" turns them off", FN { OBJ; if (c.s(1).empty()) { o->e.particles.reset(); return; } if (!o->e.particles) o->e.particles.emplace(); o->e.particles->preset = c.s(1); o->e.particles->on = true; });

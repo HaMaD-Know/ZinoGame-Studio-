@@ -132,8 +132,38 @@ std::vector<uint32_t> App::ids(const Json& j) const { std::vector<uint32_t> r; f
 std::string App::command(const std::string& text) {
   Json j = Json::parse(text);
   const std::string& c = j["cmd"].str();
-  if (c == "objects") { for (auto& o : j["items"].items()) world.applyJson(o); }
-  else if (c == "remove") { for (uint32_t id : ids(j["ids"])) world.remove(id); }
+  if (c == "objects") { world.holdPreview(); for (auto& o : j["items"].items()) world.applyJson(o); world.showPreview(); }
+  else if (c == "remove") { world.holdPreview(); for (uint32_t id : ids(j["ids"])) world.remove(id); world.showPreview(); }
+  else if (c == "preview") {  // one moment of an animation clip; no id ends it
+    uint32_t id = uint32_t(j["id"].num());
+    world.preview(id, j.has("clip") ? &j["clip"] : nullptr, j["time"].num());
+    view.posing = id && j["limbs"].boolean() ? id : 0;
+    editor.bone = j["bone"].str("");
+  } else if (c == "sample") {  // what a track says at a moment, or white/1/0 when it has no keys
+    Clip k;
+    Json one = Json::object(), list = Json::array(), r = Json::object();
+    list.push(j["track"]);
+    one.set("tracks", list);
+    k.read(one);
+    Vec3 v = k.tracks.empty() ? Vec3(j["track"]["prop"].str() == "scale" ? 1.f : 0.f) : k.tracks[0].at(j["time"].num(), j["loop"].boolean());
+    r.set("v", v);
+    return r.dump();
+  } else if (c == "object") {  // where something is right now
+    Obj* o = world.get(uint32_t(j["id"].num()));
+    if (!o) return "null";
+    Json r = Json::object();
+    Trs t = world.worldTrs(*o);
+    r.set("pos", t.p);
+    r.set("rot", toEuler(t.r));
+    return r.dump();
+  } else if (c == "bones") {
+    Json a = Json::array();
+    if (Obj* o = world.get(uint32_t(j["id"].num()))) {
+      auto m = o->e.shape.rfind("model:", 0) == 0 ? world.assets.model(o->e.shape.substr(6)) : nullptr;
+      for (auto& n : o->e.shape == "bot" ? View::botBones() : m ? m->bones() : std::vector<std::string>()) a.push(n);
+    }
+    return a.dump();
+  }
   else if (c == "env") { readEnvironment(j["env"], world.env); world.sceneEnv = world.env; }
   else if (c == "scene") { world.openScene(j["id"].str()); }
   else if (c == "select") editor.selected = ids(j["ids"]);

@@ -2,6 +2,11 @@
 export type V3 = [number, number, number]
 export type Part = Record<string, unknown>
 export type PartName = 'body' | 'player' | 'car' | 'light' | 'particles' | 'water' | 'terrain' | 'scatter' | 'sound' | 'text' | 'camera'
+export type ClipProp = 'pos' | 'rot' | 'scale' | 'color' | 'glow' | 'opacity' | 'light' | 'event'
+export interface ClipKey { t: number; v: V3 | number | string; ease?: string }
+/** `to`: a child of the animated object by name. `bone`: a limb of a figure or a bone of a model. */
+export interface ClipTrack { to?: string; bone?: string; prop: ClipProp; keys: ClipKey[] }
+export interface Clip { name: string; length: number; loop?: boolean; tracks: ClipTrack[] }
 export interface Obj {
   id: number
   name: string
@@ -29,6 +34,7 @@ export interface Obj {
   text?: Part
   camera?: Part
   scripts?: string[]
+  clips?: Clip[]
 }
 export interface Scene { id: string; name: string; env: Record<string, unknown>; objects: Obj[] }
 export interface Script { id: string; name: string; mode: 'blocks' | 'cpp'; code: string; blocks?: unknown }

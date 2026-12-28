@@ -33,6 +33,11 @@ class View {
   void forgetAsset(const std::string& id);
   void forgetShaders() { shaders_.clear(); }
   std::function<void(const std::string& id, const std::string& error)> onShader;
+  /// While animating a figure, the editor sees its joints here: name and matrix before the clip turns them.
+  struct Joint { std::string name; Mat4 frame; };
+  uint32_t posing = 0;
+  std::vector<Joint> joints;
+  static const std::vector<std::string>& botBones();
 
  private:
   void draw(Obj& o, float dt, bool editing);

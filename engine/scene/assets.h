@@ -34,7 +34,11 @@ struct ModelAsset {
   Vec3 size{1, 1, 1};///< proportions after fitting (largest side = 1)
   MeshData merged;   ///< rest pose, fitted: picking and collision
   /// World matrices of all nodes for a moment of an animation (anim < 0 = rest pose).
-  void pose(int anim, float t, std::vector<Mat4>& out) const;
+  /// `bend` turns and moves single nodes on top; `frames` receives each node's matrix before that.
+  struct Bend { int node; Vec3 p; Quat r; };
+  void pose(int anim, float t, std::vector<Mat4>& out, const std::vector<Bend>* bend = nullptr, std::vector<Mat4>* frames = nullptr) const;
+  int findNode(const std::string& name) const { for (size_t i = 0; i < nodes.size(); i++) if (nodes[i].name == name) return int(i); return -1; }
+  std::vector<std::string> bones() const;  ///< names of the parts an animation can turn
   int findAnim(const std::string& name) const;
 };
 

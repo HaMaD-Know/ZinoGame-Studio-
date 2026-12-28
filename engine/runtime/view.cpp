@@ -56,6 +56,7 @@ void View::build(float dt, bool editing) {
     it = terrains_.erase(it);
   }
   t_ += dt;
+  joints.clear();
   in.cam = w_.camera;
   in.env = w_.env;
   in.time = w_.clock;
@@ -72,6 +73,7 @@ void View::draw(Obj& o, float dt, bool editing) {
   Entity& e = o.e;
   if (!e.visible && !editing) { o.drawn = false; return; }
   Mat4 m = w_.renderMatrix(o);
+  for (auto& p : o.act.parts) if (p.visual && p.id == e.id) m = m * Mat4::trs(p.p, Quat::euler(p.r), p.s);
   Mat4 last = o.drawn ? o.lastDraw : m;
   if (length(last.col(3) - m.col(3)) > 4) last = m;
   Mat4 delta = last * inverse(m);  // how the whole thing moved since the last frame
@@ -207,9 +209,13 @@ void View::model(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
     float len = std::max(0.01f, md->anims[size_t(anim)].length);
     if (o.animTime > len || o.animTime < 0) o.animTime -= len * std::floor(o.animTime / len);
   }
-  std::vector<Mat4> pose;
-  md->pose(anim, o.animTime, pose);
+  std::vector<Mat4> pose, frames;
+  std::vector<ModelAsset::Bend> bend;
+  for (auto& b : o.act.bones) if (int n = md->findNode(b.name); n >= 0) bend.push_back({n, b.p * b.w, Quat::euler(b.r * b.w)});
+  bool shown = posing == o.e.id;
+  md->pose(anim, o.animTime, pose, bend.empty() ? nullptr : &bend, shown ? &frames : nullptr);
   Mat4 base = m * md->fit;
+  if (shown) for (auto& n : md->bones()) joints.push_back({n, base * frames[size_t(md->findNode(n))]});
   for (size_t n = 0; n < md->nodes.size(); n++) {
     auto& node = md->nodes[n];
     if (node.prims.empty()) continue;
@@ -264,6 +270,10 @@ void View::model(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
 }
 
 // ---------------------------------------------------------------- Zino bot
+const std::vector<std::string>& View::botBones() {
+  static const std::vector<std::string> n = {"Body", "Chest", "Head", "Left arm", "Left elbow", "Right arm", "Right elbow", "Left leg", "Left knee", "Right leg", "Right knee"};
+  return n;
+}
 void View::bot(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
   auto box = w_.assets.shape("rounded"), ball = w_.assets.shape("sphere"), pill = w_.assets.shape("capsule"), tube = w_.assets.shape("cylinder");
   float t = float(w_.clock) + float(o.e.id) * 1.7f, walk = saturate(o.gait / 1.4f), run = saturate((o.gait - 4) / 4), ph = o.stride;
@@ -327,9 +337,20 @@ void View::bot(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
     else if (em == "sit") { hip = 0.28f; for (int i = 0; i < 2; i++) { leg[i] = 84; legBend[i] = 14; armX[i] = -28; armBend[i] = 6; } }
   }
 
+  // a joint at `at`, turned by the walk cycle or by a clip made in the Studio
+  Vec3 turned;
+  auto bend = [&](const char* name, const Mat4& at, Vec3 own) {
+    if (posing == o.e.id) joints.push_back({name, at});
+    const Acting::Bone* b = o.act.bones.empty() ? nullptr : o.act.bone(name);
+    turned = b ? lerp(own, b->r, b->w) : own;
+    return b ? at * Mat4::trs(b->p * b->w, Quat::euler(turned), {1, 1, 1}) : at * Mat4::rotate(Quat::euler(turned));
+  };
+  static const char* names[2][4] = {{"Left arm", "Left elbow", "Left leg", "Left knee"}, {"Right arm", "Right elbow", "Right leg", "Right knee"}};
   Mat4 root = m * T(0, hop, 0) * R(0, spin, 0);
-  Mat4 pelvis = root * T(0, hip + bob + breathe * 0.004f, 0) * R(-lean, 0, sway * 0.5f);
-  Mat4 chest = pelvis * T(0, 0.05f, 0) * R(0, -s * 7 * walk, -sway);
+  Mat4 pelvis = bend("Body", root * T(0, hip + bob + breathe * 0.004f, 0), {-lean, 0, sway * 0.5f});
+  const Acting::Bone* body = o.act.bone("Body");
+  float upright = lean * (body ? 1 - body->w : 1);
+  Mat4 chest = bend("Chest", pelvis * T(0, 0.05f, 0), {0, -s * 7 * walk, -sway});
   // body
   part(box, pelvis * T(0, 0.02f, 0), {0.34f, 0.17f, 0.24f}, joint);
   part(box, chest * T(0, 0.28f, 0), {0.47f, 0.44f, 0.31f}, main);
@@ -338,7 +359,7 @@ void View::bot(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
   part(box, chest * T(0, 0.31f, 0.19f), {0.31f, 0.33f, 0.15f}, white);  // backpack
   part(tube, chest * T(0, 0.53f, 0), {0.15f, 0.09f, 0.15f}, joint);
   // head
-  Mat4 head = chest * T(0, 0.745f, 0) * R(lean * 0.8f + headX, headY + s * 4 * walk, sway * 0.4f);
+  Mat4 head = bend("Head", chest * T(0, 0.745f, 0), {lean * 0.8f + headX, headY + s * 4 * walk, sway * 0.4f});
   part(box, head, {0.50f, 0.40f, 0.43f}, main);
   part(box, head * T(0, -0.005f, -0.105f), {0.42f, 0.285f, 0.25f}, dark);
   o.blink = o.blink > 0 ? o.blink - dt : (std::sin(t * 1.3f) > 0.995f ? 0.12f : 0);
@@ -352,19 +373,20 @@ void View::bot(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
   // limbs
   for (int i = 0; i < 2; i++) {
     float k = i ? 1.f : -1.f;
-    Mat4 hipJ = pelvis * R(lean, 0, 0) * T(k * 0.125f, -0.04f, 0) * R(leg[i], 0, 0);
+    Mat4 hipJ = bend(names[i][2], pelvis * R(upright, 0, 0) * T(k * 0.125f, -0.04f, 0), {leg[i], 0, 0});
+    float thigh = turned.x;
     part(ball, hipJ, {0.17f, 0.17f, 0.17f}, joint);
     part(pill, hipJ * T(0, -0.17f, 0), {0.155f, 0.36f, 0.155f}, white);
-    Mat4 knee = hipJ * T(0, -0.34f, 0) * R(-legBend[i], 0, 0);
+    Mat4 knee = bend(names[i][3], hipJ * T(0, -0.34f, 0), {-legBend[i], 0, 0});
     part(ball, knee, {0.13f, 0.13f, 0.13f}, joint);
     part(pill, knee * T(0, -0.15f, 0), {0.165f, 0.32f, 0.165f}, main);
-    Mat4 foot = knee * T(0, -0.33f, 0) * R(legBend[i] - leg[i] + (air ? -18 : 0), 0, 0);
+    Mat4 foot = knee * T(0, -0.33f, 0) * R(-turned.x - thigh + (air ? -18 : 0), 0, 0);
     part(box, foot * T(0, 0.0f, -0.055f), {0.18f, 0.13f, 0.31f}, main);
     part(box, foot * T(0, -0.05f, -0.055f), {0.185f, 0.04f, 0.315f}, dark);
-    Mat4 sh = chest * T(k * 0.29f, 0.43f, 0) * R(armX[i], 0, armZ[i]);
+    Mat4 sh = bend(names[i][0], chest * T(k * 0.29f, 0.43f, 0), {armX[i], 0, armZ[i]});
     part(ball, sh, {0.19f, 0.19f, 0.19f}, main);
     part(pill, sh * T(0, -0.14f, 0), {0.115f, 0.29f, 0.115f}, white);
-    Mat4 el = sh * T(0, -0.275f, 0) * R(armBend[i], 0, 0);
+    Mat4 el = bend(names[i][1], sh * T(0, -0.275f, 0), {armBend[i], 0, 0});
     part(ball, el, {0.105f, 0.105f, 0.105f}, joint);
     part(pill, el * T(0, -0.12f, 0), {0.125f, 0.25f, 0.125f}, main);
     part(ball, el * T(0, -0.27f, 0), {0.13f, 0.14f, 0.13f}, dark);

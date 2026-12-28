@@ -13,6 +13,7 @@ class Editor {
   int brushMode = 0;              // raise, lower, smooth, flatten
   float brushSize = 8, brushPower = 0.5f;
   std::vector<uint32_t> selected;
+  std::string bone;               ///< the limb being animated; its object is View::posing
 
   void update(float dt);
   void overlay(float s);          ///< adds gizmos, grid and icons to the frame
@@ -31,6 +32,8 @@ class Editor {
  private:
   enum Handle { None, X, Y, Z, YZ, XZ, XY, All, Body };
   struct Start { uint32_t id; Trs t; };
+  const View::Joint* joint() const;  ///< the limb the handles belong to
+  const View::Joint* jointAt(float x, float y) const;
   Vec3 pivot() const;
   Quat axes() const;
   Vec3 axis(int i) const { return axes() * Vec3(i == 0, i == 1, i == 2); }
@@ -49,7 +52,7 @@ class Editor {
   bool touch_ = false, orbit_ = false, pan_ = false, moved_ = false, sculpting_ = false, additive_ = false, changed_ = false;
   std::vector<Start> start_;
   Vec3 pivot0_, hit0_, brushAt_;
-  Quat axes0_;
+  Quat axes0_, bend0_, frame0_;
   Vec2 cursor_;
   float t0_ = 0, turned_ = 0, s_ = 1, yawT_ = 35, pitchT_ = -24, distT_ = 14, flatten_ = 0;
   Vec3 targetT_{0, 1, 0};

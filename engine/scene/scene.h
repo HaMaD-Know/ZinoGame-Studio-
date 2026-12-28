@@ -4,6 +4,7 @@
 #include "physics/physics.h"
 #include "render/renderer.h"
 #include "scene/assets.h"
+#include "scene/clip.h"
 
 namespace zino {
 
@@ -55,6 +56,8 @@ struct Entity {
   std::optional<TextCfg> text;
   std::optional<CameraCfg> camera;
   std::vector<std::string> scripts;
+  std::shared_ptr<const std::vector<Clip>> clips;  ///< animations made in the Studio
+  const Clip* clip(const std::string& name) const;
 
   void read(const Json& j);  ///< missing fields get their defaults
 };

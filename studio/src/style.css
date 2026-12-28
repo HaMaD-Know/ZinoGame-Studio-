@@ -195,6 +195,34 @@ em { font-style: normal; color: var(--bad); font-weight: 500; }
 .console li button { min-height: 0; padding: 0 6px; background: var(--raised); color: var(--sky); font: inherit; }
 .error { color: var(--bad) !important; } .warn { color: #ffd479 !important; }
 
+/* ---- timeline ---- */
+.animating .bar, .animating .console { display: none; }
+.timeline { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: clamp(190px, 32dvh, 300px); }
+.timeline header, .timeline footer { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-width: 0; }
+.timeline select { width: auto; max-width: 180px; background-color: var(--raised); }
+.timeline label { color: var(--soft); font-size: 13px; } .timeline label .num { width: 62px; }
+.timeline output { font-variant-numeric: tabular-nums; min-width: 54px; }
+.timeline .round { width: 40px; padding: 0; background: var(--ink); color: var(--ground); }
+.timeline footer > b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; } .timeline footer button { background: var(--raised); }
+.timeline footer > input:not([type=color]) { width: 160px; } .timeline .xyz { display: grid; grid-template-columns: repeat(3, 84px); gap: 5px; } .timeline footer > .num { width: 84px; }
+.sheet { display: grid; grid-template-columns: 158px minmax(0, 1fr); align-items: start; background: var(--ground); align-content: start; }
+.heads { position: sticky; left: 0; }
+.heads .lane { display: flex; background: var(--panel); margin-bottom: 1px; } .heads .lane.on { background: #57435f; }
+.heads .lane button { background: none; min-height: 0; padding: 0 8px; } .heads .name { flex: 1; justify-content: flex-start; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; text-align: left; line-height: 29px; }
+.ruler { height: 24px; } .lane { height: 29px; }
+.lanes { padding: 0 18px 8px 14px; min-height: 100%; }
+.inner { position: relative; min-height: 100%; }
+.inner .ruler { position: sticky; top: 0; z-index: 2; background: var(--ground); cursor: ew-resize; touch-action: none; margin: 0 -14px; padding: 0 14px; }
+.inner .ruler span { position: absolute; inset: 0 14px; } .inner .ruler i { position: absolute; translate: -50%; bottom: 3px; font-style: normal; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.inner .lane { position: relative; border-bottom: 1px solid var(--panel); touch-action: none; margin-bottom: 0; height: 30px; }
+.key { position: absolute; top: 50%; translate: -50% -50%; width: 26px; height: 28px; min-height: 0; padding: 0; background: none !important; touch-action: none; cursor: grab; }
+.key::before { content: ''; width: 12px; height: 12px; rotate: 45deg; border-radius: 2px; background: var(--c, var(--ink)); box-shadow: 0 0 0 1px #0008; }
+.key.event::before { border-radius: 50%; rotate: 0deg; background: var(--sky); }
+.key[aria-pressed='true']::before { box-shadow: 0 0 0 3px var(--accent); }
+.inner .head { position: absolute; z-index: 3; top: 0; bottom: 0; width: 2px; translate: -50%; background: var(--accent); pointer-events: none; }
+.inner .head::before { content: ''; position: absolute; left: -5px; top: 0; width: 12px; height: 12px; border-radius: 3px 3px 6px 6px; background: var(--accent); }
+.inner .hint { padding: 14px 4px; }
+
 /* ---- start ---- */
 .start { position: absolute; inset: 0; overflow: auto; padding: clamp(24px, 5vw, 56px) max(5vw, 20px) 60px; }
 .start > * { max-width: 1120px; margin-inline: auto; }
@@ -233,6 +261,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 
   .left, .right, .editor, .bottom { grid-area: panel; display: none; height: 46dvh; }
   .app.code .left { display: none; }
   [data-panel=objects] .left, [data-panel=add] .left, [data-panel=inspect] .right, [data-panel=code] .editor { display: flex; }
+  [data-panel=timeline] .bottom.animating { display: block; height: auto; } .timeline { height: 42dvh; } .timeline footer, .timeline header { flex-wrap: wrap; } .timeline .xyz { grid-template-columns: repeat(3, 72px); } .sheet { grid-template-columns: 116px minmax(0, 1fr); }
   [data-panel=console] .bottom { display: block; } .bottom .bar { display: none; } .bottom .console { display: block; height: 100%; }
   [data-panel=code] .editor { height: 62dvh; display: block; }
   .app.playing .left, .app.playing .right, .app.playing .editor, .app.playing .bottom, .app.playing .phone, .left .tabs, .views { display: none !important; }

@@ -7,7 +7,7 @@ import { dataBytes, type EngineEvent, type Host } from './host'
 import { recall, remember, saveProject } from './db'
 
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'sculpt'
-export type Panel = 'objects' | 'add' | 'inspect' | 'code' | 'console' | null
+export type Panel = 'objects' | 'add' | 'inspect' | 'code' | 'console' | 'timeline' | null
 interface Snap { project: Project; sceneId: string; selected: number[] }
 export interface State {
   project: Project
@@ -53,6 +53,8 @@ export const toast = (text: string) => { const n = ++toastN; set({ toast: { text
 
 // ------------------------------------------------------------------ engine link
 export let host: Host | undefined
+/** The timeline listens in: while it is open, moving things makes keys instead of moving them for good. */
+export const hooks: { transform?: (e: EngineEvent) => boolean; limb?: (bone: string) => void; synced?: () => void } = {}
 const sent = new Set<Asset>()
 const strip = (p: Project, start: string) => ({ ...p, startScene: start, assets: p.assets.map(({ data: _, ...a }) => a), scripts: p.scripts.map(({ blocks: _, ...s }) => s) })
 function sendAssets(p: Project) {
@@ -73,6 +75,7 @@ export function syncAll() {
   sendAssets(s.project)
   host.load(strip(s.project, s.sceneId))
   host.command('select', { ids: s.selected })
+  hooks.synced?.()
 }
 export function connect(h: Host) {
   host = h
@@ -122,7 +125,10 @@ function onEvents(list: EngineEvent[]) {
       case 'save': remember('saves', { ...recall('saves', {}), [e.key]: e.value }); break
       case 'select': set((s) => ({ selected: !e.id ? (e.add ? s.selected : []) : e.add ? (s.selected.includes(e.id) ? s.selected.filter((i) => i !== e.id) : [...s.selected, e.id]) : [e.id] })); break
       case 'sculpt': fromEngine('Sculpt', (o) => (o.id === e.id ? { ...o, terrain: { ...o.terrain, sculpt: e.data } } : o)); break
+      case 'limb': hooks.limb?.(e.bone); break
+      case 'bend': hooks.transform?.(e); break
       case 'transform': {
+        if (hooks.transform?.(e)) break
         const m = new Map<number, { pos: V3; rot: V3; scale: V3 }>(e.items.map((i: any) => [i.id, { pos: i.pos.map(tidy), rot: i.rot.map(tidy), scale: i.scale.map(tidy) }]))
         if (!e.final) set({ live: Object.fromEntries(m) })
         else { fromEngine('Move', (o) => (m.has(o.id) ? { ...o, ...m.get(o.id)! } : o)); set({ live: {} }) }
