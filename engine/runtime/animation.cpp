@@ -26,6 +26,7 @@ static Acting::Bone& bone(Acting& a, const std::string& n) {
 }
 
 void World::animate(Obj& o, const std::string& name) {
+  o.plays++;
   if (const Clip* c = o.e.clip(name)) { startClip(o, c, 0); return; }
   if (o.act.clip) startClip(o, nullptr, 0);
   if (o.emote != name) o.emoteT = 0;

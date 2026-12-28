@@ -163,7 +163,7 @@ std::string nativeSource(const Json& project, const script::Api& api, std::vecto
       i = e + 1;
     }
     o += "struct " + name + " : Script {\n#line 1 \"" + s["name"].str() + ".cpp\"\n" + body + "};\nstatic RegisterNative reg" + name + "({" + Json(s["id"].str()).dump() + ", [] { return static_cast<void*>(new " + name + "); }, [](void* p) { delete static_cast<" + name + "*>(p); }, {\n";
-    static const std::pair<const char*, const char*> events[] = {{"start", ""}, {"update", "a[0].f"}, {"onCollision", "Object(uint32_t(a[0].i))"}, {"onCollisionEnd", "Object(uint32_t(a[0].i))"}, {"onTrigger", "Object(uint32_t(a[0].i))"}, {"onTriggerEnd", "Object(uint32_t(a[0].i))"}, {"onClick", ""}, {"onMessage", "string(a[0].str())"}, {"onKey", "string(a[0].str())"}, {"onDestroy", ""}};
+    static const std::pair<const char*, const char*> events[] = {{"start", ""}, {"update", "a[0].f"}, {"onCollision", "Object(uint32_t(a[0].i))"}, {"onCollisionEnd", "Object(uint32_t(a[0].i))"}, {"onTrigger", "Object(uint32_t(a[0].i))"}, {"onTriggerEnd", "Object(uint32_t(a[0].i))"}, {"onClick", ""}, {"onMessage", "string(a[0].str())"}, {"onKey", "string(a[0].str())"}, {"onDestroy", ""}, {"onPlayerJoin", "Object(uint32_t(a[0].i))"}, {"onPlayerLeave", "Object(uint32_t(a[0].i))"}};
     for (auto& [ev, arg] : events)
       for (int h : p->handlers(ev)) o += "  {\"" + std::string(ev) + "\", [](void* p, const Value* a) { (void)a; static_cast<" + name + "*>(p)->" + p->fns[size_t(h)].name + "(" + (p->fns[size_t(h)].params ? arg : "") + "); }},\n";
     o += "}});\n";

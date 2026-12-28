@@ -281,6 +281,288 @@ void start() { Object d = spawn("Door", vec3(-5, 1, 4)); d.play("Bob"); for (int
     CHECK(o->act.bones.empty());
   }
 }
+/// Several worlds in one program, connected by a line that is slow and loses messages.
+struct Party {
+  struct Seat { std::unique_ptr<Audio> audio; std::unique_ptr<World> w; std::vector<std::string> out, errors; bool there = true; };
+  struct Mail { float at; int from, to; std::string data; };
+  std::vector<std::unique_ptr<Seat>> seats;
+  std::vector<Mail> mail;
+  Json project;
+  float now = 0, delay = 0.06f, loss = 0;
+  Rng rng{9};
+  size_t bytes = 0, messages = 0, biggest = 0;
+  explicit Party(Json p) : project(std::move(p)) { add("Ann"); }
+  static Json make(const std::string& objects, const std::vector<std::string>& scripts, const std::string& second = "") {
+    Json p = Json::object(), sc = Json::array(), scenes = Json::array();
+    for (size_t i = 0; i < scripts.size(); i++) { Json s = Json::object(); s.set("id", "s" + std::to_string(i + 1)); s.set("name", "Script" + std::to_string(i + 1)); s.set("code", scripts[i]); sc.push(s); }
+    p.set("scripts", sc);
+    for (auto& [id, list] : {std::pair<std::string, std::string>{"main", objects}, {"second", second}}) {
+      if (list.empty()) continue;
+      Json scene = Json::object();
+      scene.set("id", id);
+      scene.set("objects", Json::parse(list));
+      scenes.push(scene);
+    }
+    p.set("scenes", scenes);
+    return p;
+  }
+  Seat& add(const std::string& name) {
+    bool host = seats.empty();
+    seats.push_back(std::make_unique<Seat>());
+    Seat& s = *seats.back();
+    s.audio = std::make_unique<Audio>();
+    s.w = std::make_unique<World>(s.audio.get());
+    s.w->onEvent = [&s](const Json& j) { if (j["type"].str() == "log") (j["kind"].str() == "info" ? s.out : s.errors).push_back(j["text"].str()); };
+    s.w->loadProject(project);
+    for (auto& [id, d] : s.w->scriptErrors) s.errors.push_back(id + ":" + std::to_string(d.line) + " " + d.message);
+    s.w->net.start(host ? Net::Host : Net::Client, name, 1100, 6, 20);
+    if (host) s.w->play();
+    return s;
+  }
+  World& operator[](size_t i) { return *seats[i]->w; }
+  Obj* mine(size_t i) { return (*this)[i].get((*this)[i].playerId); }
+  void run(float seconds, const std::function<void()>& each = {}) {
+    for (int k = 0; k < int(seconds * 60 + 0.5f); k++) {
+      now += kStep;
+      for (size_t i = 0; i < mail.size();) {
+        if (mail[i].at > now) { i++; continue; }
+        Mail m = std::move(mail[i]);
+        mail.erase(mail.begin() + long(i));
+        if (seats[size_t(m.to)]->there) seats[size_t(m.to)]->w->net.receive(m.from ? m.from : 1, reinterpret_cast<const uint8_t*>(m.data.data()), m.data.size());
+      }
+      if (each) each();
+      for (size_t i = 0; i < seats.size(); i++) {
+        if (!seats[i]->there) continue;
+        seats[i]->w->update(kStep + 1e-6f);
+        for (auto& p : seats[i]->w->net.takePackets()) {
+          bytes += p.data.size();
+          messages++;
+          biggest = std::max(biggest, p.data.size());
+          for (size_t to = i ? 0 : 1; to < (i ? 1 : seats.size()); to++)
+            if ((i || !p.to || p.to == int(to)) && rng.f() >= loss) mail.push_back({now + delay * rng.range(0.7f, 1.3f), int(i), int(to), p.data});
+        }
+      }
+    }
+  }
+};
+static void testTogether() {
+  const std::string objects = scene(R"({"id":2,"name":"Hero","shape":"bot","pos":[0,0,0],"player":{},"scripts":["s1"]},
+    {"id":3,"name":"Coin","shape":"sphere","pos":[0,1,-6],"scale":[2,2,2],"body":{"type":"static","sensor":true},"scripts":["s2"]},
+    {"id":4,"name":"Crate","shape":"cube","pos":[6,0.5,0],"body":{"type":"dynamic","mass":20}},
+    {"id":5,"name":"Boss","shape":"cube","pos":[-8,0.5,0],"body":{"type":"static"},"scripts":["s3"]},
+    {"id":6,"name":"Lift","shape":"cube","pos":[-20,0.5,-20],"body":{"type":"kinematic"},"scripts":["s4"]})");
+  const std::string hero = R"(int hp = 100;
+void start() { setBar("Health", hp / 100.0); setLabel("Me", self().playerNumber()); }
+void onKey(string key) {
+  if (key == "e") { Object b = spawn("Crate", self().position() + vec3(0, 3, 0)); b.setColor("red"); }
+  if (key == "t") self().setPosition(-10, 0, 10);
+  if (key == "j") self().push(vec3(0, 9, 0));
+  if (key == "h") { hp -= 25; setBar("Health", hp / 100.0); self().say("ouch"); }
+  if (key == "c") cameraView("top");
+  if (key == "x") self().tell("only you");
+})";
+  const std::string coin = R"(void onTrigger(Object other) {
+  if (!other.isPlayer()) return;
+  other.addPoints(5);
+  addScore(1);
+  playSound("coin");
+  print(other.playerName(), "took it");
+  self().destroy();
+})";
+  const std::string boss = R"(int seen = 0;
+void onPlayerJoin(Object p) { seen++; print("join", p.playerName(), playerCount()); }
+void onPlayerLeave(Object p) { print("leave", p.playerName(), playerCount()); }
+void onClick() { self().setColor("blue"); self().setText("clicked"); setShared("clicks", shared("clicks") + 1); }
+void onKey(string k) { if (k == "k") showMessage("K!"); if (k == "n") loadScene("second"); if (k == "v") player().win("Me!"); if (k == "w1") win("I won"); }
+)";
+  const std::string lift = "void update(float dt) { self().setPosition(-20, 2 + sin(time()) * 1.5, -20); }";
+  std::string fixed = boss;
+  fixed.replace(fixed.find(" if (k == \"v\") player().win(\"Me!\");"), 36, "");
+  for (float loss : {0.f, 0.25f}) {
+    Party g(Party::make(objects, {hero, coin, fixed, lift}, scene(R"({"id":9,"name":"Hero2","shape":"bot","pos":[3,0,3],"player":{}})")));
+    g.loss = loss;
+    g.run(1);
+    CHECK(g.seats[0]->errors.empty());
+    for (auto& e : g.seats[0]->errors) printf("  %s\n", e.c_str());
+    g.add("Ben");
+    g.run(loss > 0 ? 4 : 1.5f);
+    CHECK(g[0].net.players.size() == 2 && g[1].net.players.size() == 2 && g[1].net.num == 2);
+    CHECK(g.mine(1) && g.mine(1)->character >= 0 && g[1].playing);
+    if (!g.mine(1)) return;
+    CHECK(length(g.mine(1)->e.pos - g.mine(0)->e.pos) > 1);
+    CHECK(g[0].hud.labels.size() == 1 && g[0].hud.labels[0].second == "1");
+    CHECK(g[1].hud.labels.size() == 1 && g[1].hud.labels[0].second == "2");
+    CHECK(length(g.mine(1)->e.mat.color - g.mine(0)->e.mat.color) > 0.1f);
+    CHECK(std::count_if(g.seats[0]->out.begin(), g.seats[0]->out.end(), [](auto& s) { return s.rfind("join", 0) == 0; }) == 2);
+    // the guest walks at once, and everybody sees it
+    Vec3 from = g.mine(1)->e.pos;
+    g[1].rig.yaw = 0;
+    g[1].input.down = {"w"};
+    g.run(0.3f);
+    CHECK(from.z - g.mine(1)->e.pos.z > 0.5f);
+    g.run(0.7f);
+    g[1].input.down.clear();
+    g.run(1);
+    Obj *there = g[0].get(g[1].playerId), *here = g[1].get(g[0].playerId);
+    CHECK(there && here);
+    if (!there || !here) return;
+    NEAR(length(there->e.pos - g.mine(1)->e.pos), 0, 0.08f);
+    NEAR(length(here->e.pos - g.mine(0)->e.pos), 0, 0.08f);
+    // and it takes the coin, for its own player
+    bool took = false;
+    g.run(6, [&] {
+      Vec3 d = Vec3(0, 0, -6) - g.mine(1)->e.pos;
+      g[1].rig.yaw = degrees(std::atan2(-d.x, -d.z));
+      took |= !g[0].get(3);
+      g[1].input.down.clear();
+      if (!took) g[1].input.down.insert("w");
+    });
+    CHECK(took && !g[1].get(3));
+    CHECK(g[0].net.number(2)->points == 5 && g[1].net.number(2)->points == 5 && g[1].net.number(1)->points == 0);
+    CHECK(g[0].score == 1 && g[1].score == 1 && g[1].hud.showScore);
+    CHECK(std::count(g.seats[0]->out.begin(), g.seats[0]->out.end(), "Ben took it") == 1);
+    // keys of a guest reach its own character's script, and scripts make things everywhere
+    auto press = [&](size_t who, const char* k) { g[who].input.pressed.insert(k); g.run(loss > 0 ? 2.5f : 0.6f); };
+    size_t before = g[0].objects().size();
+    press(1, "e");
+    CHECK(g[0].objects().size() == before + 1 && g[1].objects().size() == before + 1);
+    Obj *box = g[0].objects().back().get(), *copy = g[1].get(box->e.id);
+    CHECK(copy && copy->e.shape == "cube" && length(copy->e.mat.color - box->e.mat.color) < 0.01f && copy->src == 4);
+    g.run(2);
+    CHECK(copy && length(copy->e.pos - box->e.pos) < 0.05f);
+    press(1, "h");
+    CHECK(g[1].hud.bars["Health"].first < 0.8f && g[0].hud.bars["Health"].first > 0.9f);
+    CHECK(g[1].get(g[1].playerId)->say == "ouch" && g[0].get(g[1].playerId)->say == "ouch");
+    press(1, "x");
+    CHECK(g[1].hud.message == "only you" && g[0].hud.message.empty());
+    press(1, "k");
+    CHECK(g[1].hud.message == "K!" && g[0].hud.message == "K!");
+    press(1, "c");
+    CHECK(g[1].rig.view == "top" && g[0].rig.view.empty());
+    press(1, "t");
+    g.run(0.5f);
+    NEAR(length(g.mine(1)->e.pos - Vec3(-10, 0, 10)), 0, 0.3f);
+    NEAR(length(there->e.pos - Vec3(-10, 0, 10)), 0, 0.3f);
+    float high = 0;
+    g[1].input.pressed.insert("j");
+    g.run(1.2f, [&] { high = std::max(high, g.mine(1)->e.pos.y); });
+    CHECK(high > 1);
+    // a tap is looked up on the guest's own screen
+    g[1].input.pointer = {{-8, 5, 0}, {0, -1, 0}};
+    g[1].input.tapped = true;
+    g.run(loss > 0 ? 2.5f : 0.6f);
+    NEAR(g[0].shared["clicks"], 1, 0);
+    CHECK(g[1].get(5)->e.text && g[1].get(5)->e.text->text == "clicked" && g[1].get(5)->e.mat.color.z > 0.5f);
+    // moving things look smooth: never a jump, never far from the host's
+    float worst = 0, last = g[1].get(6)->e.pos.y;
+    g.run(3, [&] { float y = g[1].get(6)->e.pos.y; worst = std::max(worst, std::fabs(y - last)); last = y; });
+    CHECK(worst < (loss > 0 ? 0.2f : 0.05f));
+    NEAR(last, g[0].get(6)->e.pos.y, 0.45f);
+    // a guest pushes a crate that the host simulates
+    g[1].input.pressed.insert("t");
+    Vec3 crate = g[0].get(4)->e.pos;
+    g.run(9, [&] {
+      Vec3 t = g[1].get(4)->e.pos, d = t - g.mine(1)->e.pos;
+      g[1].rig.view = "third";
+      g[1].rig.yaw = degrees(std::atan2(-d.x, -d.z));
+      g[1].input.down = {"w"};
+    });
+    g[1].input.down.clear();
+    CHECK(length(g[0].get(4)->e.pos - crate) > 1);
+    g.run(2.5f);
+    NEAR(length(g[0].get(4)->e.pos - g[1].get(4)->e.pos), 0, 0.06f);
+    // somebody who comes later sees all of it
+    g.add("Cy");
+    g.run(loss > 0 ? 5 : 1.5f);
+    CHECK(g[2].net.num == 3 && g[2].net.players.size() == 3 && g[1].net.players.size() == 3);
+    CHECK(!g[2].get(3) && g[2].get(box->e.id) && g[2].get(5)->e.text && g[2].objects().size() == g[0].objects().size());
+    CHECK(length(g[2].get(4)->e.pos - g[0].get(4)->e.pos) < 0.06f && g[2].score == 1);
+    CHECK(g[2].net.number(2) && g[2].net.number(2)->name == "Ben" && g[2].net.number(2)->points == 5);
+    // the end, with a text for the winner and one for the others
+    press(2, "w1");
+    CHECK(g[0].ended && g[1].ended && g[2].ended);
+    CHECK(!g[2].hud.title.empty());
+    g[1].restart();
+    g.run(loss > 0 ? 5 : 1.5f);
+    CHECK(!g[0].ended && !g[1].ended && !g[2].ended && g[1].get(3) && g[2].get(3) && g[1].score == 0);
+    CHECK(g.mine(1) && g.mine(2) && g[1].playerId != g[2].playerId && g[1].objects().size() == g[0].objects().size());
+    press(1, "n");
+    g.run(loss > 0 ? 4 : 1);
+    CHECK(g[0].sceneId() == "second" && g[1].sceneId() == "second" && g[2].sceneId() == "second" && g[1].objects().size() == 4 && g.mine(2) && g.mine(2)->character >= 0);
+    // leaving
+    g.seats[2]->there = false;
+    g.run(loss > 0 ? 16 : 13);
+    CHECK(g[0].net.players.size() == 2 && g[1].net.players.size() == 2 && g[1].objects().size() == 3);
+    g.seats[1]->there = false;
+    g[0].net.left(1);
+    g.run(0.5f);
+    CHECK(g[0].net.players.size() == 1 && g[0].objects().size() == 2);
+    CHECK(g.biggest <= 1100);
+    for (auto& s : g.seats) { CHECK(s->errors.empty()); for (auto& e : s->errors) printf("  %s\n", e.c_str()); }
+  }
+  // cars, and a full game
+  {
+    Party g(Party::make(scene(R"({"id":2,"name":"Car","shape":"car","pos":[0,1,0],"car":{}})"), {}));
+    g.add("Ben");
+    g.run(1.5f);
+    CHECK(g.mine(1) && g.mine(1)->vehicle >= 0 && g[1].get(g[0].playerId)->vehicle < 0);
+    if (!g.mine(1)) return;
+    Vec3 from = g.mine(1)->e.pos;
+    g[1].input.down = {"w"};
+    g.run(2);
+    g[1].input.down = {"space"};
+    g.run(3);
+    Obj* there = g[0].get(g[1].playerId);
+    CHECK(length(g.mine(1)->e.pos - from) > 5);
+    NEAR(length(there->e.pos - g.mine(1)->e.pos), 0, 0.3f);
+    g[0].net.start(Net::Host, "Ann", 1100, 6, 20, 2);
+    g[0].play();
+    g[1].net.start(Net::Client, "Ben");
+    g.run(1);
+    g.add("Cy");
+    std::string why;
+    g[2].onEvent = [&](const Json& j) { if (j["what"].str() == "refused") why = j["text"].str(); };
+    g.run(1.5f);
+    CHECK(g[1].net.num == 2 && why == "This game is full." && !g[2].net.on());
+  }
+  // broken messages must not do any harm
+  {
+    Party g(Party::make(objects, {hero, coin, fixed, lift}));
+    g.add("Ben");
+    g.run(1.5f);
+    Rng r(77);
+    std::vector<std::string> seen;
+    for (int i = 0; i < 4000; i++) {
+      std::string m;
+      if (i % 2 && !g.mail.empty()) { m = g.mail[r.next() % g.mail.size()].data; for (int k = 0; k < 3 && !m.empty(); k++) m[r.next() % m.size()] = char(r.next()); if (r.f() < 0.3f) m.resize(r.next() % (m.size() + 1)); }
+      else { m.push_back(char(1 + r.next() % 6)); for (uint32_t k = r.next() % 60; k; k--) m.push_back(char(r.next())); }
+      g[i % 4 < 2 ? 0 : 1].net.receive(1, reinterpret_cast<const uint8_t*>(m.data()), m.size());
+      if (i % 50 == 0) g.run(0.05f);
+    }
+    g.run(0.5f);
+    for (size_t i = 0; i < 2; i++) for (auto& o : g[i].objects()) CHECK(finite(o->e.pos) && finite(o->e.scale));
+  }
+  // the sample games with three people who press everything
+  for (auto& name : {"coin-island", "dune-racer", "crash-lab", "neon-climb"}) {
+    std::string text = readFile("games/" + std::string(name) + ".zino");
+    Party g(Json::parse(text));
+    g.loss = 0.05f;
+    g.add("Ben");
+    g.add("Cy");
+    Rng r(5);
+    const char* keys[] = {"w", "a", "s", "d", "space", "e", "f"};
+    size_t old = g.bytes;
+    g.run(14, [&, i = 0]() mutable {
+      if (i++ % 20) return;
+      for (size_t k = 0; k < 3; k++) { auto& in = g[k].input; in.down = {"w"}; std::string key = keys[r.next() % 7]; in.down.insert(key); in.pressed.insert(key); }
+    });
+    CHECK(g[1].net.players.size() == 3 && g[2].net.players.size() == 3 && g[1].playing);
+    CHECK(g[1].objects().size() + 3 > g[0].objects().size() && g[0].objects().size() + 3 > g[1].objects().size());
+    printf("  %s: %.0f KB/s for three players\n", name, double(g.bytes - old) / 14 / 1024);
+    for (auto& s : g.seats) { CHECK(s->errors.empty()); for (auto& e : s->errors) printf("  %s: %s\n", name, e.c_str()); }
+  }
+}
+
 static void testAudio() {
   Audio a(48000);
   std::vector<float> buf(4800 * 2);
@@ -369,7 +651,7 @@ int main(int argc, char** argv) {
     return problems.empty() ? 0 : 1;
   }
   std::string only = a.get("--only", "");
-  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"audio", testAudio}, {"samples", testSamples}};
+  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"together", testTogether}, {"audio", testAudio}, {"samples", testSamples}};
   for (auto& t : tests) {
     if (!only.empty() && only != t.name) continue;
     current = t.name;
