@@ -36,7 +36,12 @@ FetchContent_Declare(cgltf
   URL https://github.com/jkuhlmann/cgltf/archive/refs/tags/v1.15.tar.gz
   URL_HASH SHA256=84e352092e5cd6aab7f66de62ddb66beb5e6f18d412ca9d12950d7a55bfef25a
   SOURCE_SUBDIR none)
-FetchContent_MakeAvailable(jolt stb cgltf)
+# Mesh simplification for things that are far away (MIT)
+FetchContent_Declare(meshopt
+  URL https://github.com/zeux/meshoptimizer/archive/refs/tags/v0.22.tar.gz
+  URL_HASH SHA256=e296cf0685b6421f84bd8a44d0a3cca82a219500f11c793dfbb6087ec86bb1a3
+  SOURCE_SUBDIR none)
+FetchContent_MakeAvailable(jolt stb cgltf meshopt)
 
 if(NOT EMSCRIPTEN)
   # Desktop window + sound output

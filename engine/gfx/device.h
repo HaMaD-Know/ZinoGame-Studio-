@@ -80,7 +80,8 @@ struct SkinVertex { uint8_t joints[4]; uint8_t weights[4]; };
 struct MeshBuffer {
   GLuint vao = 0, vbo = 0, ibo = 0, sbo = 0;
   int count = 0;
-  void draw(int instances) const;
+  void draw(int instances) const { draw(instances, 0, count); }
+  void draw(int instances, int first, int indices) const;
 };
 MeshBuffer meshBuffer(const std::vector<Vertex>& v, const std::vector<uint32_t>& i, const std::vector<SkinVertex>* skin = nullptr);
 void destroy(MeshBuffer& m);

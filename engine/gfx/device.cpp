@@ -294,9 +294,9 @@ MeshBuffer meshBuffer(const std::vector<Vertex>& v, const std::vector<uint32_t>&
   glBindVertexArray(0);
   return m;
 }
-void MeshBuffer::draw(int n) const {
+void MeshBuffer::draw(int n, int first, int indices) const {
   glBindVertexArray(vao);
-  glDrawElementsInstanced(GL_TRIANGLES, count, GL_UNSIGNED_INT, nullptr, n);
+  glDrawElementsInstanced(GL_TRIANGLES, indices, GL_UNSIGNED_INT, reinterpret_cast<const void*>(size_t(first) * 4), n);
 }
 void destroy(MeshBuffer& m) {
   if (m.vao) glDeleteVertexArrays(1, &m.vao);

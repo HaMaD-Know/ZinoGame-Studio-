@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <utility>
 #include "core/log.h"
+#include "scene/props.h"
 
 namespace zino {
 using script::Value;
@@ -86,7 +87,11 @@ bool World::openScene(const std::string& key) {
     if (e.id && byId_.count(e.id)) e.id = 0;
     add(std::move(e));
   }
+  marks.clear();
+  markAt = 0;
+  markVersion++;
   for (auto& o : objs_) if (o->e.terrain) build(*o);
+  layRoads();
   for (auto& o : objs_) if (!o->e.terrain) build(*o);
   return true;
 }
@@ -118,6 +123,9 @@ void World::play() {
   for (auto& o : objs_) if (o->e.player && !playerId) playerId = o->e.id;
   for (auto& o : objs_) if (o->e.car && o->e.car->drivable && !playerId) playerId = o->e.id;
   if (Obj* p = get(playerId)) rig.yaw = p->facing;
+  marks.clear();
+  markAt = 0;
+  markVersion++;
   const Json& s = project_["settings"];
   if (audio) audio->music(s["music"].str(""), s["musicVolume"].num(0.5f));
   for (size_t i = 0; i < objs_.size(); i++) { attachScripts(*objs_[i]); if (objs_[i]->e.clip(objs_[i]->e.anim)) animate(*objs_[i], objs_[i]->e.anim); }
@@ -147,9 +155,13 @@ void World::applyJson(const Json& j) {
     o->prev = {o->e.pos, o->e.scale, o->e.rot};
     if (!o->e.terrain) o->terrain.reset();
     if (!o->e.scatter) o->scattered.clear();
+    if (!o->e.road && o->road) { o->road.reset(); ground = true; }
   }
-  build(*o);
-  if (ground) for (auto& k : objs_) if (k->e.scatter) makeScatter(*k);
+  if (o->e.terrain) build(*o);
+  bool roads = o->e.road && !(o->road && o->road->cfg == *o->e.road && length(o->road->origin - o->e.pos) < 1e-4f);
+  if (ground || roads) layRoads();
+  if (!o->e.terrain) build(*o);
+  if (ground || roads) for (auto& k : objs_) { if (k->e.onRoad && k.get() != o) build(*k); else if (k->e.scatter) makeScatter(*k); }
 }
 Obj* World::find(const std::string& name) const {
   for (auto& o : objs_) if (!o->dead && o->e.name == name) return o.get();
@@ -167,6 +179,7 @@ void World::remove(uint32_t id) {
   o->dead = true;
   for (auto& s : o->scripts) s->kill();
   if (o->soundId && audio) audio->stop(o->soundId);
+  quiet(*o);
   for (size_t i = 0; i < objs_.size(); i++) if (!objs_[i]->dead && objs_[i]->e.parent == id) remove(objs_[i]->e.id);
   if (!playing) sweep();
 }
@@ -287,6 +300,7 @@ void World::build(Obj& o) {
     if (!o.terrain || !(o.terrain->desc == o.e.terrain->desc)) o.terrain = assets.terrain(o.e.terrain->desc);
     o.e.terrain->desc = o.terrain->desc;
   }
+  if (o.e.onRoad) putOnRoad(o, *o.e.onRoad);
   if (o.e.scatter) makeScatter(o);
   if (playing) {
     Trs w = worldTrs(o);
@@ -298,6 +312,8 @@ void World::build(Obj& o) {
   }
 }
 void World::removeBodies(Obj& o) {
+  quiet(o);
+  o.ride.reset();
   if (o.vehicle >= 0) phys_->removeVehicle(o.vehicle);
   if (o.body >= 0) phys_->removeBody(o.body);
   if (o.character >= 0) phys_->removeCharacter(o.character);
@@ -323,7 +339,8 @@ void World::makeBody(Obj& o) {
         d.entity = e.id;
         d.pos = t.p;
         d.rot = t.r;
-        if (rocks) { d.shape = BodyDesc::Convex; for (auto& v : g.mesh[0]->data.v) d.points.push_back(v.pos * t.s); }
+        if (g.mesh[0]->baked) { AABB bb = g.mesh[0]->data.box; d.half = vmax(bb.extent() * t.s, Vec3(0.05f)); d.offset = bb.center() * t.s; }
+        else if (rocks) { d.shape = BodyDesc::Convex; for (auto& v : g.mesh[0]->data.v) d.points.push_back(v.pos * t.s); }
         else { d.shape = BodyDesc::Cylinder; d.half = {0.17f * t.s.x, 1.5f * t.s.y, 0}; d.offset = {0, 1.5f * t.s.y, 0}; }
         o.extraBodies.push_back(phys_->addBody(d));
       }
@@ -339,6 +356,19 @@ void World::makeBody(Obj& o) {
   d.entity = e.id;
   d.pos = w.p;
   d.rot = w.r;
+  if (e.car && e.car->style == "arcade") { makeRide(o); return; }
+  if (o.road) {
+    d.shape = BodyDesc::Mesh;
+    d.points = o.road->solid;
+    d.tris = o.road->solidTris;
+    d.pos = {};
+    d.rot = Quat();
+    d.friction = 0.9f;
+    o.body = phys_->addBody(d);
+    o.bodyDynamic = false;
+    o.bodyStatic = true;
+    return;
+  }
   if (e.car) {
     d.motion = BodyDesc::Dynamic;
     d.half = kCarHalf * s + Vec3(0, 0.12f * s.y, 0);
@@ -420,66 +450,148 @@ void World::makeBody(Obj& o) {
   o.bodyStatic = d.motion == BodyDesc::Static && !d.sensor;
 }
 
+void World::layRoads() {
+  std::vector<std::shared_ptr<Road>> all;
+  Obj* ground = nullptr;
+  for (auto& t : objs_) if (t->terrain && !t->dead) ground = t.get();
+  for (auto& o : objs_) {
+    if (!o->e.road || o->dead) continue;
+    auto land = [&](float x, float z) { return ground ? ground->e.pos.y + ground->terrain->natural(x - ground->e.pos.x, z - ground->e.pos.z) : o->e.pos.y; };
+    static int version = 0;
+    o->road = Road::make(*o->e.road, o->e.pos, land);
+    o->road->version = ++version;
+    all.push_back(o->road);
+  }
+  if (ground) ground->terrain->follow(all, ground->e.pos);
+}
+void World::putOnRoad(Obj& o, const RoadSpot& at) {
+  Road* r = road();
+  if (!r || r->at.empty()) return;
+  Road::At a = r->sample(at.distance);
+  float side = at.side + (at.edge > 0 ? a.half + at.edge : at.edge < 0 ? -a.half + at.edge : 0);
+  Vec3 p = a.p + a.right * side + (at.tilt ? a.up : Vec3(0, 1, 0)) * at.height;
+  if (std::fabs(side) > a.half + Road::kEdge + 0.5f) for (auto& t : objs_) if (t->terrain && !t->dead) p.y = groundHeight(p.x, p.z) + at.height;
+  Vec3 f = at.tilt ? a.dir : normalize(Vec3(a.dir.x, 0, a.dir.z)), u = at.tilt ? a.up : Vec3(0, 1, 0), right = normalize(cross(f, u));
+  Mat4 m;
+  for (int k = 0; k < 3; k++) { m.m[k] = right[k]; m.m[4 + k] = u[k]; m.m[8 + k] = -f[k]; }
+  o.e.pos = p;
+  o.e.rot = normalize(quatFromMat(m) * Quat::euler({0, at.turn, 0}));
+  o.prev = {o.e.pos, o.e.scale, o.e.rot};
+}
+
 void World::makeScatter(Obj& o) {
   const ScatterCfg& s = *o.e.scatter;
   o.scattered.clear();
   struct Kind { const char* name; int tree; float size; };
   static const Kind kinds[] = {{"trees", 0, 1}, {"pines", 1, 1}, {"palms", 2, 1}, {"bushes", 3, 1}, {"rocks", -1, 1.2f}, {"flowers", -1, 0.5f}, {"mushrooms", -1, 0.6f}, {"crystals", -1, 1.4f}, {"forest", 0, 1}};
-  const Kind* k = &kinds[0];
+  const Kind* k = nullptr;
   for (auto& q : kinds) if (s.kind == q.name) k = &q;
-  int variants = 3;
-  for (int v = 0; v < variants; v++) {
-    Obj::Scattered g;
-    int tree = s.kind == "forest" ? (v == 1 ? 1 : 0) : k->tree;
-    if (tree >= 0) {
-      std::string base = "tree:" + std::to_string(tree) + ":" + std::to_string(v + 1 + s.seed % 3 * 3);
-      g.mesh[0] = assets.shape(base + ":t");
-      g.mesh[1] = assets.shape(base + ":l");
-      Entity t;
-      t.shape = base;
-      g.mat[0].pattern = 20;
-      g.mat[0].color = {1, 1, 1};
-      g.mat[0].roughness = 0.9f;
-      static const Vec3 leaf[] = {{0.13f, 0.25f, 0.05f}, {0.05f, 0.14f, 0.055f}, {0.15f, 0.30f, 0.06f}, {0.10f, 0.22f, 0.05f}};
-      g.mat[1].color = leaf[tree] * s.color * (0.85f + 0.15f * float(v));
-      g.mat[1].leaf = g.mat[1].vertexColor = true;
-      g.mat[1].shading = Shading::Foliage;
-      g.mat[1].sway = 0.4f;
-      g.mat[1].roughness = 0.6f;
-    } else {
-      static const std::map<std::string, std::string> names = {{"rocks", "rock"}, {"flowers", "flower"}, {"mushrooms", "mushroom"}, {"crystals", "crystal"}};
-      g.mesh[0] = assets.shape(names.at(s.kind) + (s.kind == "rocks" || s.kind == "flowers" ? std::to_string(v + 1) : ""));
-      Material& m = g.mat[0];
-      m.color = s.color;
-      m.vertexColor = s.kind == "flowers" || s.kind == "mushrooms";
-      if (s.kind == "rocks") { m.pattern = 7; m.worldUV = false; m.scale = 0.6f; }
-      if (s.kind == "flowers") { m.sway = 0.25f; m.shading = Shading::Foliage; m.doubleSided = true; }
-      if (s.kind == "crystals") { m.color = s.color * Vec3(0.35f, 0.75f, 1); m.roughness = 0.12f; m.emissive = m.color; m.glow = 1.4f; m.shading = Shading::Clearcoat; }
+  if (k) {
+    for (int v = 0; v < 3; v++) {
+      Obj::Scattered g;
+      int tree = s.kind == "forest" ? (v == 1 ? 1 : 0) : k->tree;
+      if (tree >= 0) {
+        std::string base = "tree:" + std::to_string(tree) + ":" + std::to_string(v + 1 + s.seed % 3 * 3);
+        g.mesh[0] = assets.shape(base + ":t");
+        g.mesh[1] = assets.shape(base + ":l");
+        g.mat[0].pattern = 20;
+        g.mat[0].color = {1, 1, 1};
+        g.mat[0].roughness = 0.9f;
+        static const Vec3 leaf[] = {{0.13f, 0.25f, 0.05f}, {0.05f, 0.14f, 0.055f}, {0.15f, 0.30f, 0.06f}, {0.10f, 0.22f, 0.05f}};
+        g.mat[1].color = leaf[tree] * s.color * (0.85f + 0.15f * float(v));
+        g.mat[1].leaf = g.mat[1].vertexColor = true;
+        g.mat[1].shading = Shading::Foliage;
+        g.mat[1].sway = 0.4f;
+        g.mat[1].roughness = 0.6f;
+      } else {
+        static const std::map<std::string, std::string> names = {{"rocks", "rock"}, {"flowers", "flower"}, {"mushrooms", "mushroom"}, {"crystals", "crystal"}};
+        g.mesh[0] = assets.shape(names.at(s.kind) + (s.kind == "rocks" || s.kind == "flowers" ? std::to_string(v + 1) : ""));
+        Material& m = g.mat[0];
+        m.color = s.color;
+        m.vertexColor = s.kind == "flowers" || s.kind == "mushrooms";
+        if (s.kind == "rocks") { m.pattern = 7; m.worldUV = false; m.scale = 0.6f; }
+        if (s.kind == "flowers") { m.sway = 0.25f; m.shading = Shading::Foliage; m.doubleSided = true; }
+        if (s.kind == "crystals") { m.color = s.color * Vec3(0.35f, 0.75f, 1); m.roughness = 0.12f; m.emissive = m.color; m.glow = 1.4f; m.shading = Shading::Clearcoat; }
+      }
+      o.scattered.push_back(std::move(g));
     }
-    o.scattered.push_back(std::move(g));
+  } else {  // props and shapes by name, several with commas; "house" takes every kind of house
+    size_t at = 0;
+    while (at <= s.kind.size()) {
+      size_t e = std::min(s.kind.find(',', at), s.kind.size());
+      std::string name = s.kind.substr(at, e - at);
+      at = e + 1;
+      std::vector<std::string> all;
+      for (auto& p : props::names()) if (p.size() == name.size() + 1 && p.compare(0, name.size(), name) == 0 && isdigit((unsigned char)p.back())) all.push_back(p);
+      if (all.empty()) all.push_back(name);
+      for (auto& n : all) {
+        Obj::Scattered g;
+        g.mesh[0] = assets.shape(n);
+        if (!g.mesh[0]) continue;
+        g.mat[0].color = s.color;
+        g.mat[0].baked = g.mesh[0]->baked;
+        o.scattered.push_back(std::move(g));
+      }
+    }
+    if (o.scattered.empty()) return;
   }
   Rng r(uint64_t(s.seed) * 77 + 5);
   Trs w = worldTrs(o);
   Obj* ground = nullptr;
-  for (auto& t : objs_) if (t->terrain && !t->dead) ground = t.get();
-  int placed = 0;
-  for (int tries = 0; placed < s.count && tries < s.count * 6; tries++) {
-    float a = r.range(0, 2 * PI), d = std::sqrt(r.f()) * s.radius, x = w.p.x + std::cos(a) * d, z = w.p.z + std::sin(a) * d, sc = r.range(0.75f, 1.3f) * s.size * k->size, yaw = r.range(0, 360);
-    int v = int(r.next() % 3);
-    if (d < s.clear) continue;
-    float y = w.p.y;
-    if (ground) {
+  std::vector<Road*> roads;
+  for (auto& t : objs_) { if (t->terrain && !t->dead) ground = t.get(); if (t->road && !t->dead && !t->road->at.empty()) roads.push_back(t->road.get()); }
+  std::vector<Vec4> taken;  // big things must not stand inside each other
+  auto put = [&](float x, float z, float yaw, float y0, bool leanBack) {
+    size_t v = r.next() % o.scattered.size();
+    float sc = (k ? r.range(0.75f, 1.3f) : s.every > 0 ? 1.f : r.range(0.94f, 1.06f)) * s.size * (k ? k->size : 1.f), y = y0;
+    for (auto* rd : roads) {
+      Road::Spot q = rd->find({x, y0 > -1e8f ? y0 : ground ? groundHeight(x, z) : w.p.y, z});
+      if (std::fabs(q.side) < q.at.half + (s.road ? std::min(s.near, s.keep) : s.keep) - 0.01f && std::fabs(q.height) < 12) return false;
+    }
+    if (ground && y0 < -1e8f) {
       Vec3 gp = ground->e.pos;
       float half = ground->terrain->desc.size * 0.49f;
-      if (std::fabs(x - gp.x) > half || std::fabs(z - gp.z) > half) continue;
+      if (std::fabs(x - gp.x) > half || std::fabs(z - gp.z) > half) return false;
       y = gp.y + ground->terrain->height(x - gp.x, z - gp.z);
-      if (1 - ground->terrain->normal(x - gp.x, z - gp.z).y > s.slope || y < s.minHeight) continue;
-      if (waterLevel({x, y, z}) > y + 0.1f && s.kind != "rocks") continue;
+      if (1 - ground->terrain->normal(x - gp.x, z - gp.z).y > s.slope || y < s.minHeight) return false;
+      if (waterLevel({x, y, z}) > y + 0.1f && s.kind != "rocks") return false;
+    } else if (y0 < -1e8f) y = w.p.y;
+    if (!k) {
+      Vec3 e = o.scattered[v].mesh[0]->data.box.extent() * sc;
+      float rad = s.every > 0 ? 0 : std::max(e.x, e.z);
+      for (auto& t : taken) if (sq(t.x - x) + sq(t.y - z) < sq((t.z + rad) * 0.92f)) return false;
+      taken.push_back({x, z, rad, 0});
     }
-    Quat q = Quat::euler({s.kind == "rocks" ? r.range(-20, 20) : r.range(-4, 4), yaw, s.kind == "rocks" ? r.range(-20, 20) : 0});
-    Vec3 sv = s.kind == "rocks" ? Vec3(sc * r.range(0.8f, 1.3f), sc * r.range(0.6f, 1.f), sc) : Vec3(sc);
-    o.scattered[size_t(v)].at.push_back(Mat4::trs({x, y + (s.kind == "rocks" ? sc * 0.18f : -0.04f * sc), z}, q, sv));
-    placed++;
+    bool rocks = s.kind == "rocks", stiff = !k;
+    Quat q = Quat::euler({rocks ? r.range(-20, 20) : stiff ? 0 : r.range(-4, 4), yaw, rocks ? r.range(-20, 20) : 0});
+    Vec3 sv = rocks ? Vec3(sc * r.range(0.8f, 1.3f), sc * r.range(0.6f, 1.f), sc) : Vec3(sc);
+    (void)leanBack;
+    o.scattered[v].at.push_back(Mat4::trs({x, y + (rocks ? sc * 0.18f : stiff ? 0.f : -0.04f * sc), z}, q, sv));
+    return true;
+  };
+  if (s.road) {
+    if (roads.empty()) return;
+    Road& rd = *roads[0];
+    float from = s.from, to = s.to > s.from ? s.to : rd.length;
+    auto place = [&](float d, int side, float out) {
+      Road::At a = rd.sample(d);
+      Vec3 p = a.p + a.right * (float(side) * (a.half + out));
+      float yaw = degrees(std::atan2(-a.right.x * float(-side), -a.right.z * float(-side)));  // the front looks at the road
+      bool onEdge = out <= Road::kEdge + 0.2f || a.flags & Road::Bridge;
+      return put(p.x, p.z, s.face ? yaw : r.range(0, 360), onEdge ? p.y : -1e9f, false);
+    };
+    if (s.every > 0) {
+      for (float d = from; d < to - s.every * 0.5f; d += s.every)
+        for (int side : {-1, 1}) if (s.side == "both" || (side < 0) == (s.side == "left")) place(d, side, lerp(s.near, s.far, s.far > s.near ? r.f() : 0.f));
+    } else
+      for (int placed = 0, tries = 0; placed < s.count && tries < s.count * 6; tries++)
+        placed += place(r.range(from, to), s.side == "left" || (s.side == "both" && r.f() < 0.5f) ? -1 : 1, lerp(s.near, s.far, std::pow(r.f(), 1.4f)));
+    return;
+  }
+  for (int placed = 0, tries = 0; placed < s.count && tries < s.count * 6; tries++) {
+    float a = r.range(0, 2 * PI), d = std::sqrt(r.f()) * s.radius;
+    if (d < s.clear) continue;
+    placed += put(w.p.x + std::cos(a) * d, w.p.z + std::sin(a) * d, r.range(0, 360), -1e9f, false);
   }
 }
 
@@ -488,6 +600,7 @@ AABB World::localBounds(const Obj& o) const {
   AABB b;
   auto box = [&](Vec3 c, Vec3 h) { b.add(c - h); b.add(c + h); };
   if (o.terrain) return o.terrain->mesh->data.box;
+  if (o.road) { for (auto& p : o.road->pieces) b.add(p.surface->data.box.transformed(Mat4::translate(-o.e.pos))); if (b.valid()) return b; }
   if (o.e.shape == "bot") box({0, kBotHeight / 2, 0}, {0.36f, kBotHeight / 2, 0.3f});
   else if (o.e.shape == "car") box({0, 0.2f, 0}, kCarHalf + Vec3(0.05f, 0.35f, 0.05f));
   else if (o.e.water) box({}, {0.5f, 0.02f, 0.5f});
@@ -512,6 +625,7 @@ uint32_t World::pick(const Ray& r, float* dist, Vec3* normal, const std::functio
     Vec3 n;
     auto test = [&](const MeshData& d) { if (d.raycast(l, best, &n)) { id = o.e.id; if (normal) { Mat4 it = inverse(m); *normal = normalize(Vec3(dot(it.col(0), n), dot(it.col(1), n), dot(it.col(2), n))); } } };
     if (o.terrain) test(o.terrain->mesh->data);
+    else if (o.road) { l.o += o.e.pos; for (auto& p : o.road->pieces) test(p.surface->data); }
     else if (auto c = o.e.water ? nullptr : collisionMesh(o.e, assets)) {
       test(c->data);
       if (o.e.shape.rfind("tree:", 0) == 0) if (auto lv = collisionMesh(o.e, assets, true)) test(lv->data);
@@ -617,6 +731,7 @@ void World::step() {
     if (o.dead) continue;
     if (o.character >= 0) stepPlayer(o, h);
     if (o.vehicle >= 0) stepCar(o, h);
+    if (o.ride) stepRide(o, h);
     if (o.soundId && audio && o.e.sound) audio->update(o.soundId, o.e.sound->volume, o.e.sound->pitch, worldTrs(o).p);
   }
   syncBodies(h);
@@ -638,7 +753,7 @@ void World::step() {
 void World::syncBodies(float h) {
   for (auto& op : objs_) {
     Obj& o = *op;
-    if (o.dead || (o.body < 0 && o.character < 0) || o.terrain) continue;
+    if (o.dead || (o.body < 0 && o.character < 0) || o.terrain || o.road) continue;
     Trs w = worldTrs(o);
     bool scaled = length(w.s - o.sync.s) > 1e-3f * maxComp(vabs(w.s)) + 1e-4f;
     bool moved = length(w.p - o.sync.p) > 1e-5f || std::fabs(w.r.x * o.sync.r.x + w.r.y * o.sync.r.y + w.r.z * o.sync.r.z + w.r.w * o.sync.r.w) < 0.9999999f;

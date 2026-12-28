@@ -12,6 +12,11 @@ struct MeshData {
   std::vector<uint32_t> i;
   std::vector<gfx::SkinVertex> skin;
   AABB box;
+  /// Simpler versions for when the thing is small on screen: other triangles over the same vertices. `error` is in mesh units.
+  struct Lod { std::vector<uint32_t> i; float error; };
+  std::vector<Lod> lods;
+  bool simplify = true;  ///< make them automatically
+  void buildLods();      ///< lod.cpp
   void computeBox() { box = AABB(); for (auto& p : v) box.add(p.pos); }
   void computeNormals();
   uint32_t add(Vec3 p, Vec3 n, Vec2 uv = {}, uint32_t c = 0xffffffffu) { v.push_back({p, n, uv, c}); return uint32_t(v.size() - 1); }

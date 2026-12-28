@@ -2,6 +2,7 @@
 //   (none)   fills the G-buffer      FORWARD  transparent objects, lit directly
 //   SHADOW   depth only              MASK     selection silhouette
 //   SKINNED  bone animation          TEXTURED imported textures      TERRAIN  layered ground
+//   ROAD     asphalt with markings
 #include "common.glsl"
 uniform highp sampler2D uInst;
 uniform int uBase;
@@ -152,7 +153,91 @@ void main() {
   if (!gl_FrontFacing) N = -N;
   Surface s = Surface(colOp.rgb * mix(vec3(1.0), vColor.rgb, (flags & 16) != 0 ? 1.0 : 0.0), mrec.x, mrec.y, emi.rgb * mrec.z, colOp.a, N, 1.0);
 
-#ifdef TERRAIN
+  if ((flags & 128) != 0) {  // props carry their looks in the vertices; a glow below zero is for the night
+    s.color = colOp.rgb * vColor.rgb * vColor.rgb;
+    s.roughness = fract(vUV.x);
+    s.metallic = floor(vUV.x) / 15.0;
+    s.emissive += vColor.rgb * vColor.rgb * (vUV.y < 0.0 ? -vUV.y * smoothstep(0.12, -0.08, uSkyA.y) : vUV.y);
+  }
+
+#ifdef ROAD
+  // uv = metres from the middle and along; vColor = bend, half width / 20, driving line, covered (tunnel or bridge)
+  // colOp = lines, emi = kerbs; pat = surface, shoulder layer, 1 kerbs + 2 lines, length; user = start line, wetness, 0, 0
+  float hw = vColor.g * 20.0, u = vUV.x, au = abs(u), along = vUV.y, bend = (vColor.r - 0.5) / 14.0;
+  vec2 fw = fwidth(vUV);
+  float near = saturate(1.0 - max(fw.x, fw.y) * 6.0);  // small detail fades before it can shimmer
+  float big = vnoise(vec3(vWorld.xz * 0.06, 2.0)), mid = vnoise(vec3(vWorld.xz * 0.9, 4.0));
+  float grain = mix(0.5, vnoise(vec3(vWorld.xz * 34.0, 1.0)) * 0.6 + vnoise(vec3(vWorld.xz * 75.0, 6.0)) * 0.4, near);
+  int kind = int(pat.x + 0.5);  // 0 asphalt, 1 wet, 2 concrete, 3 dirt, 4 sand
+  s.emissive = vec3(0.0);
+  s.metallic = 0.0;
+  vec3 worn = vec3(0.0);
+  if (kind < 3) {
+    vec3 base = kind == 2 ? vec3(0.27, 0.26, 0.245) : kind == 1 ? vec3(0.030, 0.031, 0.035) : vec3(0.058, 0.057, 0.058);
+    s.color = base * (0.78 + 0.34 * big) * (0.72 + 0.56 * grain) * (0.9 + 0.2 * mid);
+    s.roughness = 0.86 - 0.10 * mid;
+    float line = (vColor.b * 2.0 - 1.0) * hw, off = abs(u - line);
+    float rubber = exp(-sq((off - 0.74) * 2.6)) * (0.35 + 0.65 * smoothstep(0.25, 0.7, vnoise(vec3(u * 0.7, along * 0.05, 8.0)))) * smoothstep(0.0, 0.02, abs(bend) + 0.007);
+    s.color *= 1.0 - 0.42 * rubber;
+    s.roughness -= 0.18 * rubber;
+    // repairs and cracks
+    vec2 cell = floor(vec2(u / 3.1 + 7.0, along / 11.0));
+    float h = hash12(cell);
+    if (h > 0.88) { vec2 q = abs(fract(vec2(u / 3.1 + 7.0, along / 11.0)) - 0.5); float e = smoothstep(0.42, 0.40, max(q.x, q.y)); s.color *= mix(1.0, 0.72 + 0.5 * hash12(cell + 9.0), e); s.roughness -= 0.08 * e; }
+    float c1 = abs(vnoise(vec3(vWorld.xz * 0.55 + mid * 0.6, 11.0)) - 0.5), crack = (1.0 - smoothstep(0.0, 0.012 + fw.x * 0.6, c1)) * step(0.55, vnoise(vec3(vWorld.xz * 0.12, 21.0))) * near;
+    s.color *= 1.0 - 0.6 * crack;
+  }
+  float scuff = smoothstep(0.30, 0.62, vnoise(vec3(vWorld.xz * vec2(1.6, 1.6), 14.0)) * 0.7 + grain * 0.35 + 0.12);
+  int marks = int(pat.z + 0.5);
+  if ((marks & 2) != 0 && kind < 3) {
+    float edge = 1.0 - smoothstep(0.075, 0.075 + fw.x, abs(au - hw + 0.42));
+    float dash = (1.0 - smoothstep(0.07, 0.07 + fw.x, au)) * (1.0 - smoothstep(1.6, 1.6 + fw.y, abs(mod(along, 9.0) - 4.5)));
+    float ink = max(edge, dash) * scuff;
+    s.color = mix(s.color, colOp.rgb, ink * 0.88);
+    s.roughness = mix(s.roughness, 0.55, ink);
+  }
+  if (user.x >= 0.0 && au < hw - 0.1) {  // chequered start line, and boxes behind it for the grid
+    float d = along - user.x; d -= pat.w * floor(d / pat.w + 0.5);
+    if (d > 0.0 && d < 1.6) { vec2 q = floor(vec2(u + 40.0, d) / 0.8); s.color = mix(s.color, mod(q.x + q.y, 2.0) < 0.5 ? vec3(0.72) : vec3(0.02), 0.6 + 0.4 * scuff); s.roughness = 0.6; }
+    if (d < -1.0 && d > -40.0) {
+      float g = -d - 3.0, row = floor(g / 8.0), side = u > 0.0 ? 1.0 : 0.0; g = g - row * 8.0 - side * 4.0;
+      float x = abs(au - hw * 0.44);
+      if (row >= 0.0 && row < 4.0 && ((abs(g) < 0.09 && x < 1.15) || (abs(x - 1.1) < 0.06 && g > 0.0 && g < 1.4))) s.color = mix(s.color, vec3(0.7), scuff);
+    }
+  }
+  float kerb = 0.0;
+  if ((marks & 1) != 0) kerb = smoothstep(hw - fw.x, hw, au) * (1.0 - smoothstep(hw + 0.93, hw + 0.95 + fw.x, au)) * smoothstep(0.0055, 0.0075, abs(bend) + (sign(u) == sign(bend) ? 0.0015 : 0.0));
+  if (kerb > 0.0) {
+    float stripe = fract(along / 2.8);
+    vec3 k = mix(vec3(0.70, 0.69, 0.66), emi.rgb, smoothstep(0.0, fw.y, stripe) * (1.0 - smoothstep(0.5, 0.5 + fw.y, stripe)));
+    s.color = mix(s.color, k * (0.55 + 0.45 * scuff), kerb);
+    s.roughness = mix(s.roughness, 0.55, kerb);
+  }
+  Layer A = triplanar(kind == 3 ? 9.0 : kind == 4 ? 10.0 : 12.0, vWorld * (kind < 3 ? 0.5 : 0.3), N, kind < 3 ? 0.35 : 0.9);
+  s.normal = A.n;
+  if (kind >= 3) {
+    float ruts = exp(-sq((au - 1.5) * 1.3));
+    s.color = A.c * (0.8 + 0.3 * big) * (1.0 - 0.22 * ruts);
+    s.roughness = A.r;
+  }
+  // the strip beside the road, with an uneven edge
+  float rim = vColor.a > 0.5 ? 0.0 : smoothstep(-0.10, 0.10, au - hw - 0.35 * (vnoise(vec3(vWorld.xz * 1.3, 3.0)) - 0.25) - kerb * 1.0) * (1.0 - kerb);
+  if (rim > 0.0 && kind != 2) {
+    Layer S = triplanar(pat.y, vWorld * 0.35, N, 1.0);
+    float grit = smoothstep(1.6, 0.0, au - hw) * 0.35;
+    s.color = mix(s.color, S.c * (0.75 + 0.4 * big) * (1.0 - grit), rim);
+    s.roughness = mix(s.roughness, S.r, rim);
+    s.normal = normalize(mix(s.normal, S.n, rim));
+  }
+  if (user.y > 0.0) {  // rain: a damp film everywhere, puddles in the dips
+    float dip = smoothstep(0.52 - 0.20 * user.y, 0.66 - 0.16 * user.y, big * 0.6 + vnoise(vec3(vWorld.xz * 0.35, 31.0)) * 0.5 + 0.10 * smoothstep(hw * 0.5, hw, au)) * smoothstep(0.985, 0.998, N.y) * (1.0 - rim * 0.5);
+    float film = user.y * (0.35 + 0.65 * dip);
+    s.color *= mix(1.0, 0.55, film);
+    s.roughness = mix(s.roughness, mix(0.32, 0.05, dip), film);
+    s.normal = normalize(mix(s.normal, N, 0.4 * film + 0.6 * dip * film));
+  }
+  s.ao = 1.0;
+#elif defined(TERRAIN)
   // pat = layer ids (low ground, slope, path/shore, peak), user = snow height, shore height, slope limit, texture scale
   float slope = 1.0 - N.y, macro = vnoise(vec3(vWorld.xz * 0.035, 1.7)), fine = vnoise(vec3(vWorld.xz * 0.21, 5.1));
   vec3 tp = vWorld * user.w;
@@ -161,10 +246,10 @@ void main() {
   L.c = mix(L.c, L2.c, 0.45);
   float dirt = smoothstep(0.62, 0.85, macro * 0.7 + fine * 0.35);
   float shore = saturate(1.0 - (vWorld.y - user.y) / 2.2 + (fine - 0.5) * 0.7);
-  L = blendLayers(L, triplanar(pat.z, tp, N, 1.0), max(shore, dirt * 0.75));
+  L = blendLayers(L, triplanar(pat.z, tp, N, 1.0), max(max(shore, dirt * 0.75), vColor.r));
   float peak = smoothstep(-4.0, 5.0, vWorld.y - user.x + (macro - 0.5) * 12.0) * smoothstep(0.42, 0.22, slope);
   if (peak > 0.001) L = blendLayers(L, triplanar(pat.w, tp, N, 1.0), peak);
-  float cliff = smoothstep(user.z - 0.10, user.z + 0.10, slope + (fine - 0.5) * 0.10);
+  float cliff = smoothstep(user.z - 0.10, user.z + 0.10, slope + (fine - 0.5) * 0.10) * (1.0 - vColor.r * 0.8);
   if (cliff > 0.001) L = blendLayers(L, triplanar(pat.y, tp * 0.55, N, 1.3), cliff);
   s.color = L.c * mix(0.82, 1.14, macro);
   s.roughness = L.r;

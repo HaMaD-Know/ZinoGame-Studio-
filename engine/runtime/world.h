@@ -27,6 +27,33 @@ struct Acting {
   const Bone* bone(const std::string& n) const { for (auto& b : bones) if (b.name == n) return &b; return nullptr; }
 };
 
+/// An arcade car: what it is doing and how it feels right now (arcade.cpp).
+struct Ride {
+  Vec3 size, wheelAt[4];            // body size and wheel centres, from the object's middle
+  float radius = 0.3f;
+  // what the driver wants
+  float gas = 0, steerIn = 0;
+  bool hand = false, nitroKey = false, held = false;  // hand: the drift button; held: waits at the start line
+  float limit = 1;                  // top speed factor, so that rivals can be faster or slower
+  // motion
+  bool grounded = false, offRoad = false, handWas = false, nitroOn = false;
+  Vec3 normal{0, 1, 0};
+  float speed = 0, air = 0, steer = 0, yaw = 0;
+  int drift = 0, level = 0;         // drift: -1 left, 1 right; level: how charged the drift boost is
+  float charge = 0, boost = 0, boostPower = 0, nitro = 0.4f, draft = 0, slide = 0;
+  float s = -1, side = 0, wall = 0, lost = 0, stuck = 0, safe = 0;  // place along the road
+  // engine
+  float rpm = 900, shift = 0;
+  int gear = 1;
+  bool braking = false;
+  // looks
+  float travel[4]{}, spin[4]{}, roll = 0, pitch = 0, bob = 0, bobV = 0;
+  Vec3 track[2], trackSide[2];      // last tyre marks
+  bool marking[2]{};
+  float smoke = 0;
+  int motor[2]{}, squeal = 0, wind = 0, jet = 0;  // sounds
+};
+
 struct Obj {
   Entity e;
   // --- physics
@@ -46,6 +73,8 @@ struct Obj {
   // --- car
   float wheelSpin[4]{}, steer = 0, gas = 0;
   bool scriptDriven = false;
+  std::unique_ptr<Ride> ride;
+  std::shared_ptr<Road> road;
   // --- glide
   bool gliding = false;
   Vec3 from, to;
@@ -173,6 +202,7 @@ class World {
     std::string view;         // empty = from the target
     float yaw = 0, pitch = -14, distance = 0, height = 0, fov = 0, zoom = 1, shake = 0, shakeTime = 0;
     bool fixed = false, cut = true;
+    float slip = 0, back = 0;  // arcade cars: swing in drifts, looking back
     Vec3 pos, focus;
     Vec3 fixedPos, fixedAt;
     float idle = 0;
@@ -197,6 +227,16 @@ class World {
   void log(const std::string& kind, const std::string& text, const std::string& script = "", int line = 0);
   struct Impact { Vec3 at; float strength; };
 
+  // ---- roads and arcade cars
+  Road* road() const { for (auto& o : objs_) if (o->road && !o->dead) return o->road.get(); return nullptr; }
+  void layRoads();                                ///< builds changed roads and lets the ground meet them
+  void putOnRoad(Obj& o, const RoadSpot& at);
+  void rescue(Obj& o);                            ///< back on the road, facing the right way
+  struct Mark { Vec3 a, b, c, d; float dark, at; };
+  std::vector<Mark> marks;                        ///< tyre marks, a ring buffer
+  size_t markAt = 0;
+  uint32_t markVersion = 0;
+
  private:
   friend struct ApiImpl;
   void build(Obj& o);
@@ -206,6 +246,12 @@ class World {
   void attachScripts(Obj& o);
   void stepPlayer(Obj& o, float h);
   void stepCar(Obj& o, float h);
+  void makeRide(Obj& o);
+  void stepRide(Obj& o, float h);
+  void rideSound(Obj& o, float h);
+  bool rideCamera(Obj& o, float dt);
+  void mark(Obj& o, int wheel, Vec3 at, Vec3 side, float dark);
+  void quiet(Obj& o);
   void syncBodies(float h);
   void readBodies();
   void contacts();

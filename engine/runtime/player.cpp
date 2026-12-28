@@ -171,9 +171,10 @@ void World::updateCamera(float dt) {
     shake();
     return;
   }
+  if (t->ride) { if (rideCamera(*t, dt)) { shake(); return; } }
   Mat4 m = renderMatrix(*t);
   Vec3 base = m.col(3);
-  bool car = t->vehicle >= 0;
+  bool car = t->vehicle >= 0 || t->ride;
   std::string view = !rig.view.empty() ? rig.view : t->e.player ? t->e.player->view : "third";
   float dist = rig.distance > 0 ? rig.distance : t->e.player ? t->e.player->distance : t->e.car ? t->e.car->distance : 7;
   float high = rig.height > 0 ? rig.height : t->e.player ? t->e.player->height : t->e.car ? 1.5f : 1.2f;

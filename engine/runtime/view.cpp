@@ -52,9 +52,14 @@ void View::build(float dt, bool editing) {
   in.clear();
   for (auto it = terrains_.begin(); it != terrains_.end();) {  // free what belonged to deleted terrains
     if (!it->second.t.expired()) { ++it; continue; }
-    if (it->second.mesh >= 0) r_.removeMesh(it->second.mesh);
+    for (auto& c : it->second.chunks) if (c.mesh >= 0) r_.removeMesh(c.mesh);
     if (it->second.field.id) gfx::destroy(it->second.field);
     it = terrains_.erase(it);
+  }
+  for (auto it = roads_.begin(); it != roads_.end();) {
+    if (!it->second.r.expired()) { ++it; continue; }
+    for (int m : it->second.meshes) r_.removeMesh(m);
+    it = roads_.erase(it);
   }
   t_ += dt;
   joints.clear();
@@ -63,6 +68,16 @@ void View::build(float dt, bool editing) {
   in.time = w_.clock;
   in.dt = dt;
   for (size_t i = 0; i < w_.objects().size(); i++) if (!w_.objects()[i]->dead) draw(*w_.objects()[i], dt, editing);
+  if (marks_ != w_.markVersion) {  // tyre marks: strips with soft edges
+    marks_ = w_.markVersion;
+    in.marksChanged = true;
+    in.marks.clear();
+    for (auto& m : w_.marks) {
+      auto v = [&](Vec3 p, float side) { in.marks.push_back({Vec4(p, m.dark), {side, m.at, 0, 0}}); };
+      v(m.a, -1); v(m.b, 1); v(m.c, 1); v(m.a, -1); v(m.c, 1); v(m.d, -1);
+    }
+  }
+  in.markTime = w_.time;
   for (auto& p : w_.particles) {
     float k = p.age / p.life, in0 = saturate(p.age * 12);
     Vec4 c = p.c0 + (p.c1 - p.c0) * k;
@@ -111,8 +126,23 @@ void View::draw(Obj& o, float dt, bool editing) {
     return;
   }
   if (o.terrain) { terrain(o, m); return; }
-  for (auto& g : o.scattered)
-    for (int k = 0; k < 2; k++) if (g.mesh[k]) for (auto& at : g.at) push(g.mesh[k], at, at, g.mat[k], e.id);
+  if (o.road) { road(o); return; }
+  if (!o.scattered.empty()) {
+    Vec3 eye = w_.camera.pos, fwd = w_.camera.forward();
+    float focal = float(r_.height()) / (2 * std::tan(radians(w_.camera.fov) / 2)), behind = std::min(70.f, w_.env.shadowDistance);
+    for (auto& g : o.scattered) {
+      if (!g.mesh[0]) continue;
+      AABB b = g.mesh[0]->data.box;
+      if (g.mesh[1]) b.add(g.mesh[1]->data.box);
+      float size = length(b.extent()) + length(b.center());
+      for (auto& at : g.at) {
+        Vec3 d = at.col(3) - eye;
+        float rad = size * length(at.col(1)), far = length(d);
+        if (rad * focal < far * 1.6f || dot(d, fwd) < -behind - rad) continue;  // too small to see, or far behind
+        for (int k = 0; k < 2; k++) if (g.mesh[k]) push(g.mesh[k], at, at, g.mat[k], e.id);
+      }
+    }
+  }
 
   if (e.shape == "bot" && e.id == w_.playerId && w_.firstPerson()) return;  // the camera is inside its head
   if (e.shape == "bot") bot(o, m, delta, dt);
@@ -136,7 +166,9 @@ void View::draw(Obj& o, float dt, bool editing) {
     } else {
       if (e.shape == "mushroom" || e.shape.rfind("flower", 0) == 0) { mat.vertexColor = true; mat.doubleSided = true; }
       if (e.shape == "plane") mat.doubleSided = true;
-      if (mat.opacity > 0.004f) push(w_.assets.shape(e.shape), m, last, mat, e.id).shadow = e.shadow;
+      auto mesh = w_.assets.shape(e.shape);
+      if (mesh && mesh->baked) { mat.baked = true; mat.pattern = 0; if (mat.color == Vec3(0.8f, 0.8f, 0.8f)) mat.color = {1, 1, 1}; }
+      if (mat.opacity > 0.004f) push(mesh, m, last, mat, e.id).shadow = e.shadow;
     }
   }
 }
@@ -147,25 +179,47 @@ void View::terrain(Obj& o, const Mat4&) {
   Terrain& tr = *o.terrain;
   TerrainGpu& up = terrains_[&tr];
   if (up.t.expired()) up.t = o.terrain;
-  if (up.version != tr.version) {
-    if (up.mesh >= 0) r_.removeMesh(up.mesh);
-    up.mesh = tr.mesh->gpu = r_.addMesh(tr.mesh->data);
+  const int n = tr.desc.res, kCells = 64, side = (n - 1 + kCells - 1) / kCells;
+  if (up.version != tr.version) {  // only the parts whose heights changed are made again
     up.version = tr.version;
     up.field.w = 0;
+    up.chunks.resize(size_t(side * side));
+    for (int cz = 0; cz < side; cz++)
+      for (int cx = 0; cx < side; cx++) {
+        Chunk& c = up.chunks[size_t(cz * side + cx)];
+        int x0 = cx * kCells, z0 = cz * kCells, x1 = std::min(n - 1, x0 + kCells), z1 = std::min(n - 1, z0 + kCells);
+        uint64_t key = 14695981039346656037ull;
+        for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
+          const Vertex& v = tr.mesh->data.v[size_t(z * n + x)];
+          uint32_t w[3];
+          memcpy(w, &v.pos.y, 4);
+          memcpy(w + 1, &v.nrm.x, 4);
+          w[2] = v.color;
+          for (uint32_t q : w) key = (key ^ q) * 1099511628211ull;
+        }
+        if (c.mesh >= 0 && c.key == key) continue;
+        if (c.mesh >= 0) r_.removeMesh(c.mesh);
+        c.key = key;
+        MeshData m = tr.chunk(x0, z0, x1, z1);
+        c.box = m.box;
+        c.mesh = r_.addMesh(std::move(m));
+      }
   }
   Mat4 at = Mat4::translate(o.e.pos);
   Material m = o.e.mat;
   m.color = {1, 1, 1};
-  auto id = [](const std::string& n) { for (size_t i = 0; i < kPatternNames.size(); i++) if (kPatternNames[i] == n) return float(i); return 8.f; };
+  auto id = [](const std::string& s) { for (size_t i = 0; i < kPatternNames.size(); i++) if (kPatternNames[i] == s) return float(i); return 8.f; };
   m.pattern = int(id(t.low));
   m.user = {t.snow + o.e.pos.y, t.shore + o.e.pos.y, t.slopeLimit, t.scale};
   m.roughness = 0.9f;
-  DrawItem& d = push(tr.mesh, at, at, m, o.e.id);
-  d.terrain = true;
-  d.layers = {id(t.low), id(t.slope), id(t.path), id(t.peak)};
+  for (auto& c : up.chunks) {
+    DrawItem& d = push(nullptr, at, at, m, o.e.id);
+    d.mesh = c.mesh;
+    d.terrain = true;
+    d.layers = {id(t.low), id(t.slope), id(t.path), id(t.peak)};
+  }
   if (!t.grass || t.low != "grass") return;
   if (!up.field.w) {
-    int n = tr.desc.res;
     std::vector<Vec4> f(size_t(n) * size_t(n));
     float s = tr.desc.size / float(n - 1);
     for (int z = 0; z < n; z++)
@@ -175,6 +229,7 @@ void View::terrain(Obj& o, const Mat4&) {
         amount *= smoothstep(t.shore + 0.9f, t.shore + 2.4f, wy) * (1 - smoothstep(t.snow - 5, t.snow - 1, wy));
         amount *= smoothstep(-0.45f, 0.05f, noise2(float(x) * s * 0.06f, float(z) * s * 0.06f, 77) + 0.3f);
         if (x == 0 || z == 0 || x == n - 1 || z == n - 1) amount = 0;
+        amount *= 1 - saturate(float(v.color & 255) / 90);  // none beside roads
         f[size_t(z) * size_t(n) + size_t(x)] = {wy, v.nrm.x, v.nrm.z, amount};
       }
     if (up.field.id) gfx::destroy(up.field);
@@ -190,6 +245,60 @@ void View::terrain(Obj& o, const Mat4&) {
   g.tintA = t.grassA;
   g.tintB = t.grassB;
   in.grass.push_back(g);
+}
+
+// ---------------------------------------------------------------- roads
+void View::road(Obj& o) {
+  Road& r = *o.road;
+  RoadGpu& up = roads_[&r];
+  if (up.r.expired()) {
+    up.r = o.road;
+    for (auto& p : r.pieces) { up.meshes.push_back(gpu(*p.surface)); if (p.rails) up.meshes.push_back(gpu(*p.rails)); }
+  }
+  static const std::vector<std::string> kinds = {"asphalt", "wet", "concrete", "dirt", "sand"};
+  float kind = 0, beside = 9;
+  for (size_t i = 0; i < kinds.size(); i++) if (kinds[i] == r.cfg.surface) kind = float(i);
+  for (auto& t : w_.objects()) if (t->terrain && t->e.terrain) for (size_t i = 0; i < kPatternNames.size(); i++) if (kPatternNames[i] == t->e.terrain->path) beside = float(i);
+  Material m;
+  m.color = r.cfg.lineColor;
+  m.emissive = r.cfg.kerbA;
+  m.user = {r.cfg.start, r.cfg.surface == "wet" ? 1.f : 0.f, 0, 0};
+  Material solid;
+  solid.baked = true;
+  solid.color = {1, 1, 1};
+  solid.doubleSided = false;
+  Mat4 at;
+  for (auto& p : r.pieces) {
+    DrawItem& d = push(p.surface, at, at, m, o.e.id);
+    d.road = true;
+    d.layers = {kind, beside, (r.cfg.kerbs ? 1.f : 0.f) + (r.cfg.lines ? 2.f : 0.f), r.length};
+    d.shadow = false;  // the ground below throws it
+    for (auto& a : {p.surface}) if (a->data.box.extent().y > 6) d.shadow = true;
+    if (p.rails) push(p.rails, at, at, solid, o.e.id);
+  }
+  for (auto& l : r.lamps) {
+    if (length(l - w_.camera.pos) > 90) continue;
+    LightItem k;
+    k.pos = l;
+    k.color = {1, 0.62f, 0.28f};
+    k.intensity = 55;
+    k.range = 17;
+    k.radius = 0.3f;
+    in.lights.push_back(k);
+  }
+}
+void View::headlight(const Mat4& m, Vec3 at, float power, bool shadow) {
+  LightItem l;
+  l.type = LightItem::Spot;
+  l.pos = m.point(at);
+  l.dir = normalize(m.dir({0, -0.13f, -1}));
+  l.color = {1, 0.93f, 0.80f};
+  l.intensity = power;
+  l.range = 46;
+  l.inner = 9;
+  l.outer = 27;
+  l.shadow = shadow;
+  in.lights.push_back(l);
 }
 
 // ---------------------------------------------------------------- imported models
@@ -216,6 +325,25 @@ void View::model(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
   bool shown = posing == o.e.id;
   md->pose(anim, o.animTime, pose, bend.empty() ? nullptr : &bend, shown ? &frames : nullptr);
   Mat4 base = m * md->fit;
+  // cars: the body leans on its springs, the wheels roll and steer
+  const Ride* ride = o.ride.get();
+  bool night = w_.env.time < 6.4f || w_.env.time > 18.2f, wheels = md->wheels.ok();
+  Mat4 roll[4];
+  if (ride && wheels) {
+    Vec3 s = {length(m.col(0)), length(m.col(1)), length(m.col(2))};
+    float low = md->wheels.at[0].y;
+    for (int k = 0; k < 4; k++) {
+      Vec3 c = md->wheels.at[k];
+      float turn = k < 2 ? clamp(-ride->steer * 24 - float(ride->drift) * 0.f + (ride->drift ? float(ride->drift) * 26 : 0.f), -32.f, 32.f) : 0;
+      roll[k] = m * Mat4::translate(c + Vec3(0, -ride->travel[k] / std::max(0.01f, s.y), 0)) * Mat4::rotate(Quat::euler({0, turn, 0}) * Quat::axisAngle({1, 0, 0}, ride->spin[k])) * Mat4::translate(-c) * md->fit;
+    }
+    base = m * Mat4::translate({0, low + ride->bob / std::max(0.01f, s.y), 0}) * Mat4::rotate(Quat::euler({ride->pitch, 0, ride->roll})) * Mat4::translate({0, -low, 0}) * md->fit;
+  }
+  if (o.e.car && wheels && night) {
+    float w = md->size.x * 0.36f, z = -md->size.z * 0.5f;
+    bool mine = o.e.id == w_.playerId;
+    if (length(m.col(3) - w_.camera.pos) < 120) { headlight(m, {-w, 0, z}, 420, mine); headlight(m, {w, 0, z}, 420, false); }
+  }
   if (shown) for (auto& n : md->bones()) joints.push_back({n, base * frames[size_t(md->findNode(n))]});
   for (size_t n = 0; n < md->nodes.size(); n++) {
     auto& node = md->nodes[n];
@@ -253,11 +381,18 @@ void View::model(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
         }
         mat.textures = std::max(-1, s.textures);
         if (s.base >= 0 && md->images[size_t(s.base)]) mat.average = md->images[size_t(s.base)]->average;
+        if (s.coat && mat.shading == Shading::Standard) mat.shading = Shading::Clearcoat;
+        if (s.role == ModelAsset::Paint) { if (o.e.mat.metallic > 0) mat.metallic = o.e.mat.metallic; if (o.e.mat.roughness != 0.5f) mat.roughness = o.e.mat.roughness; }
+        if (s.role == ModelAsset::Headlight && o.e.car) { mat.emissive = {1, 0.90f, 0.72f}; mat.glow = night ? 9.f : 0.f; }
+        if (s.role == ModelAsset::BrakeLight && o.e.car) { mat.emissive = {1, 0.02f, 0.015f}; mat.glow = ride && ride->braking ? 9.f : night ? 2.2f : 0.f; }
       }
-      mat.color = mat.color * (o.e.mat.color == Vec3(0.8f, 0.8f, 0.8f) ? Vec3(1) : o.e.mat.color);
+      mat.vertexColor = p.colored;
+      bool own = md->painted && !(p.material >= 0 && md->materials[size_t(p.material)].role == ModelAsset::Paint);  // only the paint takes the object's colour
+      if (!own) mat.color = mat.color * (o.e.mat.color == Vec3(0.8f, 0.8f, 0.8f) ? Vec3(1) : o.e.mat.color);
       mat.opacity *= o.e.mat.opacity;
       if (o.e.mat.glow > 0) { mat.glow += o.e.mat.glow; mat.emissive = o.e.mat.emissive; }
       Mat4 world = p.skinned ? base : base * pose[n];
+      if (ride && wheels) for (int k = 0; k < 4; k++) if (md->wheels.node[k] == int(n)) world = roll[k] * pose[n];
       DrawItem& d = push(p.mesh, world, delta * world, mat, o.e.id);
       d.shadow = o.e.shadow;
       if (p.skinned) {
@@ -415,7 +550,7 @@ void View::car(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
   bool night = w_.env.time < 6.7f || w_.env.time > 17.6f;
   head.glow = night ? 18 : 3;
   tail.color = tail.emissive = {0.9f, 0.02f, 0.02f};
-  tail.glow = o.gas < -0.05f || (o.vehicle >= 0 && w_.input.key("space") && o.e.id == w_.playerId) ? 10 : night ? 3.5f : 1.f;
+  tail.glow = (o.ride ? o.ride->braking : o.gas < -0.05f) || (o.vehicle >= 0 && w_.input.key("space") && o.e.id == w_.playerId) ? 10 : night ? 3.5f : 1.f;
   auto part = [&](const std::shared_ptr<MeshAsset>& mesh, const Mat4& at, Vec3 size, const Material& mat) { Mat4 k = m * at * Mat4::scale(size); push(mesh, k, delta * k, mat, o.e.id); };
   auto T = [](float x, float y, float z) { return Mat4::translate({x, y, z}); };
   part(w_.assets.shape("carbody"), Mat4(), {1, 1, 1}, paint);
@@ -431,7 +566,7 @@ void View::car(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
     part(ball, T(x * 0.60f, 0.08f, -1.98f), {0.34f, 0.13f, 0.16f}, head);
     part(box, T(x * 0.58f, 0.17f, 2.03f), {0.42f, 0.09f, 0.07f}, tail);
     part(box, T(x * 0.90f, 0.46f, -0.58f), {0.20f, 0.11f, 0.12f}, paint);  // mirrors
-    if (night && o.vehicle >= 0) {
+    if (night && (o.vehicle >= 0 || o.ride)) {
       LightItem l;
       l.type = LightItem::Spot;
       l.pos = m.point({x * 0.6f, 0.12f, -2.15f});
@@ -458,6 +593,12 @@ void View::car(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
       Mat4 rigid = m;
       for (int k = 0; k < 3; k++) { Vec3 a = normalize(m.col(k)); rigid.m[k * 4] = a.x; rigid.m[k * 4 + 1] = a.y; rigid.m[k * 4 + 2] = a.z; }
       w = rigid * rel * Mat4::scale(Vec3(sx));
+      old = delta * w;
+    }
+    if (o.ride) {
+      const Ride& r = *o.ride;
+      float turn = i < 2 ? clamp(-r.steer * 24 + float(r.drift) * 26, -32.f, 32.f) : 0;
+      w = m * T(x * 0.875f, -0.36f - r.travel[i] / sx, i < 2 ? -1.31f : 1.31f) * Mat4::rotate(Quat::euler({0, turn, 0}) * Quat::axisAngle({1, 0, 0}, r.spin[i]));
       old = delta * w;
     }
     auto wheel = [&](const std::shared_ptr<MeshAsset>& mesh, const Mat4& at, Vec3 size, const Material& mat) { Mat4 k = at * Mat4::scale(size); push(mesh, w * k, old * k, mat, o.e.id); };

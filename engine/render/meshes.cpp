@@ -406,6 +406,24 @@ void tree(uint32_t seed, int kind, MeshData& trunk, MeshData& leaves) {
   }
   trunk.computeBox();
   leaves.computeBox();
+  leaves.simplify = false;
+  if (kind == 2) return;
+  // from afar: fewer, larger leaves
+  size_t n = leaves.v.size() / 4;
+  static const struct { size_t every; float grow, error; } kFar[] = {{2, 1.36f, 0.035f}, {5, 2.05f, 0.09f}, {12, 3.0f, 0.22f}, {30, 4.4f, 0.6f}};
+  if (leaves.i.size() == n * 6)
+    for (auto& f : kFar) {
+      MeshData::Lod l;
+      l.error = f.error;
+      for (size_t k = f.every / 2; k < n; k += f.every) {
+        uint32_t b = uint32_t(leaves.v.size());
+        Vec3 mid;
+        for (size_t c = 0; c < 4; c++) mid += leaves.v[k * 4 + c].pos * 0.25f;
+        for (size_t c = 0; c < 4; c++) { Vertex p = leaves.v[k * 4 + c]; p.pos = mid + (p.pos - mid) * f.grow; leaves.v.push_back(p); }
+        for (size_t c = 0; c < 6; c++) l.i.push_back(leaves.i[k * 6 + c] - uint32_t(k * 4) + b);
+      }
+      leaves.lods.push_back(std::move(l));
+    }
 }
 MeshData polarGrid(float radius, int rings, int seg) {
   MeshData m;

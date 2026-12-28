@@ -1,6 +1,8 @@
 #include "scene/assets.h"
 #include <cstring>
 #include "core/log.h"
+#include "scene/props.h"
+#include "scene/road.h"
 #if defined(__GNUC__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -43,7 +45,8 @@ std::shared_ptr<MeshAsset> Assets::shape(const std::string& name) {
     shapes::tree(uint32_t(seed), kind, trunk, leaves);
     m->data = part == 'l' ? std::move(leaves) : std::move(trunk);
     m->data.computeBox();
-  } else m->data = shapes::byName(name);
+  } else if (name.rfind("letters:", 0) == 0 || name.rfind("italic:", 0) == 0) m->data = props::letters(name);
+  else if (m->data = shapes::byName(name); m->data.v.empty()) { m->data = props::make(name); m->baked = !m->data.v.empty(); }
   if (m->data.v.empty() && name.rfind("tree:", 0) != 0) m = nullptr;
   return shapes_[name] = m;
 }
@@ -106,6 +109,7 @@ std::shared_ptr<ModelAsset> loadModel(const uint8_t* data, size_t size, std::str
   if (cgltf_validate(g) != cgltf_result_success) return fail("its data is damaged");
   for (size_t i = 0; i < g->extensions_required_count; i++) {
     std::string e = g->extensions_required[i];
+    if (e == "KHR_mesh_quantization") continue;
     if (e == "KHR_draco_mesh_compression" || e == "EXT_meshopt_compression" || e == "KHR_texture_basisu") return fail("it uses compression. Export it again without compression");
   }
   auto m = std::make_shared<ModelAsset>();
@@ -120,6 +124,12 @@ std::shared_ptr<ModelAsset> loadModel(const uint8_t* data, size_t size, std::str
   for (size_t i = 0; i < g->materials_count; i++) {
     auto& s = g->materials[i];
     ModelAsset::Mat o;
+    std::string name = s.name ? s.name : "";
+    for (auto& c : name) c = char(tolower((unsigned char)c));
+    auto has = [&](const char* w) { return name.find(w) != std::string::npos; };
+    o.role = has("paint") ? ModelAsset::Paint : has("headlight") || has("headlamp") ? ModelAsset::Headlight : has("brake") || has("taillight") || has("stop lamp") ? ModelAsset::BrakeLight : ModelAsset::Plain;
+    m->painted |= o.role == ModelAsset::Paint;
+    o.coat = s.has_clearcoat && s.clearcoat.clearcoat_factor > 0.25f;
     if (s.has_pbr_metallic_roughness) {
       auto& p = s.pbr_metallic_roughness;
       o.color = {p.base_color_factor[0], p.base_color_factor[1], p.base_color_factor[2]};
@@ -144,6 +154,7 @@ std::shared_ptr<ModelAsset> loadModel(const uint8_t* data, size_t size, std::str
   for (size_t i = 0; i < order.size(); i++) for (size_t c = 0; c < order[i]->children_count; c++) order.push_back(order[i]->children[c]);
   for (size_t i = 0; i < order.size(); i++) index[size_t(order[i] - g->nodes)] = int(i);
   size_t triangles = 0;
+  std::map<const cgltf_primitive*, ModelAsset::Prim> made;  // parts that use the same mesh share it, so they draw in one go
   for (auto* n : order) {
     ModelAsset::Node o;
     o.name = n->name ? n->name : "";
@@ -158,6 +169,7 @@ std::shared_ptr<ModelAsset> loadModel(const uint8_t* data, size_t size, std::str
     for (size_t k = 0; n->mesh && k < n->mesh->primitives_count; k++) {
       auto& p = n->mesh->primitives[k];
       if (p.type != cgltf_primitive_type_triangles) continue;
+      if (auto it = made.find(&p); it != made.end() && !it->second.skinned) { o.prims.push_back(it->second); triangles += it->second.mesh->data.i.size() / 3; continue; }
       const cgltf_accessor *pos = nullptr, *nrm = nullptr, *uv = nullptr, *col = nullptr, *jo = nullptr, *we = nullptr;
       for (size_t a = 0; a < p.attributes_count; a++) {
         auto& at = p.attributes[a];
@@ -202,7 +214,8 @@ std::shared_ptr<ModelAsset> loadModel(const uint8_t* data, size_t size, std::str
       if (!nrm) d.computeNormals();
       d.computeBox();
       triangles += d.i.size() / 3;
-      o.prims.push_back({mesh, p.material ? int(p.material - g->materials) : -1, skinned});
+      o.prims.push_back({mesh, p.material ? int(p.material - g->materials) : -1, skinned, col != nullptr});
+      made[&p] = o.prims.back();
     }
     m->nodes.push_back(std::move(o));
   }
@@ -271,6 +284,19 @@ std::shared_ptr<ModelAsset> loadModel(const uint8_t* data, size_t size, std::str
   m->size = e * s;
   for (auto& v : m->merged.v) v.pos = m->fit.point(v.pos);
   m->merged.computeBox();
+  // wheels of cars
+  std::vector<std::pair<Vec3, int>> found;
+  for (size_t n = 0; n < m->nodes.size(); n++) {
+    std::string name = m->nodes[n].name;
+    for (auto& c : name) c = char(tolower((unsigned char)c));
+    if (name.rfind("wheel", 0) != 0 || m->nodes[n].prims.empty()) continue;
+    Mat4 at = m->fit * world[n];
+    found.push_back({at.col(3), int(n)});
+    AABB b;
+    for (auto& p : m->nodes[n].prims) b.add(p.mesh->data.box.transformed(at));
+    m->wheels.radius = std::max(m->wheels.radius, b.extent().y);
+  }
+  for (auto& [p, n] : found) { int k = (p.z > 0 ? 2 : 0) + (p.x > 0 ? 1 : 0); m->wheels.node[k] = n; m->wheels.at[k] = p; }
   return m;
 }
 
@@ -340,7 +366,7 @@ static float terrainShape(const TerrainDesc& d, float x, float z) {  // x, z in 
 std::shared_ptr<Terrain> Assets::terrain(const TerrainDesc& desc) {
   auto t = std::make_shared<Terrain>();
   t->desc = desc;
-  int n = t->desc.res = clamp(desc.res, 17, 257);
+  int n = t->desc.res = clamp(desc.res, 17, 513);
   t->h.resize(size_t(n) * size_t(n));
   t->sculpt.assign(t->h.size(), 0);
   auto bytes = base64Decode(desc.sculpt);
@@ -351,14 +377,60 @@ std::shared_ptr<Terrain> Assets::terrain(const TerrainDesc& desc) {
       size_t k = size_t(z) * size_t(n) + size_t(x);
       t->h[k] = terrainShape(desc, float(x) * s - desc.size / 2, float(z) * s - desc.size / 2) + float(t->sculpt[k]) * kSculptUnit;
     }
+  t->base = t->h;
   t->mesh = std::make_shared<MeshAsset>();
   t->rebuildMesh();
   return t;
 }
-float Terrain::height(float x, float z) const {
+void Terrain::follow(const std::vector<std::shared_ptr<Road>>& roads, Vec3 origin) {
+  int n = desc.res;
+  float s = desc.size / float(n - 1);
+  if (roads.empty() && bend.empty()) return;
+  struct Near { float d = 1e9f, core = 0, y = 0, sum = 0, w = 0, reach = 1; };
+  std::vector<Near> f(h.size());
+  for (auto& r : roads)
+    for (size_t i = 0; i < r->at.size(); i++) {
+      const Road::At& a = r->at[i];
+      float core = a.half + Road::kEdge + 1.2f, reach = core + r->cfg.blend;
+      if (a.flags & Road::Bridge) reach = core + 2;
+      Vec3 c = a.p - origin;
+      int x0 = std::max(0, int((c.x - reach + desc.size / 2) / s)), x1 = std::min(n - 1, int((c.x + reach + desc.size / 2) / s) + 1);
+      int z0 = std::max(0, int((c.z - reach + desc.size / 2) / s)), z1 = std::min(n - 1, int((c.z + reach + desc.size / 2) / s) + 1);
+      for (int z = z0; z <= z1; z++)
+        for (int x = x0; x <= x1; x++) {
+          Vec3 d{float(x) * s - desc.size / 2 - c.x, 0, float(z) * s - desc.size / 2 - c.z};
+          float along = d.x * a.dir.x + d.z * a.dir.z, side = d.x * a.right.x + d.z * a.right.z, l = std::sqrt(d.x * d.x + d.z * d.z);
+          if (l > reach || std::fabs(along) > r->step * 6) continue;
+          Near& k = f[size_t(z) * size_t(n) + size_t(x)];
+          size_t at = size_t(z) * size_t(n) + size_t(x);
+          float y = c.y + a.dir.y * along + a.right.y * clamp(side, -core, core) - 0.42f;
+          if (a.flags & Road::Bridge) y = std::min(base[at], y - 3.5f);  // the land stays below bridges
+          float w = 1 / std::pow(l + 0.5f, 5.f);
+          k.sum += w * y;
+          k.w += w;
+          if (l < k.d) { k.d = l; k.y = y; k.core = core; k.reach = reach; }
+        }
+    }
+  bend.assign(h.size(), {});
+  path.assign(h.size(), 0);
+  for (size_t i = 0; i < h.size(); i++) {
+    Near& k = f[i];
+    if (k.w > 0) {
+      float t = smoothstep(k.reach, k.core + 0.5f, k.d), in = smoothstep(k.core + 5, k.core, k.d);
+      bend[i] = {t, lerp(k.sum / k.w, k.y, in)};
+      path[i] = uint8_t(smoothstep(k.core + 3.2f, k.core - 0.5f, k.d) * 255);
+    }
+    h[i] = lerp(base[i], bend[i].y, bend[i].x);
+  }
+  if (roads.empty()) bend.clear();
+  rebuildMesh();
+}
+float Terrain::height(float x, float z) const { return heightIn(h, x, z); }
+float Terrain::heightIn(const std::vector<float>& f, float x, float z) const {
   float s = float(desc.res - 1) / desc.size, u = clamp((x + desc.size / 2) * s, 0.f, float(desc.res - 1)), v = clamp((z + desc.size / 2) * s, 0.f, float(desc.res - 1));
   int i = std::min(int(u), desc.res - 2), j = std::min(int(v), desc.res - 2);
-  float fx = u - float(i), fz = v - float(j), a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
+  size_t w = size_t(desc.res), k = size_t(j) * w + size_t(i);
+  float fx = u - float(i), fz = v - float(j), a = f[k], b = f[k + 1], c = f[k + w], d = f[k + w + 1];
   return fx + fz < 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);  // same diagonal as the mesh
 }
 Vec3 Terrain::normal(float x, float z) const {
@@ -376,6 +448,7 @@ void Terrain::rebuildMesh() {
       v.pos = {float(x) * s - desc.size / 2, at(x, z), float(z) * s - desc.size / 2};
       v.nrm = normalize(Vec3(at(x - 1, z) - at(x + 1, z), 2 * s, at(x, z - 1) - at(x, z + 1)));
       v.uv = {float(x) / float(n - 1), float(z) / float(n - 1)};
+      v.color = 0xff000000u | (path.empty() ? 0u : path[size_t(z) * size_t(n) + size_t(x)]);
     }
   if (m.i.empty())
     for (int z = 0; z + 1 < n; z++)
@@ -385,6 +458,47 @@ void Terrain::rebuildMesh() {
       }
   m.computeBox();
   version++;
+}
+MeshData Terrain::chunk(int x0, int z0, int x1, int z1) const {
+  MeshData m;
+  m.simplify = false;
+  const int n = desc.res, w = x1 - x0, d = z1 - z0;
+  auto src = [&](int x, int z) -> const Vertex& { return mesh->data.v[size_t(z0 + z) * size_t(n) + size_t(x0 + x)]; };
+  for (int z = 0; z <= d; z++) for (int x = 0; x <= w; x++) m.v.push_back(src(x, z));
+  auto id = [&](int x, int z) { return uint32_t(z * (w + 1) + x); };
+  const float drop = desc.size / float(n - 1) * 1.5f + 0.4f;
+  std::vector<uint32_t> below(m.v.size(), 0);
+  for (int z = 0; z <= d; z++) for (int x = 0; x <= w; x++) if (!x || !z || x == w || z == d) { Vertex v = src(x, z); v.pos.y -= drop; below[id(x, z)] = uint32_t(m.v.size()); m.v.push_back(v); }
+  auto grid = [&](int step, std::vector<uint32_t>& out) {
+    auto sx = [&](int k) { return std::min(k, w); };
+    auto sz = [&](int k) { return std::min(k, d); };
+    for (int z = 0; z < d; z += step)
+      for (int x = 0; x < w; x += step) {
+        uint32_t a = id(x, z), b = id(sx(x + step), z), c = id(x, sz(z + step)), e = id(sx(x + step), sz(z + step));
+        out.insert(out.end(), {a, c, b, b, c, e});
+      }
+    auto wall = [&](uint32_t a, uint32_t b) { out.insert(out.end(), {b, a, below[a], b, below[a], below[b]}); };
+    for (int x = 0; x < w; x += step) { wall(id(sx(x + step), 0), id(x, 0)); wall(id(x, d), id(sx(x + step), d)); }
+    for (int z = 0; z < d; z += step) { wall(id(0, z), id(0, sz(z + step))); wall(id(w, sz(z + step)), id(w, z)); }
+  };
+  grid(1, m.i);
+  for (int step : {2, 4, 8}) {
+    if (step * 2 > w || step * 2 > d) break;
+    MeshData::Lod l;
+    grid(step, l.i);
+    // how far the simpler ground is from the real one
+    for (int z = 0; z <= d; z++)
+      for (int x = 0; x <= w; x++) {
+        int ax = std::min(x / step * step, w - 1), az = std::min(z / step * step, d - 1), bx = std::min(ax + step, w), bz = std::min(az + step, d);
+        float fx = float(x - ax) / float(bx - ax), fz = float(z - az) / float(bz - az);
+        float a = src(ax, az).pos.y, b = src(bx, az).pos.y, c = src(ax, bz).pos.y, e = src(bx, bz).pos.y;
+        float y = fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : e + (c - e) * (1 - fx) + (b - e) * (1 - fz);
+        l.error = std::max(l.error, std::fabs(y - src(x, z).pos.y));
+      }
+    m.lods.push_back(std::move(l));
+  }
+  m.computeBox();
+  return m;
 }
 std::string Terrain::encodeSculpt() const {
   for (auto v : sculpt) if (v) return base64Encode(reinterpret_cast<const uint8_t*>(sculpt.data()), sculpt.size() * 2);
@@ -410,7 +524,8 @@ void Terrain::brush(float x, float z, float radius, float strength, int mode, fl
       if (mode == 3) d = (target - h[k]) * saturate(w * 2);
       int16_t before = sculpt[k];
       sculpt[k] = int16_t(std::lround(clamp(float(before) + d / kSculptUnit, -32000.f, 32000.f)));
-      h[k] += float(sculpt[k] - before) * kSculptUnit;
+      base[k] += float(sculpt[k] - before) * kSculptUnit;
+      h[k] = bend.empty() ? base[k] : lerp(base[k], bend[k].y, bend[k].x);
     }
   rebuildMesh();
 }

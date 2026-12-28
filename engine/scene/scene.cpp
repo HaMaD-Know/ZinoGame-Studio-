@@ -85,7 +85,7 @@ void Entity::read(const Json& j) {
     rd(c, "speed", p.speed); rd(c, "run", p.run); rd(c, "jump", p.jump); rd(c, "distance", p.distance); rd(c, "height", p.height); rd(c, "turn", p.turn); rd(c, "view", p.view); rd(c, "jumps", p.jumps);
     e.player = p;
   }
-  if (const Json& c = j["car"]; c.isObject()) { CarCfg k; rd(c, "power", k.power); rd(c, "grip", k.grip); rd(c, "steer", k.steer); rd(c, "distance", k.distance); rd(c, "drivable", k.drivable); e.car = k; }
+  if (const Json& c = j["car"]; c.isObject()) { CarCfg k; rd(c, "power", k.power); rd(c, "grip", k.grip); rd(c, "steer", k.steer); rd(c, "distance", k.distance); rd(c, "drivable", k.drivable); rd(c, "style", k.style); rd(c, "topSpeed", k.topSpeed); rd(c, "accel", k.accel); rd(c, "drift", k.drift); e.car = k; }
   if (const Json& c = j["particles"]; c.isObject()) {
     ParticleCfg p;
     rd(c, "preset", p.preset); rd(c, "rate", p.rate); rd(c, "size", p.size); rd(c, "spread", p.spread); rd(c, "speed", p.speed); rd(c, "on", p.on);
@@ -106,9 +106,25 @@ void Entity::read(const Json& j) {
   if (const Json& c = j["scatter"]; c.isObject()) {
     ScatterCfg s;
     rd(c, "kind", s.kind); rd(c, "count", s.count); rd(c, "seed", s.seed); rd(c, "radius", s.radius); rd(c, "size", s.size); rd(c, "slope", s.slope); rd(c, "minHeight", s.minHeight); rd(c, "clear", s.clear); rd(c, "solid", s.solid); rc(c, "color", s.color);
+    rd(c, "road", s.road); rd(c, "face", s.face); rd(c, "near", s.near); rd(c, "far", s.far); rd(c, "every", s.every); rd(c, "from", s.from); rd(c, "to", s.to); rd(c, "keep", s.keep); rd(c, "side", s.side);
     s.count = clamp(s.count, 0, 5000);
     e.scatter = s;
   }
+  if (const Json& c = j["road"]; c.isObject()) {
+    RoadCfg r;
+    rd(c, "closed", r.closed); rd(c, "kerbs", r.kerbs); rd(c, "lines", r.lines); rd(c, "follow", r.follow); rd(c, "width", r.width); rd(c, "blend", r.blend); rd(c, "lean", r.lean); rd(c, "start", r.start);
+    rd(c, "surface", r.surface); rd(c, "rail", r.rail); rc(c, "lineColor", r.lineColor); rc(c, "kerb", r.kerbA);
+    r.width = clamp(r.width, 3.f, 38.f);
+    r.blend = clamp(r.blend, 1.f, 80.f);
+    for (auto& q : c["points"].items()) {
+      RoadPoint k;
+      if (q.isArray()) { k.p = q.vec3(); if (q.size() > 3) k.width = q.at(3).num(0); }
+      else { k.p = q["p"].vec3(); rd(q, "width", k.width); rd(q, "bank", k.bank); rd(q, "rail", k.rail); rd(q, "kind", k.kind); }
+      if (finite(k.p) && r.points.size() < 400) r.points.push_back(k);
+    }
+    e.road = r;
+  }
+  if (const Json& c = j["onRoad"]; c.isObject()) { RoadSpot r; rd(c, "distance", r.distance); rd(c, "side", r.side); rd(c, "edge", r.edge); rd(c, "height", r.height); rd(c, "turn", r.turn); rd(c, "tilt", r.tilt); e.onRoad = r; }
   if (const Json& c = j["sound"]; c.isObject()) { SoundCfg s; rd(c, "name", s.name); rd(c, "volume", s.volume); rd(c, "pitch", s.pitch); rd(c, "range", s.range); rd(c, "autoplay", s.autoplay); rd(c, "loop", s.loop); e.sound = s; }
   if (const Json& c = j["text"]; c.isObject()) { TextCfg t; rd(c, "text", t.text); rd(c, "size", t.size); rc(c, "color", t.color); rd(c, "fixed", t.fixed); e.text = t; }
   if (const Json& c = j["camera"]; c.isObject()) { CameraCfg k; rd(c, "fov", k.fov); rd(c, "target", k.target); rd(c, "distance", k.distance); rd(c, "height", k.height); e.camera = k; }

@@ -14,6 +14,7 @@ inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
 inline float saturate(float v) { return clamp(v, 0.f, 1.f); }
 inline float smoothstep(float a, float b, float x) { float t = saturate((x - a) / (b - a)); return t * t * (3 - 2 * t); }
 /// Frame-rate independent smoothing factor: `speed` is roughly "how many times per second".
+inline float sq(float x) { return x * x; }
 inline float damp(float speed, float dt) { return 1.f - std::exp(-speed * dt); }
 
 struct Vec2 {

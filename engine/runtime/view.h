@@ -45,14 +45,20 @@ class View {
   void car(Obj& o, const Mat4& m, const Mat4& delta, float dt);
   void model(Obj& o, const Mat4& m, const Mat4& delta, float dt);
   void terrain(Obj& o, const Mat4& m);
+  void road(Obj& o);
+  void headlight(const Mat4& m, Vec3 at, float power, bool shadow);
   DrawItem& push(const std::shared_ptr<MeshAsset>& mesh, const Mat4& m, const Mat4& prev, const Material& mat, uint32_t id);
   int gpu(MeshAsset& m);
   void material(const Entity& e, Material& m);
   World& w_;
   Renderer& r_;
   std::map<std::string, int> textures_, shaders_;
-  struct TerrainGpu { std::weak_ptr<Terrain> t; int mesh = -1, version = -1; gfx::Texture field; };
+  struct Chunk { int mesh = -1; uint64_t key = 0; AABB box; };
+  struct TerrainGpu { std::weak_ptr<Terrain> t; int version = -1; std::vector<Chunk> chunks; gfx::Texture field; };
+  struct RoadGpu { std::weak_ptr<Road> r; std::vector<int> meshes; };
+  std::map<Road*, RoadGpu> roads_;
   std::map<Terrain*, TerrainGpu> terrains_;
   float t_ = 0;
+  uint32_t marks_ = ~0u;
 };
 }  // namespace zino

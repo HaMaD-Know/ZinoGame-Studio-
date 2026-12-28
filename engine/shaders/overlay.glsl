@@ -1,4 +1,4 @@
-// Overlays. GRID: editor ground grid. LINES: world-space thick lines and gizmos. UI: rounded boxes and SDF text.
+// Overlays. GRID: editor ground grid. LINES: world-space thick lines and gizmos. MARKS: tyre marks. UI: rounded boxes and SDF text.
 #include "common.glsl"
 #if defined(GRID)
 #include "fullscreen.glsl"
@@ -30,6 +30,20 @@ void main() { vC = aI1; gl_Position = aI0; }
 #else
 out vec4 oCol;
 void main() { oCol = vC; }
+#endif
+#elif defined(MARKS)
+uniform float uNow;
+VARY vec3 vM;  // darkness, side, distance
+#ifdef VERT
+in vec4 aI0;  // place, darkness
+in vec4 aI1;  // side, time
+void main() {
+  gl_Position = uViewProj * vec4(aI0.xyz, 1.0);
+  vM = vec3(aI0.w * smoothstep(40.0, 25.0, uNow - aI1.y), aI1.x, gl_Position.w);
+}
+#else
+out vec4 oCol;
+void main() { float a = vM.x * smoothstep(1.0, 0.45, abs(vM.y)) * smoothstep(150.0, 60.0, vM.z); oCol = vec4(vec3(1.0 - 0.72 * a), 1.0); }
 #endif
 #else
 VARY vec4 vC;

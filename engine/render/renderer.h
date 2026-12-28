@@ -19,6 +19,7 @@ struct Material {
   int pattern = 0;  ///< baked material layer, 0 = plain
   float scale = 0.5f, bump = 1;
   bool worldUV = false, glass = false, leaf = false, vertexColor = false, cutout = false, doubleSided = false;
+  bool baked = false;  ///< colour, roughness, metal and glow are in the vertices (props::Builder)
   Shading shading = Shading::Standard;
   float sway = 0;
   Vec4 user;         ///< free parameters for custom shaders
@@ -36,8 +37,9 @@ struct DrawItem {
   Material mat;
   uint32_t entity = 0;
   int joints = -1;  ///< first bone matrix in FrameInput::joints
-  bool shadow = true, terrain = false;
-  Vec4 layers;      ///< terrain: baked layer per zone
+  bool shadow = true, terrain = false, road = false;
+  int lod = 0;      ///< chosen by the renderer: 0 = every triangle
+  Vec4 layers;      ///< terrain: baked layer per zone; road: surface kind, shoulder layer, kerbs and lines, length
   AABB box;         ///< world bounds; filled in by the renderer when left empty
 };
 struct LightItem {
@@ -107,6 +109,10 @@ struct FrameInput {
   std::vector<GrassItem> grass;
   std::vector<ParticleItem> particles;
   std::vector<Mat4> joints;
+  struct MarkVertex { Vec4 at; Vec4 info; };  ///< place and darkness; side (-1..1) and when it was made
+  std::vector<MarkVertex> marks;              ///< tyre marks, three vertices per triangle
+  bool marksChanged = false;
+  double markTime = 0;
   std::vector<uint32_t> selected;
   std::vector<Line> lines;
   std::vector<Tri> tris;

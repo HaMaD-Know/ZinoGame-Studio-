@@ -5,6 +5,7 @@
 #include "render/renderer.h"
 #include "scene/assets.h"
 #include "scene/clip.h"
+#include "scene/road.h"
 
 namespace zino {
 
@@ -19,7 +20,14 @@ struct PlayerCfg {
   std::string view = "third";  // third, first, top, side, none
   int jumps = 1;
 };
-struct CarCfg { float power = 650, grip = 1.6f, steer = 32, distance = 7; bool drivable = true; };
+struct CarCfg {
+  float power = 650, grip = 1.6f, steer = 32, distance = 7;
+  bool drivable = true;
+  std::string style = "real";           // real: full wheel physics; arcade: drifts, boosts and always lands on its wheels
+  float topSpeed = 150, accel = 11, drift = 1;  // arcade: km/h, metres per second per second, how fast a drift charges
+};
+/// Keeps an object at a place along the scene's road.
+struct RoadSpot { float distance = 0, side = 0, edge = 0, height = 0, turn = 0; bool tilt = false; };
 struct ParticleCfg { std::string preset = "fire"; float rate = 1, size = 1, spread = 1, speed = 1; std::optional<Vec3> color; bool on = true; };
 struct WaterCfg { Vec3 color{0.1f, 0.42f, 0.5f}; float height = 0.3f, length = 14, speed = 1, clarity = 6; };
 struct TerrainCfg {
@@ -30,7 +38,12 @@ struct TerrainCfg {
   float grassHeight = 0.42f, grassDensity = 1;
   Vec3 grassA{0.13f, 0.225f, 0.045f}, grassB{0.33f, 0.42f, 0.12f};
 };
-struct ScatterCfg { std::string kind = "trees"; int count = 60, seed = 1; float radius = 40, size = 1, slope = 0.35f, minHeight = -1000, clear = 0; bool solid = true; Vec3 color{1, 1, 1}; };
+struct ScatterCfg { std::string kind = "trees"; int count = 60, seed = 1; float radius = 40, size = 1, slope = 0.35f, minHeight = -1000, clear = 0; bool solid = true; Vec3 color{1, 1, 1};
+  // along the road instead of around the object; near and far count from the edge of the road
+  bool road = false, face = true;
+  float near = 3, far = 30, every = 0, from = 0, to = 0, keep = 3;  // every: metres between them, 0 = at random; keep: distance to roads
+  std::string side = "both";  // both, left, right
+};
 struct SoundCfg { std::string name = "coin"; float volume = 1, pitch = 1, range = 25; bool autoplay = true, loop = true; };
 struct TextCfg { std::string text = "Hello!"; float size = 0.4f; Vec3 color{1, 1, 1}; bool fixed = false; };
 struct CameraCfg { float fov = 60; std::string target; float distance = 0, height = 0; };
@@ -52,6 +65,8 @@ struct Entity {
   std::optional<WaterCfg> water;
   std::optional<TerrainCfg> terrain;
   std::optional<ScatterCfg> scatter;
+  std::optional<RoadCfg> road;
+  std::optional<RoadSpot> onRoad;
   std::optional<SoundCfg> sound;
   std::optional<TextCfg> text;
   std::optional<CameraCfg> camera;

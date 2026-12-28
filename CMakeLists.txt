@@ -32,9 +32,11 @@ add_custom_command(OUTPUT ${EMBED_CPP}
 file(GLOB ZINO_SRC CONFIGURE_DEPENDS
   engine/core/*.cpp engine/gfx/*.cpp engine/render/*.cpp engine/physics/*.cpp
   engine/script/*.cpp engine/scene/*.cpp engine/runtime/*.cpp engine/audio/*.cpp)
-add_library(zino STATIC ${ZINO_SRC} ${EMBED_CPP})
+set(MESHOPT_SRC simplifier vcacheoptimizer allocator vfetchoptimizer vertexcodec indexcodec vertexfilter)
+list(TRANSFORM MESHOPT_SRC REPLACE "(.+)" "${meshopt_SOURCE_DIR}/src/\\1.cpp")
+add_library(zino STATIC ${ZINO_SRC} ${EMBED_CPP} ${MESHOPT_SRC})
 target_include_directories(zino PUBLIC engine)
-target_include_directories(zino PRIVATE ${stb_SOURCE_DIR} ${cgltf_SOURCE_DIR})
+target_include_directories(zino PRIVATE ${stb_SOURCE_DIR} ${cgltf_SOURCE_DIR} ${meshopt_SOURCE_DIR}/src)
 if(NOT EMSCRIPTEN)
   target_include_directories(zino PUBLIC ${glfw_SOURCE_DIR}/deps)  # GLFW ships the GL loader header
 endif()

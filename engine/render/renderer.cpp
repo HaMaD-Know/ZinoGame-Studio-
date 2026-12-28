@@ -26,8 +26,8 @@ struct alignas(16) FrameUBO {
 };
 static constexpr int kStride = 12, kInstW = 1536, kInstH = 256, kMaxInst = kInstW / kStride * kInstH, kMaxLights = 250, kMaxJoints = 1024 / 4 * 64;
 
-struct Batch { uint32_t variant; int mesh, tex, base, count; bool twoSided; };
-enum : uint32_t { V_SKIN = 1, V_TEX = 2, V_TERRAIN = 4, V_CUSTOM = 256 };
+struct Batch { uint32_t variant; int mesh, tex, base, count; bool twoSided; int lod = 0; };
+enum : uint32_t { V_SKIN = 1, V_TEX = 2, V_TERRAIN = 4, V_ROAD = 8, V_CUSTOM = 256 };
 enum class Pass { GBuffer, Forward, Shadow, Mask };
 
 struct Renderer::Impl {
@@ -39,7 +39,8 @@ struct Renderer::Impl {
   Font font;
 
   // geometry
-  struct MeshSlot { MeshData cpu; MeshBuffer gpu; bool used = false; };
+  struct Lod { int first, count; float error; };
+  struct MeshSlot { MeshData cpu; MeshBuffer gpu; std::vector<Lod> lods; bool used = false; };
   std::vector<MeshSlot> meshes;
   std::map<std::string, int> named;
   MeshBuffer waterGrid;
@@ -49,17 +50,18 @@ struct Renderer::Impl {
 
   // shaders
   std::map<uint64_t, Shader> meshPrograms;
-  Shader sDeferred, sSky, sAO, sAOBlur, sSSR, sSSRBlur, sCloud, sCloudNoise, sEnvSky, sIrr, sPrefilter, sTrans, sMulti, sSkyView, sFogMarch, sFog, sTAA, sDown, sUp, sLum, sExpo, sDof, sMB, sCopy, sFinal, sGrid, sLines, sUI, sGrass, sWater, sParticle, sBake;
+  Shader sDeferred, sSky, sAO, sAOBlur, sSSR, sSSRBlur, sCloud, sCloudNoise, sEnvSky, sIrr, sPrefilter, sTrans, sMulti, sSkyView, sFogMarch, sFog, sTAA, sDown, sUp, sLum, sExpo, sDof, sMB, sCopy, sFinal, sGrid, sLines, sUI, sGrass, sWater, sParticle, sBake, sMarks;
   Shader sTrace, sGather, sSmooth, sRayLight, sRayWater, sPath, sAverage;  // built when first needed
 
   // frame resources
   Texture g0, g1, g2, g3, depth, depth2, hdr, scene, ao, aoTmp, ssr, ssrTmp, fog, hist[2], post[2], mask, bloom[7], lum, expo[2];
-  Target tG, tHdrDepth, tHdr, tScene, tDepth2, tAo, tAoTmp, tSsr, tSsrTmp, tFog, tHist[2], tPost[2], tMask, tBloom[7], tLum, tExpo[2];
+  Target tG, tMarks, tHdrDepth, tHdr, tScene, tDepth2, tAo, tAoTmp, tSsr, tSsrTmp, tFog, tHist[2], tPost[2], tMask, tBloom[7], tLum, tExpo[2];
   int bloomN = 0;
   // sizes that don't change
   Texture inst[3], lights, clusters, joints, shadow, local, trans, multi, skyView, cloudTex[3], noise3, envRaw, env, irr, matA, matB, black;
   Target tShadow[4], tLocal[8], tTrans, tMulti, tSkyView, tCloud[3];
-  GLuint ubo = 0, dynVao[3] = {}, dynVbo[3] = {};
+  GLuint ubo = 0, dynVao[4] = {}, dynVbo[4] = {};
+  size_t markCount = 0;
   int instRing = 0, histIdx = 0, expoIdx = 0, instCursor = 0;
   std::vector<Vec4> instData;
 
@@ -96,7 +98,7 @@ struct Renderer::Impl {
     return s;
   }
   void buildShaders() {
-    for (Shader* s : {&sDeferred, &sSky, &sAO, &sAOBlur, &sSSR, &sSSRBlur, &sCloud, &sCloudNoise, &sEnvSky, &sIrr, &sPrefilter, &sTrace, &sGather, &sSmooth, &sRayLight, &sRayWater, &sPath, &sAverage, &sTrans, &sMulti, &sSkyView, &sFogMarch, &sFog, &sTAA, &sDown, &sUp, &sLum, &sExpo, &sDof, &sMB, &sCopy, &sFinal, &sGrid, &sLines, &sUI, &sGrass, &sWater, &sParticle, &sBake}) destroy(*s);
+    for (Shader* s : {&sDeferred, &sSky, &sAO, &sAOBlur, &sSSR, &sSSRBlur, &sCloud, &sCloudNoise, &sEnvSky, &sIrr, &sPrefilter, &sTrace, &sGather, &sSmooth, &sRayLight, &sRayWater, &sPath, &sAverage, &sTrans, &sMulti, &sSkyView, &sFogMarch, &sFog, &sTAA, &sDown, &sUp, &sLum, &sExpo, &sDof, &sMB, &sCopy, &sFinal, &sGrid, &sLines, &sUI, &sGrass, &sWater, &sParticle, &sBake, &sMarks}) destroy(*s);
     for (auto& p : meshPrograms) destroy(p.second);
     meshPrograms.clear();
     std::string lit = litDefs();
@@ -125,6 +127,7 @@ struct Renderer::Impl {
     sFinal = loadShader("final.glsl");
     sGrid = loadShader("overlay.glsl", "GRID");
     sLines = loadShader("overlay.glsl", "LINES");
+    sMarks = loadShader("overlay.glsl", "MARKS");
     sUI = loadShader("overlay.glsl", "UI");
     sGrass = loadShader("grass.glsl");
     sWater = loadShader("water.glsl", lit + (q.waterSSR ? " WATER_SSR" : ""));
@@ -139,6 +142,7 @@ struct Renderer::Impl {
     if (variant & V_SKIN) d += " SKINNED";
     if (variant & V_TEX) d += " TEXTURED";
     if (variant & V_TERRAIN) d += " TERRAIN";
+    if (variant & V_ROAD) d += " ROAD";
     if (p == Pass::Forward) d += " FORWARD";
     if (p == Pass::Shadow) d += " SHADOW";
     if (p == Pass::Mask) d += " MASK";
@@ -171,12 +175,12 @@ struct Renderer::Impl {
     for (int i = 0; i < 2; i++) { expo[i] = texture2D(1, 1, Fmt::RGBA16F, Nearest); tExpo[i] = target({{&expo[i]}}); tExpo[i].bind(); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT); }
     lum = texture2D(64, 64, Fmt::R16F, Mips);
     tLum = target({{&lum}});
-    glGenVertexArrays(3, dynVao);
-    glGenBuffers(3, dynVbo);
-    for (int k = 0; k < 3; k++) {  // particles (instanced), lines, ui
+    glGenVertexArrays(4, dynVao);
+    glGenBuffers(4, dynVbo);
+    for (int k = 0; k < 4; k++) {  // particles (instanced), lines, ui, tyre marks
       glBindVertexArray(dynVao[k]);
       glBindBuffer(GL_ARRAY_BUFFER, dynVbo[k]);
-      int n = k == 1 ? 2 : 4;
+      int n = k & 1 ? 2 : 4;
       for (int i = 0; i < n; i++) { glEnableVertexAttribArray(6 + i); glVertexAttribPointer(6 + i, 4, GL_FLOAT, GL_FALSE, n * 16, (void*)size_t(i * 16)); if (k == 0) glVertexAttribDivisor(6 + i, 1); }
     }
     glBindVertexArray(0);
@@ -247,7 +251,7 @@ struct Renderer::Impl {
     w = std::max(16, int(outW * q.scale));
     h = std::max(16, int(outH * q.scale));
     for (Texture* t : {&g0, &g1, &g2, &g3, &depth, &depth2, &hdr, &scene, &ao, &aoTmp, &ssr, &ssrTmp, &fog, &hist[0], &hist[1], &post[0], &post[1], &mask}) destroy(*t);
-    for (Target* t : {&tG, &tHdrDepth, &tHdr, &tScene, &tDepth2, &tAo, &tAoTmp, &tSsr, &tSsrTmp, &tFog, &tHist[0], &tHist[1], &tPost[0], &tPost[1], &tMask}) destroy(*t);
+    for (Target* t : {&tG, &tMarks, &tHdrDepth, &tHdr, &tScene, &tDepth2, &tAo, &tAoTmp, &tSsr, &tSsrTmp, &tFog, &tHist[0], &tHist[1], &tPost[0], &tPost[1], &tMask}) destroy(*t);
     for (int i = 0; i < 7; i++) { destroy(bloom[i]); destroy(tBloom[i]); }
     int hw = (w + 1) / 2, hh = (h + 1) / 2;
     g0 = texture2D(w, h, Fmt::RGBA8, Nearest);
@@ -266,6 +270,7 @@ struct Renderer::Impl {
     for (int i = 0; i < 2; i++) { hist[i] = texture2D(w, h, Fmt::RGBA16F); post[i] = texture2D(w, h, Fmt::RGBA16F); }
     mask = texture2D(w, h, Fmt::R8);
     tG = target({{&g0}, {&g1}, {&g2}, {&g3}}, {&depth});
+    tMarks = target({{&g0}}, {&depth});
     tHdrDepth = target({{&hdr}}, {&depth});
     tHdr = target({{&hdr}});
     tScene = target({{&scene}});
@@ -442,7 +447,7 @@ struct Renderer::Impl {
   int pushInstance(const DrawItem& d) {
     if (instCursor >= kMaxInst) return -1;
     const Material& m = d.mat;
-    int flags = int(m.shading) | (m.worldUV ? 4 : 0) | (m.leaf ? 8 : 0) | (m.vertexColor ? 16 : 0) | (m.cutout ? 32 : 0) | (m.glass ? 64 : 0);
+    int flags = int(m.shading) | (m.worldUV ? 4 : 0) | (m.leaf ? 8 : 0) | (m.vertexColor ? 16 : 0) | (m.cutout ? 32 : 0) | (m.glass ? 64 : 0) | (m.baked ? 128 : 0);
     Vec4 t[kStride];
     for (int r = 0; r < 3; r++) {
       t[r] = {d.model.at(r, 0), d.model.at(r, 1), d.model.at(r, 2), d.model.at(r, 3)};
@@ -451,16 +456,26 @@ struct Renderer::Impl {
     t[6] = Vec4(m.color, m.opacity);
     t[7] = {m.metallic, m.roughness, m.glow, 0};
     t[8] = Vec4(m.emissive, 0);
-    t[9] = d.terrain ? d.layers : Vec4(m.scale, m.bump, 0, float(m.pattern));
+    t[9] = d.terrain || d.road ? d.layers : Vec4(m.scale, m.bump, 0, float(m.pattern));
     t[10] = {float(flags), 0, m.sway, float(std::max(0, d.joints))};
     t[11] = m.user;
     instData.insert(instData.end(), t, t + kStride);
     return instCursor++;
   }
   static uint32_t variantOf(const DrawItem& d) {
-    return (d.joints >= 0 ? +V_SKIN : 0u) | (d.mat.textures >= 0 ? +V_TEX : 0u) | (d.terrain ? +V_TERRAIN : 0u) | (d.mat.shader >= 0 ? uint32_t(d.mat.shader + 1) * V_CUSTOM : 0);
+    return (d.joints >= 0 ? +V_SKIN : 0u) | (d.mat.textures >= 0 ? +V_TEX : 0u) | (d.terrain ? +V_TERRAIN : 0u) | (d.road ? +V_ROAD : 0u) | (d.mat.shader >= 0 ? uint32_t(d.mat.shader + 1) * V_CUSTOM : 0);
   }
-  template <class F> std::vector<Batch> collect(const std::vector<DrawItem>& draws, const std::vector<int>& order, F keep, bool depthOnly = false) {
+  /// The simplest version of a mesh that is at most `error` metres off.
+  int lodFor(const DrawItem& d, float error) const {
+    auto& ls = meshes[d.mesh].lods;
+    if (ls.size() < 2) return 0;
+    float s = std::max({length(d.model.col(0)), length(d.model.col(1)), length(d.model.col(2))});
+    int k = 0;
+    while (k + 1 < int(ls.size()) && ls[size_t(k) + 1].error * s <= error) k++;
+    return k;
+  }
+  /// `error` < 0 takes the version chosen for the main view.
+  template <class F> std::vector<Batch> collect(const std::vector<DrawItem>& draws, const std::vector<int>& order, F keep, bool depthOnly = false, float error = -1) {
     std::vector<Batch> out;
     for (int i : order) {
       const DrawItem& d = draws[i];
@@ -469,10 +484,11 @@ struct Renderer::Impl {
       int tex = d.mat.textures;
       if (depthOnly) { v &= V_SKIN | (d.mat.cutout ? +V_TEX : 0u); if (!(v & V_TEX)) tex = -1; }
       bool two = d.mat.leaf || d.mat.doubleSided || d.mat.cutout;
+      int lod = error < 0 ? d.lod : std::max(d.lod, lodFor(d, error));
       int at = pushInstance(d);
       if (at < 0) break;
-      if (!out.empty()) { Batch& b = out.back(); if (b.variant == v && b.mesh == d.mesh && b.tex == tex && b.twoSided == two && b.base + b.count == at) { b.count++; continue; } }
-      out.push_back({v, d.mesh, tex, at, 1, two});
+      if (!out.empty()) { Batch& b = out.back(); if (b.variant == v && b.mesh == d.mesh && b.tex == tex && b.lod == lod && b.twoSided == two && b.base + b.count == at) { b.count++; continue; } }
+      out.push_back({v, d.mesh, tex, at, 1, two, lod});
     }
     return out;
   }
@@ -518,10 +534,11 @@ struct Renderer::Impl {
       if (c != curCull) { cullState(c); curCull = c; }
       s.set("uBase", b.base);
       const MeshSlot& m = meshes[b.mesh];
-      m.gpu.draw(b.count);
+      const Lod& l = m.lods[size_t(b.lod)];
+      m.gpu.draw(b.count, l.first, l.count);
       st.draws++;
       st.instances += b.count;
-      st.triangles += m.gpu.count / 3 * b.count;
+      st.triangles += l.count / 3 * b.count;
     }
   }
 
@@ -886,7 +903,14 @@ void Renderer::Impl::render(FrameInput& in) {
     if (!d.box.valid()) { d.box = meshes[d.mesh].cpu.box.transformed(d.model); if (d.mat.sway > 0) { d.box.lo -= Vec3(0.6f); d.box.hi += Vec3(0.6f); } }
     order.push_back(int(i));
   }
-  auto key = [&](int i) { const DrawItem& d = in.draws[i]; return std::make_tuple(variantOf(d), d.mat.textures, d.mesh, d.mat.leaf || d.mat.doubleSided || d.mat.cutout); };
+  // an error of about a pixel is never seen; the low settings accept a little more
+  float pixel = 2 * std::tan(radians(cam.fov) / 2) / float(h) * (photoOn ? 0.5f : q.level > 1 ? 0.9f : 1.6f);
+  for (int i : order) {
+    DrawItem& d = in.draws[i];
+    Vec3 closest = vmax(d.box.lo, vmin(d.box.hi, cam.pos));
+    d.lod = lodFor(d, length(closest - cam.pos) * pixel);
+  }
+  auto key = [&](int i) { const DrawItem& d = in.draws[i]; return std::make_tuple(variantOf(d), d.mat.textures, d.mesh, d.mat.leaf || d.mat.doubleSided || d.mat.cutout, d.lod); };
   std::sort(order.begin(), order.end(), [&](int a, int b) { auto x = key(a), y = key(b); return x != y ? x < y : length(in.draws[a].model.col(3) - cam.pos) < length(in.draws[b].model.col(3) - cam.pos); });
   Frustum fr(vpNJ);
   main = collect(in.draws, order, [&](const DrawItem& d) { return !d.mat.transparent() && fr.visible(d.box); });
@@ -897,7 +921,7 @@ void Renderer::Impl::render(FrameInput& in) {
   for (int i = 0; i < q.cascades; i++) {
     Frustum f(u.cascade[i]);
     float minSize = u.texel[i] * 2;  // ignore objects smaller than a couple of shadow texels
-    casc[i] = collect(in.draws, order, [&](const DrawItem& d) { return d.shadow && !d.mat.glass && maxComp(d.box.extent()) > minSize && f.visible(d.box, true); }, true);
+    casc[i] = collect(in.draws, order, [&](const DrawItem& d) { return d.shadow && !d.mat.glass && maxComp(d.box.extent()) > minSize && f.visible(d.box, true); }, true, u.texel[i] * 0.8f);
   }
   for (size_t i = 0; i < localViews.size() && i < 8; i++) {
     Frustum f(localViews[i].vp);
@@ -942,6 +966,27 @@ void Renderer::Impl::render(FrameInput& in) {
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   drawBatches(main, Pass::GBuffer);
   drawGrass(in.grass);
+  if (in.marksChanged) {
+    in.marksChanged = false;
+    markCount = in.marks.size();
+    glBindBuffer(GL_ARRAY_BUFFER, dynVbo[3]);
+    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(std::max<size_t>(1, markCount) * sizeof(FrameInput::MarkVertex)), in.marks.data(), GL_DYNAMIC_DRAW);
+  }
+  if (markCount && sMarks) {  // rubber on the road: darkens what is there
+    tMarks.bind();
+    depthState(true, false);
+    cullState(0);
+    glEnable(GL_BLEND);
+    glBlendFuncSeparate(GL_ZERO, GL_SRC_COLOR, GL_ZERO, GL_ONE);
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(-2, -2);
+    sMarks.use();
+    sMarks.set("uNow", float(in.markTime));
+    glBindVertexArray(dynVao[3]);
+    glDrawArrays(GL_TRIANGLES, 0, GLsizei(markCount));
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    blendState(Blend::Off);
+  }
 
   // ---- ambient occlusion
   depthState(false, false);
@@ -1178,7 +1223,15 @@ int Renderer::addMesh(MeshData m) {
   while (i < d->meshes.size() && d->meshes[i].used) i++;
   if (i == d->meshes.size()) d->meshes.emplace_back();
   auto& s = d->meshes[i];
-  if (d->ready) s.gpu = gfx::meshBuffer(m.v, m.i, m.skin.empty() ? nullptr : &m.skin);
+  if (d->ready) m.buildLods();
+  std::vector<uint32_t> all;
+  s.lods = {{0, int(m.i.size()), 0}};
+  if (!m.lods.empty()) {
+    all = m.i;
+    for (auto& l : m.lods) { s.lods.push_back({int(all.size()), int(l.i.size()), l.error}); all.insert(all.end(), l.i.begin(), l.i.end()); }
+    m.lods.clear();
+  }
+  if (d->ready) s.gpu = gfx::meshBuffer(m.v, all.empty() ? m.i : all, m.skin.empty() ? nullptr : &m.skin);
   s.cpu = std::move(m);
   s.used = true;
   return int(i);
