@@ -82,7 +82,7 @@ async function website(icon: Blob | HTMLCanvasElement) {
   const p = useStudio.getState().project, { strToU8 } = await import('fflate'), { offlineFiles } = await import('./apps')
   const get = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error('The engine files could not be loaded. Try again.'); return new Uint8Array(await r.arrayBuffer()) }
   const [js, wasm, player, page] = await Promise.all(['engine/zino.js', 'engine/zino.wasm', 'player/player.js', 'player/index.html'].map(get))
-  const { app: _, ...settings } = p.settings
+  const { app, ...rest } = p.settings, settings = { ...rest, ...(app ? { orientation: app.orientation } : {}) }
   const files: Record<string, Uint8Array> = {
     'index.html': strToU8(new TextDecoder().decode(page).replaceAll('%NAME%', p.name.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`))),
     'player.js': player, 'engine/zino.js': js, 'engine/zino.wasm': wasm, 'game.json': strToU8(JSON.stringify({ ...p, settings, scripts: p.scripts.map(({ blocks: _, ...s }) => s) })),

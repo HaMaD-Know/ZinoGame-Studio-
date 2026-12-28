@@ -28,6 +28,7 @@ export function App() {
     const quality = recall('quality', -1) >= 0 ? recall('quality', 1) : guessQuality()
     useStudio.setState({ quality })
     Host.create(canvas.current!, quality).then((h) => {
+      h.covered = 56  // pause, full screen and photo lie there while playing
       if (gone) return
       ;(window as unknown as { zino: unknown }).zino = { host: h, store: useStudio }
       h.keyboard = (e) => useStudio.getState().playing ? !typing() : !typing() && !e.metaKey && !e.ctrlKey && !e.altKey && useStudio.getState().view === 'world' && (useStudio.getState().selected.length === 0 || !['q', 'e', 'r', 'f', 'w', 's', 'a', 'd'].includes(keyName(e)) || flying.current)

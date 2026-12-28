@@ -59,6 +59,33 @@ void main() { vC = aI1; vT = vec4(aI0.zw, aI2.xy); vBox = aI3; vArc = aI2.zw; gl
 #else
 out vec4 oCol;
 uniform sampler2D uFont;
+// pictures on touch buttons, in a square from -1 to 1 with y down; below 0 is inside
+float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, d = b - a; return length(q - d * saturate(dot(q, d) / dot(d, d))); }
+float slab(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+float flame(vec2 p, float bend) {  // from a thin tip at y = -1 to a round belly
+  float t = saturate((p.y + 1.0) * 0.5), x = p.x - bend * sin((1.0 - t) * 4.2) * (1.0 - t);
+  float d = abs(x) - 0.62 * pow(max(sin(3.14159 * pow(t, 1.65)), 0.0), 0.75);
+  return max(d * 0.75, abs(p.y) - 1.0);
+}
+float icon(vec2 p, int i) {
+  if (i == 0) return seg(vec2(p.x, abs(p.y)), vec2(0.42, 0.0), vec2(-0.26, 0.62)) - 0.2;
+  if (i == 1) {
+    float d = min(flame((p - vec2(0.06, 0.0)) / 0.95, 0.34) * 0.95, flame((p - vec2(-0.36, 0.34)) / 0.58, -0.3) * 0.58);
+    return max(d, -flame((p - vec2(0.03, 0.50)) / 0.42, 0.25) * 0.42);
+  }
+  if (i == 2) {
+    float q = length(p - vec2(1.0, 0.95)), marks = max(min(abs(q - 1.18), abs(q - 1.56)) - 0.085, 0.16 - p.y);
+    vec2 c = p - vec2(0.24, -0.34);
+    c = vec2(c.x * 0.87 - c.y * 0.5, c.x * 0.5 + c.y * 0.87);  // the nose points up and to the right
+    float car = slab(c, vec2(0.66, 0.36), 0.16);
+    car = max(car, -slab(c - vec2(0.17, 0.0), vec2(0.09, 0.25), 0.05));
+    car = max(car, -slab(c + vec2(0.42, 0.0), vec2(0.06, 0.23), 0.04));
+    return min(marks, car);
+  }
+  float r = length(p), d = abs(r - 0.55) - 0.075;
+  d = min(d, max(abs(r - 0.86) - 0.075, abs(p.y) - 0.5));
+  return min(d, min(seg(p, vec2(0.0, -0.24), vec2(0.0, 0.04)) - 0.085, length(p - vec2(0.0, 0.27)) - 0.09));
+}
 void main() {
   vec4 c = vC;
   if (vT.z > 0.5 && vT.z < 1.5) {
@@ -68,6 +95,19 @@ void main() {
     vec2 q = abs(vBox.xy) - vBox.zw + vT.w;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - vT.w;
     c.a *= saturate(0.5 - d);
+  } else if (vT.z > 3.5) {  // a raised button
+    float r = vBox.z, d = slab(vBox.xy, vBox.zw, vT.w), in1 = saturate(0.5 - d), y = vBox.y / r;
+    float shade = slab(vBox.xy - vec2(0.0, r * 0.09), vBox.zw, vT.w);
+    vec3 k = c.rgb * (1.12 - 0.30 * y);
+    k = mix(k, vec3(1.0), 0.22 * smoothstep(-0.05, -0.95, y) * smoothstep(-0.10 * r, -0.16 * r, d));       // light from above
+    k = mix(k, c.rgb * 0.45, smoothstep(-0.075 * r, -0.045 * r, d));                                        // dark edge
+    k = mix(k, vec3(1.0), 0.55 * smoothstep(0.03 * r, 0.0, abs(d + 0.095 * r)) * smoothstep(0.7, -1.0, y)); // bright line inside it
+    k = mix(k, vec3(1.0), vArc.x * 0.35);
+    float a = max(in1, 0.40 * smoothstep(0.15 * r, -0.10 * r, shade));
+    c = vec4(mix(vec3(0.0), k, in1 / max(a, 1e-3)), c.a * a);
+  } else if (vT.z > 2.5) {
+    float d = icon(vBox.xy, int(vT.w + 0.5));
+    c.a *= saturate(0.5 - d / max(length(vec2(dFdx(vBox.x), dFdy(vBox.x))), 1e-5));
   } else {
     float d = length(vBox.xy) - vBox.z;  // ring
     c.a *= saturate(vT.w * 0.5 - abs(d) + 0.5);

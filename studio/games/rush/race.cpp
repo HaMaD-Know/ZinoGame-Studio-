@@ -420,16 +420,18 @@ void leave(string to) { leaving = to; freeze(false); paused = false; playSound("
 
 void pauseMenu() {
   drawBox(0, 0, W, 720, "#120b1cb0");
-  title("Paused", W / 2, 176, 72, CREAM, "center");
-  if (navY != 0) { pick = (pick + navY + 5) % 5; playSound("click", 0.25, 1.3); }
+  title("Paused", W / 2, 150, 72, CREAM, "center");
+  int count = usingTouch() ? 6 : 5;
+  if (navY != 0) { pick = (pick + navY + count) % count; playSound("click", 0.25, 1.3); }
   float x = W / 2 - 180;
   bool quiet = load("mute") > 0.5;
-  if (button(0, "Keep driving", x, 220, 360, 60) || backKey || keyPressed("p")) { paused = false; freeze(false); return; }
-  if (button(1, "Start again", x, 290, 360, 60)) { leave(trackId(track)); return; }
-  if (button(2, bonnet ? "Camera: bonnet" : "Camera: behind", x, 360, 360, 60)) { bonnet = !bonnet; save("bonnet", bonnet ? 1 : 0); cameraView(bonnet ? "bonnet" : "third"); }
-  if (button(3, quiet ? "Music: off" : "Music: on", x, 430, 360, 60)) { save("mute", quiet ? 0 : 1); music(); }
-  if (button(4, "Back to the garage", x, 500, 360, 60)) { leave("menu"); return; }
-  words(usingTouch() ? "Hold Drift in a corner, let go for a boost" : "Arrows drive   Space drift   Shift nitro   V camera   R back to the road", W / 2, 610, 20, CREAM, "center");
+  if (button(0, "Keep driving", x, 190, 360, 60) || backKey || keyPressed("p")) { paused = false; freeze(false); return; }
+  if (button(1, "Start again", x, 260, 360, 60)) { leave(trackId(track)); return; }
+  if (button(2, bonnet ? "Camera: bonnet" : "Camera: behind", x, 330, 360, 60)) { bonnet = !bonnet; save("bonnet", bonnet ? 1 : 0); cameraView(bonnet ? "bonnet" : "third"); }
+  if (button(3, quiet ? "Music: off" : "Music: on", x, 400, 360, 60)) { save("mute", quiet ? 0 : 1); music(); }
+  if (button(4, "Back to the garage", x, 470, 360, 60)) { leave("menu"); return; }
+  if (usingTouch() && button(5, "Touch controls", x, 540, 360, 60)) openTouchSettings();
+  words(usingTouch() ? "Hold Drift in a corner, let go for a boost" : "Arrows drive   Space drift   Shift nitro   V camera   R back to the road", W / 2, 650, 20, CREAM, "center");
 }
 
 // ---------------------------------------------------------------- fly-over, countdown, results
@@ -554,7 +556,7 @@ vec3 eye = p + d * (cos(a) * -6.5) + r * (sin(a) * 6.5) + vec3(0, 1.7, 0), side 
   if (!(cup && last && resultPage == 1) && button(1, "Garage", x + 284, 622, 220, 60, 30)) leave("menu");
 }
 
-void start() { start_race(); }
+void start() { showTouchSettings(false); start_race(); }
 
 void update(float dt) {
   readKeys();

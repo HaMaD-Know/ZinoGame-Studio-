@@ -85,6 +85,12 @@ void update(float dt) {
 
 `drawStyle(0.2, 0.5, 0.8)` makes the next things lean, gives them a shadow and thicker letters. `freeze()` stops everything except scripts, which is what a pause menu needs.
 
+## Touch controls
+
+On phones and tablets every game gets controls by itself: cars have arrows, gas, brake, drift and nitro; characters have a joystick and a jump button. `addButton("Fire", "f")` adds more. A small button at the top right opens the settings, where players drag the buttons to new places, change their size and how see-through they are, swap sides, and choose arrows or a joystick, automatic gas or pedals. The choices are kept with the game's saved numbers.
+
+If your game has its own menu, hide the small button with `showTouchSettings(false)` and call `openTouchSettings()` from your menu.
+
 ## Roads and arcade cars
 
 A scene can have one main road. Scripts ask it for places: `roadPoint(120, 3)` is 120 metres along and 3 metres to the right.

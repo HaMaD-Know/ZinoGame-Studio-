@@ -70,12 +70,12 @@ void App::photo(bool on, int samples) {
 void App::play() {
   photo(false);
   editor.cancel();
-  controls.cancel(world);
+  controls.close(world);
   world.play();
 }
 void App::stop() {
   photo(false);
-  controls.cancel(world);
+  controls.close(world);
   std::string s = world.sceneId();
   world.stop();
   world.openScene(s);
@@ -118,9 +118,10 @@ void App::frame(float dt) {
   if (world.playing) {
     world.input.touch = controls.touch;
     world.input.at = controls.pointer * (720.f / std::max(1.f, world.screen.y));
-    controls.layout(world, renderer.width(), renderer.height(), dpr_);
+    if (world.hud.openTouch) { world.hud.openTouch = false; controls.open(world); }
+    controls.layout(world, renderer.width(), renderer.height(), dpr_, dt);
     world.input.pointer = view.ray(wantsMouse() && !controls.touch ? float(renderer.width()) / 2 : controls.pointer.x, wantsMouse() && !controls.touch ? float(renderer.height()) / 2 : controls.pointer.y);
-    world.update(dt);
+    if (!controls.editing) world.update(dt);
   } else {
     world.update(dt);
     editor.update(dt);
@@ -154,6 +155,8 @@ void App::look(float dx, float dy) { if (world.playing) world.input.look += {dx 
 void App::wheel(float dx, float dy, bool zoom) { if (world.playing) world.input.zoom += dy * 0.01f; else editor.wheel(dx, dy, zoom); }
 void App::key(const std::string& n, bool down) {
   if (world.playing) {
+    if (controls.editing) { if (down && (n == "escape" || n == "enter")) controls.close(world); return; }
+    if (down) controls.touch = false;
     if (down) { if (!world.input.down.count(n)) world.input.pressed.insert(n); world.input.down.insert(n); if (world.ended && (n == "enter" || n == "space")) world.restart(); }
     else world.input.down.erase(n);
   } else if (down) editor.keys.insert(n); else editor.keys.erase(n);
@@ -162,7 +165,8 @@ void App::gamepad(float lx, float ly, float rx, float ry) {
   if (!world.playing) return;
   auto dead = [](float v) { return std::fabs(v) < 0.18f ? 0.f : (v - std::copysign(0.18f, v)) / 0.82f; };
   Vec2 l{dead(lx), -dead(ly)};
-  if (controls.stickFinger < 0 && (length(l) > 0 || pad_)) world.input.stick = l;
+  if (length(l) > 0 && !controls.editing) controls.touch = false;
+  if (!controls.touch && (length(l) > 0 || pad_)) world.input.stick = l;
   pad_ = length(l) > 0;
   world.input.look += {dead(rx) * 2.6f, dead(ry) * 1.9f};
 }
@@ -220,6 +224,7 @@ std::string App::command(const std::string& text) {
     if (j.has("brushPower")) editor.brushPower = j["brushPower"].num(0.5f);
     if (j.has("volume")) audio.setMaster(j["volume"].num(0.8f));
     if (j.has("touch")) controls.touch = j["touch"].boolean();  // show the joystick before the first tap
+    if (j.has("safe")) for (int i = 0; i < 4; i++) controls.safe[i] = j["safe"].at(i).num() * dpr_;
     if (j.has("autoScale")) autoScale = j["autoScale"].boolean();
   } else if (c == "focus") editor.focus(ids(j["ids"]));
   else if (c == "view") editor.view(j["side"].str());

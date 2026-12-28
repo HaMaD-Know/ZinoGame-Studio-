@@ -4,20 +4,48 @@
 
 namespace zino {
 
+/// Fingers and the mouse while playing. Players can move and size everything; see touch.cpp.
 struct Controls {
-  struct Button { std::string label, key; float x, y, r; int finger = -1; };
+  struct Button { std::string label, key; float x = 0, y = 0, r = 0; bool square = false, on = false; };
+  struct Cell { std::string text, action; float x, y, w, h; bool on; };  ///< part of the settings; without an action it is only text
+  enum Kind { None, Foot, Real, Arcade };
+  static constexpr float kTop = 60;  ///< buttons stay below this strip, where games have their menu button
   std::vector<Button> buttons;
+  std::vector<Cell> cells;
+  std::map<int, std::string> fingers;  ///< which finger holds which button
   bool touch = false;               ///< the last input came from a finger
+  bool hasStick = false, gear = false, editing = false;
+  float safe[4]{};                  ///< pixels lost to notches: left, top, right, bottom
+  float unit = 1, stickR = 56, box[4]{};
   int stickFinger = -1, lookFinger = -1;
-  Vec2 stickAt, stickNow, lookLast, pointer, downAt;
+  Vec2 stickAt, stickNow, rest, lookLast, pointer, downAt;
+  std::string selected;             ///< while arranging
   float moved = 0;
   double downTime = 0;
-  bool mouseLook = false;
-  void layout(const World& w, int W, int H, float s);
+  void layout(World& w, int W, int H, float s, float dt);
   void down(World& w, int id, float x, float y, bool isTouch, float s, int W, int H);
   void move(World& w, int id, float x, float y, float s);
   void up(World& w, int id, float x, float y, float s);
   void cancel(World& w);
+  void open(World& w);              ///< shows the settings; the game waits
+  void close(World& w);
+  Vec2 gearAt() const { return {W_ - safe[2] - 32 * unit, safe[1] + 32 * unit}; }
+  float solid(const World& w) const;
+  bool held(const std::string& key) const;
+  Kind kind(const World& w) const;
+  bool arrows(const World& w) const;
+  bool autoGas(const World& w) const;
+
+ private:
+  void press(World& w, const std::string& key);
+  void release(World& w, const std::string& key);
+  const Button* under(float x, float y) const;
+  void panel(World& w);
+  void choose(World& w, const std::string& action);
+  float W_ = 1, H_ = 1, steer_ = 0;
+  Vec2 stick_, grab;
+  int dragFinger = -1;
+  bool driving_ = false, dragged = false;
 };
 
 class View {
@@ -26,6 +54,7 @@ class View {
   FrameInput in;
   /// Fills `in` from the world. `editing` also shows hidden objects and icons.
   void build(float dt, bool editing);
+  void touchPad(const Controls& c);
   void hud(const Controls& c, float s);    ///< s: pixels per point
   Vec3 project(Vec3 p) const;              ///< pixels, z = distance (negative when behind the camera)
   Ray ray(float px, float py) const;

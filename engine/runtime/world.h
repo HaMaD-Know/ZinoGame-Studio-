@@ -120,6 +120,7 @@ struct Hud {
   std::vector<std::pair<std::string, std::string>> labels;
   struct Button { std::string label, key; };
   std::vector<Button> buttons;
+  bool touchSettings = true, openTouch = false;  // the small button for arranging touch controls; openTouch: show them now
   std::map<std::string, std::pair<float, Vec3>> bars;
 };
 

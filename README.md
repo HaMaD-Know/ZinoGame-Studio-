@@ -27,9 +27,11 @@ These five games come with the Studio. Every picture is the engine's own output.
 
 **Roads and arcade racing.** Type a few points and get a road with kerbs, barriers, bridges and tunnels; the ground bends to meet it. Arcade cars drift, boost, jump and slipstream, and computer drivers race them. Scripts can draw their own menus and dials. [How to use them](docs/scripting.md#roads-and-arcade-cars)
 
+**Touch.** Phones and tablets get arrows, pedals or a joystick and big buttons, and every player can move, size and swap them. [More](docs/scripting.md#touch-controls)
+
 **Block coding.** 149 blocks snap together. They write real C++, which you can read next to the blocks and take over by hand at any time.
 
-**C++.** Scripts are C++ with 217 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
+**C++.** Scripts are C++ with 219 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
 
 **Studio.** Place, move, turn, size and sculpt objects, import models (`.glb`), pictures and sounds, undo anything, and play inside the editor. It works with a mouse, on a tablet and on a phone. Games save in the browser, save as one `.zino` file, export as a small website you can put on any host, or export as projects for Android, iPhone and iPad.
 

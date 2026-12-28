@@ -418,6 +418,101 @@ static void testRoads() {
     CHECK(front < 0.75f * (m.box.hi.x - m.box.lo.x) * (m.box.hi.y - m.box.lo.y));
   }
 }
+static void testTouch() {  // thumbs on a phone: 844 x 390 points, two pixels each
+  Json project = Json::parse(readFile("games/rush.zino"));
+  World w;
+  std::map<std::string, float> told;
+  w.onEvent = [&](const Json& j) { if (j["type"].str() == "save") told[j["key"].str()] = float(j["value"].num()); };
+  w.loadProject(project);
+  w.openScene("fort");
+  w.play();
+  Controls c;
+  const int W = 1688, H = 780;
+  const float s = 2;
+  c.touch = w.input.touch = true;
+  auto frames = [&](int n) { for (int i = 0; i < n; i++) { c.layout(w, W, H, s, 1 / 60.f); if (!c.editing) w.update(1 / 60.f); } };
+  auto at = [&](const std::string& key) { for (auto& b : c.buttons) if (b.key == key) return b; Controls::Button none; none.r = -1; return none; };
+  auto tapCell = [&](const std::string& action) { frames(1); for (auto k : std::vector<Controls::Cell>(c.cells)) if (k.action == action) { c.down(w, 90, k.x + k.w / 2, k.y + k.h / 2, true, s, W, H); c.up(w, 90, k.x, k.y, s); frames(1); return true; } return false; };
+  auto check = [&] {  // everything on the screen, nothing on top of something else
+    for (auto& a : c.buttons) {
+      CHECK(a.x - a.r >= 0 && a.x + a.r <= W && a.y - a.r >= 0 && a.y + a.r <= H);
+      for (auto& b : c.buttons) if (&a != &b) CHECK(std::max(std::fabs(a.x - b.x), std::fabs(a.y - b.y)) > (a.r + b.r) * 0.72f);
+    }
+  };
+  frames(2);
+  for (const char* k : {"left", "right", "down", "space", "n"}) CHECK(at(k).r > 30 * s);
+  CHECK(!c.hasStick && !c.gear);  // this game has its own menu for the settings
+  check();
+  // the car drives by itself; an arrow steers softly at first, also when the thumb lands beside it
+  auto l = at("left"), r = at("right");
+  c.down(w, 1, l.x, l.y - l.r * 1.25f, true, s, W, H);
+  frames(3);
+  float first = w.input.stick.x;
+  frames(20);
+  CHECK(first < 0 && first > -0.6f && w.input.stick.x == -1 && w.input.stick.y == 1);
+  c.move(w, 1, r.x, r.y, s);  // slides over to the other arrow
+  frames(20);
+  CHECK(w.input.stick.x == 1);
+  // a second thumb drifts and a third brakes at the same time
+  auto d = at("space"), b = at("down");
+  c.down(w, 2, d.x, d.y, true, s, W, H);
+  c.down(w, 3, b.x, b.y, true, s, W, H);
+  frames(1);
+  CHECK(w.input.down.count("space") && w.input.stick.y == -1 && w.input.stick.x == 1);
+  c.up(w, 3, b.x, b.y, s);
+  w.frozen = true;  // paused with thumbs still down: nothing sticks
+  frames(2);
+  CHECK(c.buttons.empty() && !w.input.down.count("space") && w.input.stick.x == 0);
+  w.frozen = false;
+  frames(2);
+  c.up(w, 1, r.x, r.y, s);
+  c.up(w, 2, d.x, d.y, s);
+  CHECK(!w.input.down.count("space"));
+  w.input.tapped = false;
+  // arranging: move, size, pedals, joystick, swap, reset
+  c.open(w);
+  frames(1);
+  d = at("space");
+  c.down(w, 4, d.x + 5, d.y, true, s, W, H);
+  c.move(w, 4, d.x - 195, d.y - 100, s);
+  frames(1);
+  c.up(w, 4, d.x - 195, d.y - 100, s);
+  frames(1);
+  CHECK(std::fabs(at("space").x - (d.x - 200)) < 1 && std::fabs(at("space").y - (d.y - 100)) < 1 && told.count("touch.space.x") && told["touch.space.x"] < 0);
+  CHECK(tapCell("size 1") && at("space").r > d.r * 1.05f);
+  CHECK(tapCell("swap") && std::fabs(at("space").x - (W - d.x + 200)) < 1 && at("left").x > W / 2);
+  CHECK(tapCell("reset") && std::fabs(at("space").x - d.x) < 1 && std::fabs(at("space").r - d.r) < 0.01f && told["touch.space.x"] == 0);
+  CHECK(tapCell("gas 2") && at("up").r > 0);
+  check();
+  CHECK(tapCell("done") && !c.editing);
+  frames(2);
+  CHECK(w.input.stick.y == 0);  // with pedals it waits for the foot
+  auto g = at("up");
+  c.down(w, 5, g.x, g.y, true, s, W, H);
+  frames(1);
+  CHECK(w.input.stick.y == 1);
+  c.up(w, 5, g.x, g.y, s);
+  c.open(w);
+  CHECK(tapCell("steer 2") && c.hasStick && at("left").r < 0);
+  c.close(w);
+  frames(1);
+  c.down(w, 6, 220, 560, true, s, W, H);
+  c.move(w, 6, 320, 560, s);
+  frames(1);
+  CHECK(c.stickFinger == 6 && w.input.stick.x > 0.6f);
+  c.up(w, 6, 320, 560, s);
+  // every kind of screen, with and without pedals: a small phone, a tall phone, a tablet
+  w.saved.clear();
+  for (Vec2 screen : {Vec2(1334, 750), Vec2(1864, 860), Vec2(780, 1688), Vec2(2048, 1536)}) for (float gas : {1.f, 2.f}) {
+    w.saved["touch.gas"] = gas;
+    c.layout(w, int(screen.x), int(screen.y), s, 1 / 60.f);
+    CHECK(c.buttons.size() >= 5);
+    for (auto& a : c.buttons) {
+      CHECK(a.x - a.r >= 0 && a.x + a.r <= screen.x && a.y + a.r <= screen.y);
+      for (auto& o : c.buttons) if (&a != &o) CHECK(std::max(std::fabs(a.x - o.x), std::fabs(a.y - o.y)) > (a.r + o.r) * 0.72f);
+    }
+  }
+}
 static void testRush() {  // a whole race of the racing game with the computer at the wheel, then back to the garage
   std::string text = readFile("games/rush.zino");
   CHECK(!text.empty());
@@ -501,7 +596,7 @@ int main(int argc, char** argv) {
     return problems.empty() ? 0 : 1;
   }
   std::string only = a.get("--only", "");
-  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"rays", testRays}, {"audio", testAudio}, {"samples", testSamples}, {"roads", testRoads}, {"rush", testRush}};
+  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"rays", testRays}, {"audio", testAudio}, {"samples", testSamples}, {"roads", testRoads}, {"rush", testRush}, {"touch", testTouch}};
   for (auto& t : tests) {
     if (!only.empty() && only != t.name) continue;
     current = t.name;

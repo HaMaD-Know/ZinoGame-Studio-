@@ -178,6 +178,10 @@ class Font {
 void uiBox(std::vector<UIQuad>& out, float x, float y, float w, float h, float radius, Vec4 color, int screenW, int screenH);
 /// from, to: part of the ring, in turns clockwise from the top
 void uiRing(std::vector<UIQuad>& out, float cx, float cy, float r, float thick, Vec4 color, int screenW, int screenH, float from = 0, float to = 1);
+/// A raised touch button; radius: of its corners, press: 0..1
+void uiKey(std::vector<UIQuad>& out, float cx, float cy, float r, float radius, Vec4 color, float press, int screenW, int screenH);
+/// Pictures for buttons: 0 arrow (turned by `turn` quarter turns, 0 = right), 1 flame, 2 sliding car, 3 brake
+void uiIcon(std::vector<UIQuad>& out, float cx, float cy, float r, int icon, Vec4 color, int screenW, int screenH, int turn = 0);
 void uiLine(std::vector<UIQuad>& out, Vec2 a, Vec2 b, float thick, Vec4 color, int screenW, int screenH);
 
 }  // namespace zino

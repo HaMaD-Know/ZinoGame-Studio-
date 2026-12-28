@@ -49,7 +49,7 @@ export interface Project {
   scripts: Script[]
   assets: Asset[]
   shaders: ShaderDoc[]
-  settings: { music?: string; musicVolume?: number; app?: { id: string; version: string; build: number; orientation: 'any' | 'landscape' | 'portrait'; icon?: string } }
+  settings: { music?: string; musicVolume?: number; orientation?: string; app?: { id: string; version: string; build: number; orientation: 'any' | 'landscape' | 'portrait'; icon?: string } }
 }
 export interface LogLine { kind: 'info' | 'warn' | 'error'; text: string; script?: string; line?: number; n: number }
 export interface Problem { line: number; col: number; text: string }

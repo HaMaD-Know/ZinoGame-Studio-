@@ -18,7 +18,7 @@ const serve = (read) => new Promise((done) => {
 })
 const only = process.argv[2]
 let failed = 0
-const check = (part, name, ok, more = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${part}: ${name}${ok ? '' : ' ' + JSON.stringify(more).slice(0, 400)}`) }
+const check = (part, name, ok, more = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${part}: ${name}${ok ? '' : ' ' + JSON.stringify(more).slice(0, 1800)}`) }
 const state = (p, f, a) => p.evaluate(`(${f})(window.zino.store.getState(), window.zino, ${JSON.stringify(a ?? null)})`)
 const until = (p, f, ms = 40000) => p.waitForFunction(`(${f})(window.zino?.store.getState() ?? {}, window.zino)`, null, { timeout: ms, polling: 100 })
 const objects = (p) => state(p, 's => s.project.scenes[0].objects.length')
@@ -86,9 +86,12 @@ const parts = {
       await p.waitForTimeout(400)
     }
     await drag(await p.locator('.blocklyFlyout .blocklyDraggable').first().boundingBox(), 1130, 480)  // out of the drawer
+    await p.locator('.blocklyWorkspace .blocklyDraggable').filter({ hasText: 'move' }).last().waitFor({ timeout: 8000 })
+    await p.waitForTimeout(400)
     const hat = await p.locator('.blocklyMainBackground ~ * .blocklyDraggable, .blocklyWorkspace .blocklyDraggable').filter({ hasText: 'game starts' }).first().boundingBox()
     const loose = await p.locator('.blocklyWorkspace .blocklyDraggable').filter({ hasText: 'move' }).last().boundingBox()
     await drag(loose, hat.x + 10, hat.y + hat.height + 8)
+    await until(p, 's => /void start\\(\\) \\{\\s+\\S+.*;/.test(s.project.scripts.at(-1).code)', 8000).catch(() => {})
     const code = await state(p, 's => s.project.scripts.at(-1).code')
     t('dragging a block writes C++', /void start\(\) \{\s+\S+.*;/.test(code), code)
     await p.getByRole('button', { name: 'New shader' }).click()
@@ -114,6 +117,27 @@ const parts = {
     await p.getByRole('button', { name: 'Play', exact: true }).click()
     await until(p, "(s, z) => z.host.command('state').time > 1.5")
     t('it plays without errors', !(await bad(p)).length, await bad(p))
+    // fingers: the settings button makes the game wait, a dragged button stays where it was put
+    const finger = (type, x, y, covered = 0) => p.evaluate(([type, x, y, covered]) => {
+      const c = window.zino.host.canvas, r = c.getBoundingClientRect(), u = Math.min(1.35, Math.max(0.7, Math.min(r.width / 560, r.height / 375)))
+      c.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', bubbles: true, clientX: x < 0 ? r.right + x * u : r.left + x * u, clientY: y < 0 ? r.bottom + y * u : r.top + covered + y * u }))
+    }, [type, x, y, covered])
+    const time = () => state(p, "(s, z) => z.host.command('state').time")
+    await finger('pointerdown', 60, -72)
+    await finger('pointerup', 60, -72)
+    await p.waitForTimeout(700)
+    await finger('pointerdown', -32, 32, 56)
+    await finger('pointerup', -32, 32, 56)
+    await p.waitForTimeout(700)
+    const held = await time()
+    await finger('pointerdown', -74, -80)
+    await finger('pointermove', -94, -100)
+    await finger('pointerup', -94, -100)
+    await p.waitForTimeout(700)
+    t('the game waits while touch controls are arranged', (await time()) === held, [held, await time()])
+    t('a dragged button is remembered', Math.abs((await p.evaluate(() => JSON.stringify(localStorage))).match(/touch\.space\.x[^-\d]*(-?[\d.]+)/)?.[1] - -84) < 2, await p.evaluate(() => JSON.stringify(localStorage)))
+    await state(p, "(s, z) => z.host.key('escape', true)")
+    await until(p, `(s, z) => z.host.command('state').time > ${held + 0.2}`)
   },
   async animation(p, t) {
     await p.getByRole('button', { name: 'New game' }).click()

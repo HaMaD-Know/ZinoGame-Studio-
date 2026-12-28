@@ -14,6 +14,7 @@ vector<string> levels = {"Sunday drive", "Rush hour", "Full throttle"};
 
 void start() {
   car = find("Car");
+  showTouchSettings(false);
   mode = int(load("mode", 0));
   track = int(load("track", 0));
   level = int(load("level", 1));
@@ -67,6 +68,11 @@ void home() {
   float bw = textWidth(m, 20) + 40;
   panel(W - bw - 36, 30, bw, 42);
   words(m, W - 56, 58, 20, CREAM, "right");
+  if (usingTouch()) {
+    panel(W - bw - 256, 26, 200, 50);
+    words("Touch controls", W - bw - 156, 58, 20, CREAM, "center");
+    if (tapped(W - bw - 256, 16, 200, 70)) { playSound("click", 0.6); openTouchSettings(); }
+  }
   if (tapped(W - bw - 36, 30, bw, 42) || keyPressed("m")) { save("mute", mute ? 0 : 1); if (mute) playMusic("garage", 0.5); else stopMusic(); }
 }
 

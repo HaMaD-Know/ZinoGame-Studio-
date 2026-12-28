@@ -51,7 +51,7 @@ export function rush(): Project {
     return { id: t.id, name: t.name, env: t.env, objects }
   })
   if (!demo) scenes.unshift(garage())
-  return { name: '800 Rush', startScene: demo || 'menu', scenes, scripts, assets: [{ id: 'maruti', name: 'Maruti 800', type: 'model', data: 'data:model/gltf-binary;base64,' + readFileSync(join(here, '../assets/maruti-800.glb')).toString('base64') }], shaders: [], settings: {} } as Project
+  return { name: '800 Rush', startScene: demo || 'menu', scenes, scripts, assets: [{ id: 'maruti', name: 'Maruti 800', type: 'model', data: 'data:model/gltf-binary;base64,' + readFileSync(join(here, '../assets/maruti-800.glb')).toString('base64') }], shaders: [], settings: { orientation: 'landscape' } } as Project
 }
 
 /** The garage, where everything starts. */

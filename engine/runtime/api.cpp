@@ -246,6 +246,8 @@ void World::buildApi(script::Api& a) {
   a.add("Input", "vec3 pointer()", "The place in the world under the finger or mouse", FN { RayHit h; Ray r = W.input.pointer; c.ret = Value::V3(W.phys_->raycast(r.o, r.d, 500, h, c.self) ? h.pos : r.o + zino::normalize(r.d) * 20.f); });
   a.add("Input", "Object pointerObject()", "The object under the finger or mouse", FN { RayHit h; Ray r = W.input.pointer; if (W.phys_->raycast(r.o, r.d, 500, h, c.self)) c.ret = Value::Int(int(h.entity)); });
   a.add("Input", "void addButton(string label, string key)", "Adds a touch button that works like a key", FN { for (auto& b : W.hud.buttons) if (b.key == low(c.s(1))) { b.label = c.s(0); return; } W.hud.buttons.push_back({c.s(0), low(c.s(1))}); });
+  a.add("Input", "void openTouchSettings()", "Lets the player move, size and choose the touch controls. The game waits meanwhile", FN { (void)c; W.hud.openTouch = true; });
+  a.add("Input", "void showTouchSettings(bool show)", "Shows or hides the small button for the touch settings. Hide it when your own menu has one", FN { W.hud.touchSettings = c.b(0); });
 
   // ------------------------------------------------ game
   a.add("Game", "int score()", "The score", FN { c.ret = Value::Int(W.score); });

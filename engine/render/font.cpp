@@ -88,6 +88,19 @@ void uiRing(std::vector<UIQuad>& out, float cx, float cy, float r, float th, Vec
   Vec4 b[4] = {{-e, -e, r, r}, {e, -e, r, r}, {e, e, r, r}, {-e, e, r, r}};
   quad(out, p, t, b, c, {2, th, from, to - from}, W, H);
 }
+void uiKey(std::vector<UIQuad>& out, float cx, float cy, float r, float radius, Vec4 c, float press, int W, int H) {
+  float e = r * 1.25f;  // room for the shadow
+  Vec2 p[4] = {{cx - e, cy - e}, {cx + e, cy - e}, {cx + e, cy + e}, {cx - e, cy + e}}, t[4];
+  Vec4 b[4] = {{-e, -e, r, r}, {e, -e, r, r}, {e, e, r, r}, {-e, e, r, r}};
+  quad(out, p, t, b, c, {4, std::min(radius, r), press, 0}, W, H);
+}
+void uiIcon(std::vector<UIQuad>& out, float cx, float cy, float r, int icon, Vec4 c, int W, int H, int turn) {
+  Vec2 p[4] = {{cx - r, cy - r}, {cx + r, cy - r}, {cx + r, cy + r}, {cx - r, cy + r}}, t[4];
+  Vec4 b[4];
+  static const float x[4] = {-1, 1, 1, -1}, y[4] = {-1, -1, 1, 1};
+  for (int i = 0; i < 4; i++) { int k = (i - turn + 8) % 4; b[i] = {x[k], y[k], 0, 0}; }
+  quad(out, p, t, b, c, {3, float(icon), 0, 0}, W, H);
+}
 void uiLine(std::vector<UIQuad>& out, Vec2 a, Vec2 b, float th, Vec4 c, int W, int H) {
   Vec2 d = b - a;
   float l = length(d), hx = l / 2 + th / 2, hy = th / 2;

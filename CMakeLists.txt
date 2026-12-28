@@ -83,7 +83,7 @@ else()
   enable_testing()
   add_executable(zino_tests tests/engine_tests.cpp)
   target_link_libraries(zino_tests PRIVATE zino)
-  foreach(t math json shapes messages scripts physics player car world animation rays audio samples roads rush)
+  foreach(t math json shapes messages scripts physics player car world animation rays audio samples roads rush touch)
     add_test(NAME ${t} COMMAND zino_tests --only ${t} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endforeach()
   # the same script, interpreted and compiled by this C++ compiler, has to print the same text

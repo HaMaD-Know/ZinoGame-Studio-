@@ -107,6 +107,9 @@ export class Host {
   }
 
   private dpr = 1
+  private edges = ''
+  /** Points at the top that belong to buttons of the page. */
+  covered = 0
   fit(tell = true) {
     const r = this.canvas.getBoundingClientRect()
     let d = Math.min(devicePixelRatio || 1, 2)
@@ -117,7 +120,10 @@ export class Host {
       this.canvas.height = h
       this.dpr = d
     }
-    if (tell) this.m._zino_resize(w, h, d)
+    if (!tell) return
+    this.m._zino_resize(w, h, d)
+    const key = [w, h, r.left, r.top, innerWidth, innerHeight, this.covered].join()
+    if (key !== this.edges) { this.edges = key; this.command('options', { safe: notches(r).map((v, i) => (i === 1 ? Math.max(v, this.covered) : v)) }) }
   }
   private tick = (now: number) => {
     requestAnimationFrame(this.tick)
@@ -161,7 +167,7 @@ export class Host {
     })
     c.addEventListener('pointermove', (e) => {
       if (document.pointerLockElement === c) this.m._zino_look(e.movementX, e.movementY)
-      else for (const k of e.getCoalescedEvents?.().slice(-1) ?? [e]) send(1, k)
+      else send(1, e.getCoalescedEvents?.().at(-1) ?? e)
     })
     c.addEventListener('pointerup', (e) => send(2, e))
     c.addEventListener('pointercancel', (e) => send(3, e))
@@ -186,6 +192,16 @@ export class Host {
   }
 }
 
+/** How much of the picture lies under a notch, round corners or the home bar: left, top, right, bottom. */
+function notches(r: DOMRect): number[] {
+  const e = document.createElement('div')
+  e.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'
+  document.body.append(e)
+  const s = getComputedStyle(e), n = (v: string) => parseFloat(v) || 0
+  const out = [n(s.paddingLeft) - r.left, n(s.paddingTop) - r.top, n(s.paddingRight) - (innerWidth - r.right), n(s.paddingBottom) - (innerHeight - r.bottom)]
+  e.remove()
+  return out.map((v) => Math.max(0, v))
+}
 export function dataBytes(url: string): Uint8Array {
   const s = atob(url.slice(url.indexOf(',') + 1)), b = new Uint8Array(s.length)
   for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i)
