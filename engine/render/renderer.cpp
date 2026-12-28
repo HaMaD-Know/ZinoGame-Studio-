@@ -968,7 +968,7 @@ void Renderer::Impl::render(FrameInput& in) {
   sExpo.use();
   sExpo.tex("uSrc", 0, lum);
   sExpo.tex("uAux", 1, expo[expoIdx]);
-  sExpo.set("uP", Vec4(haveHistory ? in.dt : -1.f, -3.2f, 4.5f, e.exposure));
+  sExpo.set("uP", Vec4(haveHistory ? in.dt : -1.f, -3.2f, 4.5f, e.exposure + 0.25f));
   fullscreen();
   expoIdx = en;
 

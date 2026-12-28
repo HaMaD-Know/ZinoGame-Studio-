@@ -110,7 +110,7 @@ struct FrameInput {
   std::vector<UIQuad> ui;
   float gridStep = 0;     ///< > 0 shows the editor grid
   bool cameraCut = false; ///< skip temporal history (teleports)
-  void clear() { draws.clear(); lights.clear(); water.clear(); grass.clear(); particles.clear(); joints.clear(); lines.clear(); tris.clear(); ui.clear(); cameraCut = false; }
+  void clear() { draws.clear(); lights.clear(); water.clear(); grass.clear(); particles.clear(); joints.clear(); lines.clear(); tris.clear(); ui.clear(); cameraCut = false; gridStep = 0; }
 };
 
 struct FrameStats { int draws = 0, instances = 0, triangles = 0, lights = 0; };

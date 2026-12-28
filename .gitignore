@@ -7,3 +7,5 @@ studio/public/engine/
 test-results/
 playwright-report/
 .vscode/
+studio/public/games/
+studio/public/player/player.js

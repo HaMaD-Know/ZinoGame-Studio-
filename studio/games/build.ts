@@ -37,7 +37,7 @@ class Game {
   }
 }
 const ring = (n: number, r: number, f: (x: number, z: number, i: number, a: number) => void, r2 = r) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; f(+(Math.sin(a) * r).toFixed(2), +(-Math.cos(a) * r2).toFixed(2), i, (-a * 180) / Math.PI) } }
-const coin = { shape: 'ring', tag: 'coin', scale: [0.7, 0.7, 0.7] as V3, rot: [90, 0, 0] as V3, mat: { color: '#ffc21a', metallic: 1, roughness: 0.25, glow: 0.35, emissive: '#ffae00' }, body: { type: 'static', sensor: true } }
+const coin = { shape: 'coin', tag: 'coin', scale: [0.8, 0.8, 0.8] as V3, mat: { color: '#ffc02e', metallic: 0.85, roughness: 0.28, glow: 0.3, emissive: '#ff9d00' }, body: { type: 'static', sensor: true } }
 const orange = { shape: 'bot', mat: { color: '#ff6a2b' }, player: { view: 'third' } }
 
 // ------------------------------------------------------------------ what "New game" starts with
@@ -77,7 +77,7 @@ const orange = { shape: 'bot', mat: { color: '#ff6a2b' }, player: { view: 'third
   g.add('Rules', {}, [0, 0, 0], 'Rules')
   g.add('Zino', { ...orange, ground: 0.2 }, [0, 0, 26])
   g.add('Pip', { shape: 'bot', mat: { color: '#2f7bff' }, rot: [0, 200, 0], ground: 0 }, [-4, 0, 19], 'Guide')
-  g.add('Trees', { scatter: { kind: 'trees', count: 75, radius: 55, seed: 2, minHeight: 2.6, clear: 10 } })
+  g.add('Trees', { scatter: { kind: 'trees', count: 75, radius: 55, seed: 5, minHeight: 2.6, clear: 10 } })
   g.add('Palms', { scatter: { kind: 'palms', count: 60, radius: 85, seed: 5, minHeight: 0.9 } })
   g.add('Rocks', { scatter: { kind: 'rocks', count: 70, radius: 85, seed: 3, slope: 0.7 } })
   g.add('Bushes', { scatter: { kind: 'bushes', count: 60, radius: 60, seed: 8, minHeight: 2 } })
@@ -121,10 +121,10 @@ float began = 0;
 // The gate to drive through next glows
 void light() {
   for (int i = 0; i < GATES; i++) {
-    for (string side : {"L", "R"}) {
+    for (string side : {"L", "R", "B"}) {
       Object post = find("Gate " + str(i + 1) + side);
       post.setColor(i == gate ? "#ffd23c" : "#8a7f76");
-      post.setGlow(i == gate ? 6 : 0);
+      post.setGlow(i == gate ? 3 : 0);
     }
   }
 }
@@ -147,6 +147,7 @@ void start() {
 }
 
 void update(float dt) {
+  if (began == 0) player().setVelocity(vec3(0, player().velocity().y, 0));  // no early starts
   if (!racing) return;
   float t = round((time() - began) * 10) / 10;
   setLabel("Time", str(t) + " s");
@@ -193,7 +194,7 @@ void update(float dt) {
   vec3 target = find("Gate " + str(gate + 1)).position();
   vec3 way = target - position();
   way.y = 0;
-  if (length(way) < 9) {
+  if (length(way) < 12) {
     gate++;
     if (gate == GATES) {
       gate = 0;
@@ -205,20 +206,20 @@ void update(float dt) {
   way = normalize(way);
   float side = dot(way, right());
   float ahead = dot(way, forward());
-  float steer = ahead < 0 ? (side > 0 ? 1.0 : -1.0) : clamp(side * 2.2, -1.0, 1.0);
-  drive(skill * (1 - abs(steer) * 0.45), steer);
+  float steer = ahead < 0 ? (side > 0 ? 1.0 : -1.0) : clamp(side * 1.3, -1.0, 1.0);
+  drive(skill * (1 - abs(steer) * 0.6), steer);
 
   // Turned over or wedged against something: start again at the gate
   stuck = speed() < 1.5 ? stuck + dt : 0;
   if (stuck > 3) {
     stuck = 0;
-    setPosition(position() + vec3(0, 1.5, 0));
+    setPosition(find("Gate " + str((gate + GATES - 1) % GATES + 1)).position());
     setVelocity(vec3(0, 0, 0));
     lookAt(target);
   }
 }
 `)
-  g.add('Desert', { terrain: { style: 'dunes', size: 420, height: 9, seed: 4, low: 'sand', path: 'sand', slope: 'sand', grass: false, scale: 0.12 }, mat: { bump: 0.55 } })
+  g.add('Desert', { terrain: { style: 'dunes', size: 420, height: 4.5, seed: 4, low: 'sand', path: 'sand', slope: 'sand', grass: false, scale: 0.12 }, mat: { bump: 0.55 } })
   g.add('Race', {}, [0, 0, 0], 'Race')
   const car = (color: string, more = {}) => ({ shape: 'car', mat: { color, shading: 'clearcoat', metallic: 0.3, roughness: 0.3 }, car: { power: 720, ...more }, ground: 1 })
   g.add('Your car', { ...car('#ff5a1f'), rot: [0, -90, 0] }, [-12, 0, -RZ + 3])
@@ -228,7 +229,8 @@ void update(float dt) {
   ring(N, RX, (x, z, i, a) => {
     const k = Math.atan2(RZ * Math.sin((-a * Math.PI) / 180), RX * Math.cos((-a * Math.PI) / 180)), ax = -Math.sin(k), az = Math.cos(k), n = i + 1
     g.add(`Gate ${n}`, { ground: 2 }, [x, 0, z])
-    ;[['L', -5.5], ['R', 5.5]].forEach(([s, d]) => g.add(`Gate ${n}${s}`, { shape: 'capsule', scale: [0.45, 3.4, 0.45], mat: { color: '#8a7f76' }, body: { type: 'static' }, ground: 1.6 }, [+(x + ax * (d as number)).toFixed(2), 0, +(z + az * (d as number)).toFixed(2)]))
+    ;[['L', -7], ['R', 7]].forEach(([s, d]) => g.add(`Gate ${n}${s}`, { shape: 'cylinder', scale: [0.4, 10, 0.4], mat: { color: '#8a7f76' }, body: { type: 'static' }, ground: 3.2 }, [+(x + ax * (d as number)).toFixed(2), 0, +(z + az * (d as number)).toFixed(2)]))
+    g.add(`Gate ${n}B`, { shape: 'rounded', scale: [0.5, 0.9, 15.4], rot: [0, +((Math.atan2(ax, az) * 180) / Math.PI).toFixed(1), 0], mat: { color: '#8a7f76' }, body: { type: 'none' }, ground: 8 }, [x, 0, z])
   }, RZ)
   g.add('Rocks', { scatter: { kind: 'rocks', count: 90, radius: 48, seed: 7, slope: 0.8, size: 1.8, color: '#e0a070' } })
   g.add('Far rocks', { scatter: { kind: 'rocks', count: 160, radius: 200, seed: 9, slope: 0.9, size: 4, clear: 115, color: '#e0a070' } })

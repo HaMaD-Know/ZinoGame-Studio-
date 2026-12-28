@@ -38,7 +38,7 @@ export const CATALOG: { name: string; items: Item[] }[] = [
   },
   {
     name: 'Gameplay', items: [
-      withScript('Coin', 'coin', 'Collect it for a point', () => ({ shape: 'ring', tag: 'coin', scale: [0.7, 0.7, 0.7], rot: [90, 0, 0], mat: { color: '#ffc21a', metallic: 1, roughness: 0.25, glow: 0.35, emissive: '#ffae00' }, body: { type: 'static', sensor: true } }), 1),
+      withScript('Coin', 'coin', 'Collect it for a point', () => ({ shape: 'coin', tag: 'coin', scale: [0.8, 0.8, 0.8], mat: { color: '#ffc02e', metallic: 0.85, roughness: 0.28, glow: 0.3, emissive: '#ff9d00' }, body: { type: 'static', sensor: true } }), 1),
       withScript('Jump pad', 'pad', 'Throws you into the air', () => ({ shape: 'cylinder', scale: [1.8, 0.3, 1.8], mat: { color: '#21c7a8', glow: 1.2, emissive: '#21c7a8' }, body: { type: 'static' } }), 0.15),
       withScript('Danger', 'spike', 'Touch it and the game is over', () => ({ shape: 'cone', scale: [1, 1.2, 1], mat: { color: '#d6203a', roughness: 0.3 }, body: { type: 'static', sensor: true } }), 0.6),
       withScript('Goal', 'flag', 'Reach it to win', () => ({ shape: 'star', scale: [1.6, 1.6, 1.6], mat: { color: '#ffd84a', glow: 2.5, emissive: '#ffcf30' }, body: { type: 'static', sensor: true } }), 1.4),

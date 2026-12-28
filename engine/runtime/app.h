@@ -35,7 +35,7 @@ class App {
   Editor editor;
   Controls controls;
   float fps = 60;
-  bool autoScale = true;
+  bool autoScale = true, hud = true;
 
  private:
   void push(const Json& j);

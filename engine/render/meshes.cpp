@@ -125,6 +125,17 @@ MeshData cylinder(int seg, float top, float b) {
   } else put(0, 0.5f, side);
   return revolve(p, n, seg);
 }
+static MeshData coin() {  // standing on its edge, with a raised rim and a stud on each face
+  std::vector<Vec2> p, n;
+  auto line = [&](Vec2 a, Vec2 b) { Vec2 d{b.x - a.x, b.y - a.y}; float l = std::sqrt(d.x * d.x + d.y * d.y); Vec2 nn{d.y / l, -d.x / l}; p.push_back(a); p.push_back(b); n.push_back(nn); n.push_back(nn); };
+  const Vec2 half[] = {{0, -0.075f}, {0.17f, -0.075f}, {0.20f, -0.045f}, {0.37f, -0.045f}, {0.40f, -0.08f}, {0.475f, -0.08f}, {0.5f, -0.055f}, {0.5f, 0}};
+  for (int i = 0; i + 1 < 8; i++) line(half[i], half[i + 1]);
+  for (int i = 7; i > 0; i--) line({half[i].x, -half[i].y}, {half[i - 1].x, -half[i - 1].y});
+  MeshData m = revolve(p, n, 40);
+  for (auto& v : m.v) { v.pos = {v.pos.x, -v.pos.z, v.pos.y}; v.nrm = {v.nrm.x, -v.nrm.z, v.nrm.y}; }
+  m.computeBox();
+  return m;
+}
 MeshData capsule(int seg, int rings) {  // 1 tall, 0.5 wide
   std::vector<Vec2> p, n;
   for (int h = 0; h < 2; h++)
@@ -413,7 +424,7 @@ MeshData polarGrid(float radius, int rings, int seg) {
   return m;
 }
 const std::vector<std::string>& names() {
-  static const std::vector<std::string> n = {"cube", "rounded", "sphere", "cylinder", "capsule", "cone", "torus", "ring", "plane", "wedge", "pyramid", "gem", "star", "heart", "arch", "stairs", "rock1", "rock2", "rock3", "crystal", "mushroom", "flower1"};
+  static const std::vector<std::string> n = {"cube", "rounded", "sphere", "cylinder", "capsule", "cone", "torus", "ring", "coin", "plane", "wedge", "pyramid", "gem", "star", "heart", "arch", "stairs", "rock1", "rock2", "rock3", "crystal", "mushroom", "flower1"};
   return n;
 }
 // ---- composed shapes
@@ -513,6 +524,7 @@ MeshData byName(const std::string& s) {
   if (s == "cone") return cylinder(48, 0.0f, 0.02f);
   if (s == "torus") return torus();
   if (s == "ring") return torus(0.06f);
+  if (s == "coin") return coin();
   if (s == "plane") return plane();
   if (s == "wedge") return wedge();
   if (s == "pyramid") return pyramid();

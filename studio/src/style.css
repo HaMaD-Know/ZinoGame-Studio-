@@ -236,6 +236,9 @@ dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 
   [data-panel=console] .bottom { display: block; } .bottom .bar { display: none; } .bottom .console { display: block; height: 100%; }
   [data-panel=code] .editor { height: 62dvh; display: block; }
   .app.playing .left, .app.playing .right, .app.playing .editor, .app.playing .bottom, .app.playing .phone, .left .tabs, .views { display: none !important; }
+  .app:is([data-panel=objects], [data-panel=add], [data-panel=inspect], [data-panel=console]) .tools { flex-direction: row; } .app:not([data-panel=none]) .tools button { width: 40px; height: 40px; min-height: 40px; }
+  .app:is([data-panel=objects], [data-panel=add], [data-panel=inspect], [data-panel=console]) .tools hr { width: 0; height: 24px; margin: auto 3px; border: 0; border-left: 1px solid #ffffff33; }
+  [data-panel=code] .tools { display: none; }
   .phone { grid-area: phone; display: flex; background: var(--panel); border-top: 1px solid var(--ground); }
   .phone button { position: relative; flex: 1; flex-direction: column; gap: 2px; min-height: 54px; border-radius: 0; background: none; font-size: 13px; }
   .phone button[aria-pressed='true'] { background: var(--raised); color: #ffb08a; } .phone i { position: absolute; top: 8px; right: 28%; }

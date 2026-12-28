@@ -97,7 +97,13 @@ function init(this: Blockly.Block, d: Def) {
   }
   if (waiting.length) flush(this.appendDummyInput())
   this.setInputsInline(true)
-  this.setStyle(d.cat.toLowerCase())
+  this.setStyle(d.type === 'object' ? 'pick' : d.cat.toLowerCase())
+  const who = this.getField('who'), tag = this.getField('tag')
+  if (who && tag) {  // the word only matters when it says which tag or name
+    const show = (v: string) => { const on = v === 'tag' || v === 'name'; if (tag.isVisible() !== on) { tag.setVisible(on); (this as Blockly.BlockSvg).queueRender?.() } return undefined }
+    who.setValidator(show)
+    show(String(who.getValue()))
+  }
   if (d.tip) this.setTooltip(d.tip)
   if (d.form === 'hat') { this.setNextStatement(true); (this as any).hat = 'cap' }
   else if (d.form === 'do' || d.form === 'end') { this.setPreviousStatement(true); if (d.form === 'do') this.setNextStatement(true) }
@@ -113,6 +119,7 @@ export function setup() {
 }
 const shade = (hex: string, k: number) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('')
 const styles = Object.fromEntries(CATEGORIES.map(([n, c]) => [n.toLowerCase(), { colourPrimary: c, colourSecondary: shade(c, 0.86), colourTertiary: shade(c, 0.72), hat: '' }]))
+styles.pick = { colourPrimary: '#5c4867', colourSecondary: '#5c4867', colourTertiary: '#8a7396', hat: '' }
 const theme = Blockly.Theme.defineTheme('zino', {
   name: 'zino', base: Blockly.Themes.Zelos,
   blockStyles: styles,

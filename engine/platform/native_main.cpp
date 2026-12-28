@@ -1,4 +1,6 @@
 // Desktop player and tool:  zino_player game.zino [--quality 0-3] [--scene NAME] [--screenshot out.png] [--frames N]
+//   for pictures and tests: [--after SECONDS] plays that long before drawing, [--keys "w space"] holds keys,
+//                           [--camera "x y z  atx aty atz"] fixes the camera, [--no-hud] leaves out text and buttons
 //                           zino_player --header        prints zino.h
 //                           zino_player --api           prints the script API as JSON
 //                           zino_player --native game.zino   prints the scripts as C++ for a native build
@@ -98,7 +100,8 @@ int main(int argc, char** argv) {
   auto drain = [&] {
     std::string ev = app.takeEvents();
     if (ev.empty()) return;
-    for (auto& e : Json::parse(ev).items()) {
+    Json list = Json::parse(ev);
+    for (auto& e : list.items()) {
       const std::string& t = e["type"].str();
       if (t == "save") { saves.set(e["key"].str(), e["value"]); std::ofstream(saveFile) << saves.dump(); }
       else if (t == "log") { (e["kind"].str() == "error" ? std::cerr : std::cout) << e["text"].str() << std::endl; errors += e["kind"].str() == "error"; }
@@ -125,6 +128,17 @@ int main(int argc, char** argv) {
   app.load(text);
   if (a.has("--scene")) app.world.openScene(a.get("--scene", ""));
   if (!a.has("--edit")) app.play();
+
+  if (a.has("--no-hud")) app.hud = false;
+  std::istringstream keys(a.get("--keys", "")), cam(a.get("--camera", ""));
+  for (std::string k; keys >> k;) app.key(k, true);
+  for (int i = int(atof(a.get("--after", "0").c_str()) * 60); i > 0; i--) app.world.update(1 / 60.f);
+  if (Vec3 p, t; cam >> p.x >> p.y >> p.z >> t.x >> t.y >> t.z) {
+    auto& r = app.world.rig;
+    r.fixed = r.cut = true;
+    r.fixedPos = p;
+    r.fixedAt = t;
+  }
 
   ma_device dev;
   bool sound = false;

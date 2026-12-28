@@ -9,8 +9,8 @@
     "build": "tsc --noEmit && npm run player && vite build",
     "preview": "vite preview",
     "games": "node games/build.ts",
-    "test": "vitest run",
-    "e2e": "playwright test"
+    "test:browser": "node test/browser.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

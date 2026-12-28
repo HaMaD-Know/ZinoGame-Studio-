@@ -46,6 +46,7 @@ export class Host {
     const r = h.str('_zino_init', '#' + canvas.id, quality)
     if (r) throw new Error(r === 3 ? 'The graphics driver could not start the engine: ' + (h.events()[0]?.text ?? 'unknown error') : 'This browser has no WebGL 2 with float textures, which the engine needs.')
     h.fit()
+    if (matchMedia('(pointer: coarse)').matches) h.command('options', { touch: true })
     h.listen()
     requestAnimationFrame(h.tick)
     return h

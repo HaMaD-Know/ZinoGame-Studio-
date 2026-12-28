@@ -107,7 +107,7 @@
       "kind": "trees",
       "count": 75,
       "radius": 55,
-      "seed": 2,
+      "seed": 5,
       "minHeight": 2.6,
       "clear": 10
      }
@@ -184,24 +184,19 @@
       8.43,
       -24
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -219,24 +214,19 @@
       9.4,
       -16.97
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -254,24 +244,19 @@
       8.09,
       0
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -289,24 +274,19 @@
       7.28,
       16.97
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -324,24 +304,19 @@
       7.08,
       24
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -359,24 +334,19 @@
       6.24,
       16.97
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -394,24 +364,19 @@
       7.42,
       0
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -429,24 +394,19 @@
       8.36,
       -16.97
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -464,24 +424,19 @@
       7.29,
       -36.8
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -499,24 +454,19 @@
       6.97,
       -16.1
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -534,24 +484,19 @@
       5.89,
       36.8
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -569,24 +514,19 @@
       7.29,
       16.1
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -648,24 +588,19 @@
       15.1,
       6
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -727,24 +662,19 @@
       19.26,
       -2
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",
@@ -806,24 +736,19 @@
       24.73,
       -9
      ],
-     "shape": "ring",
+     "shape": "coin",
      "tag": "coin",
      "scale": [
-      0.7,
-      0.7,
-      0.7
-     ],
-     "rot": [
-      90,
-      0,
-      0
+      0.8,
+      0.8,
+      0.8
      ],
      "mat": {
-      "color": "#ffc21a",
-      "metallic": 1,
-      "roughness": 0.25,
-      "glow": 0.35,
-      "emissive": "#ffae00"
+      "color": "#ffc02e",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "glow": 0.3,
+      "emissive": "#ff9d00"
      },
      "body": {
       "type": "static",

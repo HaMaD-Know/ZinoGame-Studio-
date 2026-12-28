@@ -91,8 +91,8 @@ void App::frame(float dt) {
   view.build(dt, !world.playing);
   view.in.cameraCut = cut && world.playing;
   if (!world.playing) editor.overlay(dpr_);
-  view.hud(controls, dpr_);
-  if (wantsMouse() && !controls.touch && !world.ended) uiBox(view.in.ui, float(renderer.width()) / 2 - 2.5f * dpr_, float(renderer.height()) / 2 - 2.5f * dpr_, 5 * dpr_, 5 * dpr_, 2.5f * dpr_, {1, 1, 1, 0.85f}, renderer.width(), renderer.height());
+  if (hud) view.hud(controls, dpr_);
+  if (hud && wantsMouse() && !controls.touch && !world.ended) uiBox(view.in.ui, float(renderer.width()) / 2 - 2.5f * dpr_, float(renderer.height()) / 2 - 2.5f * dpr_, 5 * dpr_, 5 * dpr_, 2.5f * dpr_, {1, 1, 1, 0.85f}, renderer.width(), renderer.height());
   if (!world.playing) view.in.selected = editor.selected; else view.in.selected.clear();
   renderer.render(view.in);
 }
@@ -146,6 +146,7 @@ std::string App::command(const std::string& text) {
     if (j.has("brushSize")) editor.brushSize = j["brushSize"].num(8);
     if (j.has("brushPower")) editor.brushPower = j["brushPower"].num(0.5f);
     if (j.has("volume")) audio.setMaster(j["volume"].num(0.8f));
+    if (j.has("touch")) controls.touch = j["touch"].boolean();  // show the joystick before the first tap
     if (j.has("autoScale")) autoScale = j["autoScale"].boolean();
   } else if (c == "focus") editor.focus(ids(j["ids"]));
   else if (c == "view") editor.view(j["side"].str());

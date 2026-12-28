@@ -27,7 +27,7 @@
      "terrain": {
       "style": "dunes",
       "size": 420,
-      "height": 9,
+      "height": 4.5,
       "seed": 4,
       "low": "sand",
       "path": "sand",
@@ -56,7 +56,7 @@
      "name": "Your car",
      "pos": [
       -12,
-      5.88,
+      3.44,
       -55
      ],
      "shape": "car",
@@ -80,7 +80,7 @@
      "name": "Rival 1",
      "pos": [
       -12,
-      5.44,
+      3.22,
       -61
      ],
      "shape": "car",
@@ -108,7 +108,7 @@
      "name": "Rival 2",
      "pos": [
       -19,
-      1.31,
+      1.16,
       -61
      ],
      "shape": "car",
@@ -136,7 +136,7 @@
      "name": "Rival 3",
      "pos": [
       -19,
-      2.27,
+      1.63,
       -55
      ],
      "shape": "car",
@@ -164,7 +164,7 @@
      "name": "Gate 1",
      "pos": [
       0,
-      3.58,
+      2.79,
       -58
      ]
     },
@@ -173,14 +173,14 @@
      "name": "Gate 1L",
      "pos": [
       0,
-      2.26,
-      -63.5
+      3.44,
+      -65
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -194,14 +194,14 @@
      "name": "Gate 1R",
      "pos": [
       0,
-      4.41,
-      -52.5
+      4.77,
+      -51
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -212,47 +212,52 @@
     },
     {
      "id": 10,
-     "name": "Gate 2",
+     "name": "Gate 1B",
      "pos": [
-      44,
-      1.45,
-      -50.23
-     ]
-    },
-    {
-     "id": 11,
-     "name": "Gate 2L",
-     "pos": [
-      45.96,
-      2.12,
-      -55.37
+      0,
+      8.79,
+      -58
      ],
-     "shape": "capsule",
+     "shape": "rounded",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      0,
+      0
      ],
      "mat": {
       "color": "#8a7f76"
      },
      "body": {
-      "type": "static"
+      "type": "none"
      }
     },
     {
-     "id": 12,
-     "name": "Gate 2R",
+     "id": 11,
+     "name": "Gate 2",
      "pos": [
-      42.04,
-      1.85,
-      -45.09
+      44,
+      1.73,
+      -50.23
+     ]
+    },
+    {
+     "id": 12,
+     "name": "Gate 2L",
+     "pos": [
+      46.49,
+      3.65,
+      -56.77
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -263,47 +268,73 @@
     },
     {
      "id": 13,
-     "name": "Gate 3",
+     "name": "Gate 2R",
      "pos": [
-      76.21,
-      2.8,
-      -29
-     ]
-    },
-    {
-     "id": 14,
-     "name": "Gate 3L",
-     "pos": [
-      80.35,
-      4.34,
-      -32.62
+      41.51,
+      3.88,
+      -43.69
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
      },
      "body": {
       "type": "static"
+     }
+    },
+    {
+     "id": 14,
+     "name": "Gate 2B",
+     "pos": [
+      44,
+      7.73,
+      -50.23
+     ],
+     "shape": "rounded",
+     "scale": [
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      -20.8,
+      0
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "none"
      }
     },
     {
      "id": 15,
-     "name": "Gate 3R",
+     "name": "Gate 3",
      "pos": [
-      72.07,
-      1.31,
-      -25.38
+      76.21,
+      2.4,
+      -29
+     ]
+    },
+    {
+     "id": 16,
+     "name": "Gate 3L",
+     "pos": [
+      81.48,
+      4.82,
+      -33.61
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -313,27 +344,18 @@
      }
     },
     {
-     "id": 16,
-     "name": "Gate 4",
-     "pos": [
-      88,
-      6.34,
-      0
-     ]
-    },
-    {
      "id": 17,
-     "name": "Gate 4L",
+     "name": "Gate 3R",
      "pos": [
-      93.5,
-      2.32,
-      0
+      70.94,
+      3.47,
+      -24.39
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -344,47 +366,52 @@
     },
     {
      "id": 18,
-     "name": "Gate 4R",
+     "name": "Gate 3B",
      "pos": [
-      82.5,
-      5.37,
-      0
+      76.21,
+      8.4,
+      -29
      ],
-     "shape": "capsule",
+     "shape": "rounded",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      -48.8,
+      0
      ],
      "mat": {
       "color": "#8a7f76"
      },
      "body": {
-      "type": "static"
+      "type": "none"
      }
     },
     {
      "id": 19,
-     "name": "Gate 5",
+     "name": "Gate 4",
      "pos": [
-      76.21,
-      5.25,
-      29
+      88,
+      4.17,
+      0
      ]
     },
     {
      "id": 20,
-     "name": "Gate 5L",
+     "name": "Gate 4L",
      "pos": [
-      80.35,
-      6.72,
-      32.62
+      95,
+      3.78,
+      0
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -395,17 +422,17 @@
     },
     {
      "id": 21,
-     "name": "Gate 5R",
+     "name": "Gate 4R",
      "pos": [
-      72.07,
-      2.11,
-      25.38
+      81,
+      4.62,
+      0
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -416,47 +443,52 @@
     },
     {
      "id": 22,
-     "name": "Gate 6",
+     "name": "Gate 4B",
      "pos": [
-      44,
-      3.55,
-      50.23
-     ]
-    },
-    {
-     "id": 23,
-     "name": "Gate 6L",
-     "pos": [
-      45.96,
-      6.01,
-      55.37
+      88,
+      10.17,
+      0
      ],
-     "shape": "capsule",
+     "shape": "rounded",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      -90,
+      0
      ],
      "mat": {
       "color": "#8a7f76"
      },
      "body": {
-      "type": "static"
+      "type": "none"
      }
     },
     {
-     "id": 24,
-     "name": "Gate 6R",
+     "id": 23,
+     "name": "Gate 5",
      "pos": [
-      42.04,
-      2.96,
-      45.09
+      76.21,
+      3.62,
+      29
+     ]
+    },
+    {
+     "id": 24,
+     "name": "Gate 5L",
+     "pos": [
+      81.48,
+      5.73,
+      33.61
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -467,47 +499,73 @@
     },
     {
      "id": 25,
-     "name": "Gate 7",
+     "name": "Gate 5R",
      "pos": [
-      0,
-      3.36,
-      58
-     ]
-    },
-    {
-     "id": 26,
-     "name": "Gate 7L",
-     "pos": [
-      0,
-      5.06,
-      63.5
+      70.94,
+      3.42,
+      24.39
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
      },
      "body": {
       "type": "static"
+     }
+    },
+    {
+     "id": 26,
+     "name": "Gate 5B",
+     "pos": [
+      76.21,
+      9.62,
+      29
+     ],
+     "shape": "rounded",
+     "scale": [
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      -131.2,
+      0
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "none"
      }
     },
     {
      "id": 27,
-     "name": "Gate 7R",
+     "name": "Gate 6",
      "pos": [
-      0,
-      1.98,
-      52.5
+      44,
+      2.77,
+      50.23
+     ]
+    },
+    {
+     "id": 28,
+     "name": "Gate 6L",
+     "pos": [
+      46.49,
+      5.66,
+      56.77
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -517,27 +575,18 @@
      }
     },
     {
-     "id": 28,
-     "name": "Gate 8",
-     "pos": [
-      -44,
-      4.73,
-      50.23
-     ]
-    },
-    {
      "id": 29,
-     "name": "Gate 8L",
+     "name": "Gate 6R",
      "pos": [
-      -45.96,
-      6,
-      55.37
+      41.51,
+      4.49,
+      43.69
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -548,47 +597,52 @@
     },
     {
      "id": 30,
-     "name": "Gate 8R",
+     "name": "Gate 6B",
      "pos": [
-      -42.04,
-      2.89,
-      45.09
+      44,
+      8.77,
+      50.23
      ],
-     "shape": "capsule",
+     "shape": "rounded",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      -159.2,
+      0
      ],
      "mat": {
       "color": "#8a7f76"
      },
      "body": {
-      "type": "static"
+      "type": "none"
      }
     },
     {
      "id": 31,
-     "name": "Gate 9",
+     "name": "Gate 7",
      "pos": [
-      -76.21,
-      5.17,
-      29
+      0,
+      2.68,
+      58
      ]
     },
     {
      "id": 32,
-     "name": "Gate 9L",
+     "name": "Gate 7L",
      "pos": [
-      -80.35,
-      3.93,
-      32.62
+      0,
+      5.25,
+      65
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -599,17 +653,17 @@
     },
     {
      "id": 33,
-     "name": "Gate 9R",
+     "name": "Gate 7R",
      "pos": [
-      -72.07,
-      5.27,
-      25.38
+      0,
+      3.47,
+      51
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -620,47 +674,52 @@
     },
     {
      "id": 34,
-     "name": "Gate 10",
+     "name": "Gate 7B",
      "pos": [
-      -88,
-      5.74,
-      0
-     ]
-    },
-    {
-     "id": 35,
-     "name": "Gate 10L",
-     "pos": [
-      -93.5,
-      4.84,
-      0
+      0,
+      8.68,
+      58
      ],
-     "shape": "capsule",
+     "shape": "rounded",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      -180,
+      0
      ],
      "mat": {
       "color": "#8a7f76"
      },
      "body": {
-      "type": "static"
+      "type": "none"
      }
     },
     {
-     "id": 36,
-     "name": "Gate 10R",
+     "id": 35,
+     "name": "Gate 8",
      "pos": [
-      -82.5,
-      5.66,
-      0
+      -44,
+      3.36,
+      50.23
+     ]
+    },
+    {
+     "id": 36,
+     "name": "Gate 8L",
+     "pos": [
+      -46.49,
+      5.57,
+      56.77
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -671,47 +730,73 @@
     },
     {
      "id": 37,
-     "name": "Gate 11",
+     "name": "Gate 8R",
      "pos": [
-      -76.21,
-      7.34,
-      -29
-     ]
-    },
-    {
-     "id": 38,
-     "name": "Gate 11L",
-     "pos": [
-      -80.35,
-      6.97,
-      -32.62
+      -41.51,
+      3.72,
+      43.69
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
      },
      "body": {
       "type": "static"
+     }
+    },
+    {
+     "id": 38,
+     "name": "Gate 8B",
+     "pos": [
+      -44,
+      9.36,
+      50.23
+     ],
+     "shape": "rounded",
+     "scale": [
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      159.2,
+      0
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "none"
      }
     },
     {
      "id": 39,
-     "name": "Gate 11R",
+     "name": "Gate 9",
      "pos": [
-      -72.07,
-      6.74,
-      -25.38
+      -76.21,
+      3.58,
+      29
+     ]
+    },
+    {
+     "id": 40,
+     "name": "Gate 9L",
+     "pos": [
+      -81.48,
+      4.22,
+      33.61
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -721,27 +806,18 @@
      }
     },
     {
-     "id": 40,
-     "name": "Gate 12",
-     "pos": [
-      -44,
-      2.9,
-      -50.23
-     ]
-    },
-    {
      "id": 41,
-     "name": "Gate 12L",
+     "name": "Gate 9R",
      "pos": [
-      -45.96,
-      6.71,
-      -55.37
+      -70.94,
+      5.07,
+      24.39
      ],
-     "shape": "capsule",
+     "shape": "cylinder",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -752,17 +828,52 @@
     },
     {
      "id": 42,
-     "name": "Gate 12R",
+     "name": "Gate 9B",
      "pos": [
-      -42.04,
-      2.53,
-      -45.09
+      -76.21,
+      9.58,
+      29
      ],
-     "shape": "capsule",
+     "shape": "rounded",
      "scale": [
-      0.45,
-      3.4,
-      0.45
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      131.2,
+      0
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "none"
+     }
+    },
+    {
+     "id": 43,
+     "name": "Gate 10",
+     "pos": [
+      -88,
+      3.87,
+      0
+     ]
+    },
+    {
+     "id": 44,
+     "name": "Gate 10L",
+     "pos": [
+      -95,
+      4.73,
+      0
+     ],
+     "shape": "cylinder",
+     "scale": [
+      0.4,
+      10,
+      0.4
      ],
      "mat": {
       "color": "#8a7f76"
@@ -772,7 +883,208 @@
      }
     },
     {
-     "id": 43,
+     "id": 45,
+     "name": "Gate 10R",
+     "pos": [
+      -81,
+      5.27,
+      0
+     ],
+     "shape": "cylinder",
+     "scale": [
+      0.4,
+      10,
+      0.4
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 46,
+     "name": "Gate 10B",
+     "pos": [
+      -88,
+      9.87,
+      0
+     ],
+     "shape": "rounded",
+     "scale": [
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      90,
+      0
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "none"
+     }
+    },
+    {
+     "id": 47,
+     "name": "Gate 11",
+     "pos": [
+      -76.21,
+      4.67,
+      -29
+     ]
+    },
+    {
+     "id": 48,
+     "name": "Gate 11L",
+     "pos": [
+      -81.48,
+      5.88,
+      -33.61
+     ],
+     "shape": "cylinder",
+     "scale": [
+      0.4,
+      10,
+      0.4
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 49,
+     "name": "Gate 11R",
+     "pos": [
+      -70.94,
+      5.7,
+      -24.39
+     ],
+     "shape": "cylinder",
+     "scale": [
+      0.4,
+      10,
+      0.4
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 50,
+     "name": "Gate 11B",
+     "pos": [
+      -76.21,
+      10.67,
+      -29
+     ],
+     "shape": "rounded",
+     "scale": [
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      48.8,
+      0
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "none"
+     }
+    },
+    {
+     "id": 51,
+     "name": "Gate 12",
+     "pos": [
+      -44,
+      2.45,
+      -50.23
+     ]
+    },
+    {
+     "id": 52,
+     "name": "Gate 12L",
+     "pos": [
+      -46.49,
+      6,
+      -56.77
+     ],
+     "shape": "cylinder",
+     "scale": [
+      0.4,
+      10,
+      0.4
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 53,
+     "name": "Gate 12R",
+     "pos": [
+      -41.51,
+      3.9,
+      -43.69
+     ],
+     "shape": "cylinder",
+     "scale": [
+      0.4,
+      10,
+      0.4
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 54,
+     "name": "Gate 12B",
+     "pos": [
+      -44,
+      8.45,
+      -50.23
+     ],
+     "shape": "rounded",
+     "scale": [
+      0.5,
+      0.9,
+      15.4
+     ],
+     "rot": [
+      0,
+      20.8,
+      0
+     ],
+     "mat": {
+      "color": "#8a7f76"
+     },
+     "body": {
+      "type": "none"
+     }
+    },
+    {
+     "id": 55,
      "name": "Rocks",
      "pos": [
       0,
@@ -790,7 +1102,7 @@
      }
     },
     {
-     "id": 44,
+     "id": 56,
      "name": "Far rocks",
      "pos": [
       0,
@@ -809,7 +1121,7 @@
      }
     },
     {
-     "id": 45,
+     "id": 57,
      "name": "Oasis palms",
      "pos": [
       0,
@@ -831,13 +1143,13 @@
    "id": "s1",
    "name": "Race",
    "mode": "cpp",
-   "code": "#include \"zino.h\"\n\nconst int GATES = 12;\nconst int LAPS = 2;\n\nint gate = 0;\nint lap = 1;\nbool racing = false;\nfloat began = 0;\n\n// The gate to drive through next glows\nvoid light() {\n  for (int i = 0; i < GATES; i++) {\n    for (string side : {\"L\", \"R\"}) {\n      Object post = find(\"Gate \" + str(i + 1) + side);\n      post.setColor(i == gate ? \"#ffd23c\" : \"#8a7f76\");\n      post.setGlow(i == gate ? 6 : 0);\n    }\n  }\n}\n\nvoid start() {\n  light();\n  setLabel(\"Lap\", \"1 / \" + str(LAPS));\n  if (load(\"best race\") > 0) setLabel(\"Best\", str(load(\"best race\")) + \" s\");\n  wait(1);\n  for (int n = 3; n > 0; n--) {\n    showMessage(n, 0.8);\n    playNote(60, 0.2, \"chip\");\n    wait(0.8);\n  }\n  showMessage(\"Go!\", 1);\n  playNote(72, 0.6, \"chip\");\n  broadcast(\"go\");\n  racing = true;\n  began = time();\n}\n\nvoid update(float dt) {\n  if (!racing) return;\n  float t = round((time() - began) * 10) / 10;\n  setLabel(\"Time\", str(t) + \" s\");\n  setLabel(\"Speed\", str(int(player().speed() * 3.6)) + \" km/h\");\n\n  vec3 middle = find(\"Gate \" + str(gate + 1)).position();\n  if (distance(player().position(), middle) > 8) return;\n  playSound(\"powerup\", 0.6);\n  burst(\"sparkle\", middle, 2);\n  gate++;\n  if (gate == GATES) {\n    gate = 0;\n    lap++;\n    if (lap > LAPS) {\n      racing = false;\n      if (load(\"best race\") == 0 || t < load(\"best race\")) save(\"best race\", t);\n      int place = int(shared(\"finished\")) + 1;\n      win(place == 1 ? \"You win! \" + str(t) + \" s\" : \"Place \" + str(place) + \" in \" + str(t) + \" s\");\n      return;\n    }\n    setLabel(\"Lap\", str(lap) + \" / \" + str(LAPS));\n    showMessage(lap == LAPS ? \"Last lap!\" : \"Lap \" + str(lap));\n  }\n  light();\n}\n"
+   "code": "#include \"zino.h\"\n\nconst int GATES = 12;\nconst int LAPS = 2;\n\nint gate = 0;\nint lap = 1;\nbool racing = false;\nfloat began = 0;\n\n// The gate to drive through next glows\nvoid light() {\n  for (int i = 0; i < GATES; i++) {\n    for (string side : {\"L\", \"R\", \"B\"}) {\n      Object post = find(\"Gate \" + str(i + 1) + side);\n      post.setColor(i == gate ? \"#ffd23c\" : \"#8a7f76\");\n      post.setGlow(i == gate ? 3 : 0);\n    }\n  }\n}\n\nvoid start() {\n  light();\n  setLabel(\"Lap\", \"1 / \" + str(LAPS));\n  if (load(\"best race\") > 0) setLabel(\"Best\", str(load(\"best race\")) + \" s\");\n  wait(1);\n  for (int n = 3; n > 0; n--) {\n    showMessage(n, 0.8);\n    playNote(60, 0.2, \"chip\");\n    wait(0.8);\n  }\n  showMessage(\"Go!\", 1);\n  playNote(72, 0.6, \"chip\");\n  broadcast(\"go\");\n  racing = true;\n  began = time();\n}\n\nvoid update(float dt) {\n  if (began == 0) player().setVelocity(vec3(0, player().velocity().y, 0));  // no early starts\n  if (!racing) return;\n  float t = round((time() - began) * 10) / 10;\n  setLabel(\"Time\", str(t) + \" s\");\n  setLabel(\"Speed\", str(int(player().speed() * 3.6)) + \" km/h\");\n\n  vec3 middle = find(\"Gate \" + str(gate + 1)).position();\n  if (distance(player().position(), middle) > 8) return;\n  playSound(\"powerup\", 0.6);\n  burst(\"sparkle\", middle, 2);\n  gate++;\n  if (gate == GATES) {\n    gate = 0;\n    lap++;\n    if (lap > LAPS) {\n      racing = false;\n      if (load(\"best race\") == 0 || t < load(\"best race\")) save(\"best race\", t);\n      int place = int(shared(\"finished\")) + 1;\n      win(place == 1 ? \"You win! \" + str(t) + \" s\" : \"Place \" + str(place) + \" in \" + str(t) + \" s\");\n      return;\n    }\n    setLabel(\"Lap\", str(lap) + \" / \" + str(LAPS));\n    showMessage(lap == LAPS ? \"Last lap!\" : \"Lap \" + str(lap));\n  }\n  light();\n}\n"
   },
   {
    "id": "s2",
    "name": "Rival",
    "mode": "cpp",
-   "code": "#include \"zino.h\"\n\n// Steers toward one gate after another\nconst int GATES = 12;\nint gate = 0;\nint laps = 0;\nbool go = false;\nfloat stuck = 0;\nfloat skill = 0;\n\nvoid start() { skill = random(0.72, 0.9); }\n\nvoid onMessage(string message) {\n  if (message == \"go\") go = true;\n}\n\nvoid update(float dt) {\n  if (!go) return;\n  vec3 target = find(\"Gate \" + str(gate + 1)).position();\n  vec3 way = target - position();\n  way.y = 0;\n  if (length(way) < 9) {\n    gate++;\n    if (gate == GATES) {\n      gate = 0;\n      laps++;\n      if (laps == 2) { changeShared(\"finished\"); go = false; drive(0, 0); say(\"Done!\"); return; }\n    }\n    return;\n  }\n  way = normalize(way);\n  float side = dot(way, right());\n  float ahead = dot(way, forward());\n  float steer = ahead < 0 ? (side > 0 ? 1.0 : -1.0) : clamp(side * 2.2, -1.0, 1.0);\n  drive(skill * (1 - abs(steer) * 0.45), steer);\n\n  // Turned over or wedged against something: start again at the gate\n  stuck = speed() < 1.5 ? stuck + dt : 0;\n  if (stuck > 3) {\n    stuck = 0;\n    setPosition(position() + vec3(0, 1.5, 0));\n    setVelocity(vec3(0, 0, 0));\n    lookAt(target);\n  }\n}\n"
+   "code": "#include \"zino.h\"\n\n// Steers toward one gate after another\nconst int GATES = 12;\nint gate = 0;\nint laps = 0;\nbool go = false;\nfloat stuck = 0;\nfloat skill = 0;\n\nvoid start() { skill = random(0.72, 0.9); }\n\nvoid onMessage(string message) {\n  if (message == \"go\") go = true;\n}\n\nvoid update(float dt) {\n  if (!go) return;\n  vec3 target = find(\"Gate \" + str(gate + 1)).position();\n  vec3 way = target - position();\n  way.y = 0;\n  if (length(way) < 12) {\n    gate++;\n    if (gate == GATES) {\n      gate = 0;\n      laps++;\n      if (laps == 2) { changeShared(\"finished\"); go = false; drive(0, 0); say(\"Done!\"); return; }\n    }\n    return;\n  }\n  way = normalize(way);\n  float side = dot(way, right());\n  float ahead = dot(way, forward());\n  float steer = ahead < 0 ? (side > 0 ? 1.0 : -1.0) : clamp(side * 1.3, -1.0, 1.0);\n  drive(skill * (1 - abs(steer) * 0.6), steer);\n\n  // Turned over or wedged against something: start again at the gate\n  stuck = speed() < 1.5 ? stuck + dt : 0;\n  if (stuck > 3) {\n    stuck = 0;\n    setPosition(find(\"Gate \" + str((gate + GATES - 1) % GATES + 1)).position());\n    setVelocity(vec3(0, 0, 0));\n    lookAt(target);\n  }\n}\n"
   }
  ],
  "assets": [],
