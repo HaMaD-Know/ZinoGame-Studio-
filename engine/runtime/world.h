@@ -42,7 +42,7 @@ struct Ride {
   float speed = 0, air = 0, steer = 0, yaw = 0;
   int drift = 0, level = 0;         // drift: -1 left, 1 right; level: how charged the drift boost is
   float charge = 0, boost = 0, boostPower = 0, nitro = 0.4f, draft = 0, slide = 0;
-  float s = -1, side = 0, wall = 0, lost = 0, stuck = 0, safe = 0;  // place along the road
+  float s = -1, side = 0, wall = 0, lost = 0, stuck = 0, safe = 0, jam = 0, crawl = 0;  // place along the road
   // engine
   float rpm = 900, shift = 0;
   int gear = 1;

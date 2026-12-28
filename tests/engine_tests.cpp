@@ -6,6 +6,7 @@
 #include "platform/args.h"
 #include "render/rays.h"
 #include "runtime/app.h"
+#include "scene/props.h"
 
 using namespace zino;
 static int failed = 0, checks = 0;
@@ -348,6 +349,17 @@ static void testAudio() {
     a.mix(buf.data(), 4800);
   }
   CHECK(a.play("no such sound") == 0);
+  // motor and tyre loops must not click where they start again
+  for (const char* n : {"motor", "motorload", "squeal", "jet", "cheer"}) {
+    Audio one(48000);
+    one.play(n, 1, 1, true);
+    std::vector<float> all(size_t(48000 * 13));
+    one.mix(all.data(), 48000 * 13 / 2);
+    float usual = 0, most = 0;
+    for (size_t i = 9602; i < all.size(); i += 2) { float d = std::fabs(all[i] - all[i - 2]); if (i < 80000) usual = std::max(usual, d); most = std::max(most, d); }
+    if (most > usual * 1.6f) printf("  %s clicks: %.3f, usually %.3f\n", n, most, usual);
+    CHECK(usual > 0 && most <= usual * 1.6f);
+  }
   for (auto& n : Audio::musicNames()) {
     a.music(n);
     double sum = 0;
@@ -369,8 +381,76 @@ static void testShapes() {
   CHECK(!loadModel(junk, sizeof junk, &err) && !err.empty());
   CHECK(!decodeImage(junk, sizeof junk));
 }
+static void testRoads() {
+  Game g(R"([{"id":1,"name":"Land","terrain":{"style":"hills","size":400,"height":20,"seed":3,"res":129}},
+    {"id":2,"name":"Road","road":{"width":12,"start":40,"blend":20,"points":[{"p":[-120,6,80]},{"p":[60,6,90]},{"p":[130,9,0],"kind":"bridge"},{"p":[60,12,-90],"kind":"tunnel"},{"p":[-90,9,-80],"kind":"ground"},{"p":[-140,7,0]}]}},
+    {"id":3,"name":"Trees","scatter":{"kind":"house","road":true,"near":6,"far":20,"count":30}},
+    {"id":4,"name":"Cone","shape":"trafficcone","onRoad":{"distance":100,"side":3}},
+    {"id":5,"name":"Car","shape":"cube","scale":[1.5,1.2,3.4],"car":{"style":"arcade","topSpeed":150},"onRoad":{"distance":30,"side":0,"height":0.8}},
+    {"id":6,"name":"Script","scripts":["s1"]}])", {R"(void start() {
+      print("same", abs(roadDistance(roadPoint(120, 3)) - 120) < 0.6 && abs(roadSide(roadPoint(120, 3)) - 3) < 0.1);
+      print("start", roadStart(), roadLength() > 500);
+      Object car = find("Car"); car.holdCar(); wait(1); print("held", car.carSpeed() < 3); car.holdCar(false); car.autoDrive(1); wait(6); print("drives", car.carSpeed() > 50);
+      car.putOnRoad(200, 2); wait(0.1); print("put", abs(car.roadDistance() - 200) < 12); car.setNitro(1); print("nitro", car.nitro() > 0.9); car.boost(0.4, 1); wait(0.1); print("boost", car.isBoosting()); }
+      void update(float dt) { drawText("Hi", 10, 40); drawBox(0, 0, 10, 10, "#ff000080"); drawRing(50, 50, 20, 4, "red", 0, 90); drawRoad(100, 100, 200, 200); })"});
+  g.run(9);
+  for (const char* s : {"same true", "start 40 true", "held true", "drives true", "put true", "nitro true", "boost true"}) { if (!g.said(s)) printf("  missing: %s\n", s); CHECK(g.said(s)); }
+  CHECK(g.errors.empty() && g.w.scriptErrors.empty());
+  Road* r = g.w.road();
+  CHECK(r && r->cfg.closed);
+  if (!r) return;
+  Terrain* t = nullptr;
+  for (auto& o : g.w.objects()) if (o->terrain) t = o->terrain.get();
+  CHECK(t);
+  int above = 0;
+  for (float s = 0; s < r->length; s += 5) { auto a = r->sample(s); CHECK(std::fabs(length(a.dir) - 1) < 0.01f); for (float k : {-0.9f, 0.f, 0.9f}) { Vec3 p = r->point(s, a.half * k); if (t && t->height(p.x, p.z) > p.y) above++; } }
+  CHECK(above == 0);  // no grass on the asphalt
+  CHECK(g.w.drawing.size() > 20);
+  Vec4 c;
+  CHECK(parseInk("#ff000080", c) && c.x > 0.99f && c.w > 0.49f && c.w < 0.51f && !parseInk("nonsense", c));
+  for (auto& n : props::names()) { auto m = g.w.assets.shape(n); CHECK(m && !m->data.v.empty() && m->baked); }
+  // letters: every closed outline has as much front as back, and an 8 keeps its two holes
+  for (const char* n : {"letters:8", "letters:RUSH 08", "italic:%&@"}) {
+    MeshData m = props::letters(n);
+    float front = 0, back = 0;
+    for (size_t i = 0; i + 2 < m.i.size(); i += 3) { Vec3 a = m.v[m.i[i]].pos, k = cross(m.v[m.i[i + 1]].pos - a, m.v[m.i[i + 2]].pos - a); (k.z > 0 ? front : back) += std::fabs(k.z) / 2; }
+    CHECK(front > 0.1f && std::fabs(front - back) < 0.01f * front);
+    CHECK(front < 0.75f * (m.box.hi.x - m.box.lo.x) * (m.box.hi.y - m.box.lo.y));
+  }
+}
+static void testRush() {  // a whole race of the racing game with the computer at the wheel, then back to the garage
+  std::string text = readFile("games/rush.zino");
+  CHECK(!text.empty());
+  if (text.empty()) return;
+  Json project = Json::parse(text);
+  for (std::string track : {"ghat", "fort", "neon"}) {
+    std::vector<std::string> errors;
+    World w;
+    float cash = 0, lap = 0;
+    w.onEvent = [&](const Json& j) { if (j["type"].str() == "log" && j["kind"].str() != "info") errors.push_back(j["text"].str()); if (j["key"].str() == "cash") cash = float(j["value"].num()); if (j["key"].str() == "lap_" + track) lap = float(j["value"].num()); };
+    w.loadProject(project);
+    for (auto& [id, d] : w.scriptErrors) errors.push_back(id + ":" + std::to_string(d.line) + " " + d.message);
+    w.openScene(track);
+    w.play();
+    Obj* me = w.get(w.playerId);
+    CHECK(me && me->ride);
+    if (!me || !me->ride) return;
+    for (int i = 0; i < 60 * 230 && cash <= 0; i++) {
+      if (!me->ride->held && me->ride->pilot <= 0) me->ride->pilot = 0.95f;
+      w.update(kStep + 1e-6f);
+    }
+    if (cash <= 500 || lap <= 40 || lap >= 75) printf("  %s: cash %.0f, best lap %.1f, at %.0f m, side %.1f, %.0f km/h, time %.0f\n", track.c_str(), cash, lap, me->ride->s, me->ride->side, me->ride->speed * 3.6f, w.time);
+    CHECK(cash > 500 && lap > 40 && lap < 75);
+    int cars = 0;
+    for (auto& o : w.objects()) if (o->ride) { cars++; CHECK(finite(o->e.pos) && o->ride->s >= 0); }
+    CHECK(cars == 8);
+    for (auto& e : errors) printf("  %s: %s\n", track.c_str(), e.c_str());
+    CHECK(errors.empty());
+  }
+}
+
 static void testSamples() {  // every sample game must load and run without errors
-  for (std::string name : {"island", "racer", "playground", "obby"}) {
+  for (std::string name : {"island", "racer", "playground", "obby", "rush"}) {
     std::string text = readFile("games/" + name + ".zino");
     if (text.empty()) continue;
     std::vector<std::string> errors;
@@ -421,7 +501,7 @@ int main(int argc, char** argv) {
     return problems.empty() ? 0 : 1;
   }
   std::string only = a.get("--only", "");
-  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"rays", testRays}, {"audio", testAudio}, {"samples", testSamples}};
+  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"rays", testRays}, {"audio", testAudio}, {"samples", testSamples}, {"roads", testRoads}, {"rush", testRush}};
   for (auto& t : tests) {
     if (!only.empty() && only != t.name) continue;
     current = t.name;

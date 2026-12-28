@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { blockScript, SCRIPTS, type NewObj } from '../src/catalog.ts'
 import { mk, program } from '../src/blocks/make.ts'
 import type { Project, Script, V3 } from '../src/types.ts'
+import { rush } from './rush/build.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..'), player = join(root, 'build/native/zino_player')
 class Game {
@@ -372,4 +373,11 @@ void surface(SurfaceIn i, inout Surface s) {
   s.roughness = 0.25;
 }
 ` }])
+}
+
+// ------------------------------------------------------------------ 800 Rush: a big one, with its own folder
+{
+  const p = rush()
+  writeFileSync(join(root, 'games/rush.zino'), JSON.stringify(p))
+  console.log('rush', p.scenes.reduce((n, s) => n + s.objects.length, 0), 'objects')
 }

@@ -140,6 +140,17 @@ void World::steerRide(Obj& o, float h) {
   // boost on straights
   float straight = std::fabs(there.curve) + std::fabs(rd->sample(r.s + ahead * 2.2f).curve);
   r.nitroKey = !r.drift && straight < 0.007f && (r.nitroOn ? r.nitro > 0.02f : r.nitro > 0.55f) && skill > 0.5f && v > 12;
+  r.crawl = r.speed < 5 && !r.held ? r.crawl + h : 0;
+  if (r.crawl > 4) { r.crawl = 0; rescue(o); return; }
+  // wedged between others: every second car lets the rest go first
+  if (r.speed < 8 && r.gas > 0.5f && !r.held) r.jam += h; else if (r.jam < 1.5f || r.speed > 12) r.jam = 0;
+  if (r.jam > 1.5f) {
+    r.jam += h;
+    bool first = true;
+    for (auto& k : objs_) if (k->ride && k.get() != &o && !k->dead && length(k->e.pos - o.e.pos) < 5 && (k->ride->pilot <= 0 || k->ride->s > r.s)) first = false;
+    if (!first) { r.gas = r.speed > 1 ? -0.8f : 0; r.steerIn = 0; r.hand = false; }
+    if (r.jam > 3.5f) r.jam = 0;
+  }
   if (r.held) { r.gas = 0; r.steerIn = 0; r.hand = r.nitroKey = false; }
 }
 

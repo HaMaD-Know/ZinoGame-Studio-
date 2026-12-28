@@ -28,7 +28,7 @@ Object ghost;
 
 int phase = 0;           // 0 fly-over, 1 countdown, 2 race, 3 results
 int mode = 0, track = 0, level = 1, laps = 3, me = 7;
-float road = 1000, start = 0, t = 0, raceTime = 0, lapTime = 0, sinceLine = 0, bestLap = 0, record = 0, raceBest = 0;
+float road = 1000, startAt = 0, t = 0, raceTime = 0, lapTime = 0, sinceLine = 0, bestLap = 0, record = 0, raceBest = 0;
 int lap = 1, style = 0, lastBeep = 9, resultPage = 0, reward = 0, cash = 0;
 float power = 0.4, wrong = 0, driftTime = 0, airBest = 0, flash = 0, shown = 0, fade = 1, orbit = 0, draftTime = 0, rocket = 0;
 bool paused = false, bonnet = false, newRecord = false;
@@ -40,6 +40,7 @@ vector<string> songs = {"bhangra", "desert", "neon"};
 vector<string> paints = {"#c3121a", "#1f5fd0", "#f4efe2", "#f2a900", "#2f9e4f", "#15161b", "#10a7a0", "#ea2f86", "#5b2a9d", "#a8512a"};
 
 void note(string text, string color) {
+  for (int i = 0; i < notes.size(); i++) if (notes[i].text == text && notes[i].age < 1.4) { notes[i].age = 0.15; return; }
   Note n;
   n.text = text;
   n.color = color;
@@ -54,13 +55,13 @@ float around(float d) {  // the short way round the lap
 void music() { if (load("mute") < 0.5) playMusic(songs[track], 0.42); else stopMusic(); }
 
 void start_race() {
-  string id = self().tag();
+  string id = self.tag();
   track = id == "fort" ? 1 : id == "neon" ? 2 : 0;
   mode = int(load("mode", 0));
   level = int(load("level", 1));
   cash = int(load("cash", 500));
   road = roadLength();
-  start = roadStart();
+  startAt = roadStart();
   record = load("lap_" + id);
   bestLap = record;
   vector<string> names = {"Bunty", "Guddu", "Pinky", "Rocky", "Chintu", "Sweety", "Lucky"};
@@ -88,14 +89,14 @@ void start_race() {
     r.car.setColor(r.color);
     r.car.holdCar(true);
     r.last = r.car.roadDistance();
-    r.dist = around(r.last - start);
+    r.dist = around(r.last - startAt);
     racers.push_back(r);
   }
   if (mode == 2) {
     me = 0;
-    racers[0].car.putOnRoad(start - 6);
+    racers[0].car.putOnRoad(startAt - 6);
     racers[0].last = racers[0].car.roadDistance();
-    racers[0].dist = around(racers[0].last - start);
+    racers[0].dist = around(racers[0].last - startAt);
   } else racers[me].points = int(load("cup" + to_string(me)));
   ghost = find("Ghost");
   ghost.hide();
@@ -245,7 +246,7 @@ void tricks(float dt) {
     if (airBest > 0.55) { int points = int(airBest * 120); style += points; note("Big air  +" + to_string(points), GOLD); }
     airBest = 0;
   }
-  if (car.slipstream() > 0.6) draftTime += dt; else draftTime = 0;
+  if (t > 8 && car.slipstream() > 0.6) draftTime += dt; else draftTime = 0;
   if (draftTime > 1.2) { draftTime = -4; style += 40; note("Slipstream  +40", TEAL); }
   vec3 way = roadDirection(racers[me].last);
   bool back = dot(car.velocity(), way) < -4;
@@ -264,7 +265,7 @@ void ghosts(float dt) {
   if (best.size() < 5 || k + 1 >= best.size()) { ghost.hide(); return; }
   float f = sinceLine / 0.2 - k, a = best[k], b = best[k + 1];
   float s = lerp(floor(a / 64), floor(b / 64), f) / 10, side = lerp(mod(a, 64), mod(b, 64), f) / 2 - 16;
-  vec3 p = roadPoint(start + s, side), q = roadPoint(start + s + 3, lerp(side, mod(b, 64) / 2 - 16, 0.5));
+  vec3 p = roadPoint(startAt + s, side), q = roadPoint(startAt + s + 3, lerp(side, mod(b, 64) / 2 - 16, 0.5));
   ghost.setPosition(p + vec3(0, 0.72, 0));
   ghost.lookAt(q + vec3(0, 0.72, 0));
   float near = distance(p, racers[me].car.position());
@@ -338,7 +339,7 @@ void map() {
   float s = 150, x = W - s - 34, y = 78;
   drawRoad(x, y, s, s, 9, "#120b1cb0");
   drawRoad(x, y, s, s, 4, "#ffffffd0");
-  vec3 line = onRoadMap(roadPoint(start));
+  vec3 line = onRoadMap(roadPoint(startAt));
   drawBox(line.x - 3, line.y - 7, 6, 14, PINK, 2);
   for (int k = order.size() - 1; k >= 0; k--) {
     int i = order[k];
@@ -434,7 +435,7 @@ void pauseMenu() {
 // ---------------------------------------------------------------- fly-over, countdown, results
 void flyOver(float dt) {
   int shot = int(t / 2.4);
-  float f = t / 2.4 - shot, s = start;
+  float f = t / 2.4 - shot, s = startAt;
   if (shot == 0) cameraFrom(roadPoint(s + 330 - f * 60, -14) + vec3(0, 22 - f * 5, 0), roadPoint(s + 210 - f * 70, 0) + vec3(0, 2, 0));
   else if (shot == 1) cameraFrom(roadPoint(s + 46 - f * 16, 5.5) + vec3(0, 4.5 - f, 0), roadPoint(s - 8, 0) + vec3(0, 1, 0));
   else {
@@ -490,7 +491,9 @@ void results(float dt) {
   orbit += dt * 14;
   vec3 p = car.position(), d = car.forward(), r = car.right();
   float a = radians(orbit + 200);
-  cameraFrom(p + d * (cos(a) * -6.5) + r * (sin(a) * 6.5) + vec3(0, 1.7, 0), p + vec3(0, 0.3, 0));
+vec3 eye = p + d * (cos(a) * -6.5) + r * (sin(a) * 6.5) + vec3(0, 1.7, 0), side = normalize(cross(p - eye, vec3(0, 1, 0)));
+  float room = t < 1.4 ? 0.0 : min(1.0, (t - 1.4) * 1.5) * clamp((W - 760) / 260, 0.0, 1.0) * 2.3;  // the table is on the left, the car on the right
+  cameraFrom(eye, p + vec3(0, 0.3, 0) - side * room);
   if (t < 1.4) {
     int q = racers[me].place;
     string s = mode == 2 ? (newRecord ? "New record!" : "Finished") : to_string(q) + suffix[q - 1] + (q == 1 ? "  Winner!" : "");

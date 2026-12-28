@@ -213,7 +213,7 @@ const parts = {
     site.close()
   },
 }
-for (const name of ['Coin Island', 'Dune Racer', 'Crash Lab', 'Neon Climb'])
+for (const name of ['800 Rush', 'Coin Island', 'Dune Racer', 'Crash Lab', 'Neon Climb'])
   parts[name] = async (p, t) => {
     await p.locator('.cards button', { hasText: name }).click()
     await until(p, '(s) => s.projectId')

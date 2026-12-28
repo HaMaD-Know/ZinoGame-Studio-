@@ -414,7 +414,7 @@ void Terrain::follow(const std::vector<std::shared_ptr<Road>>& roads, Vec3 origi
           size_t at = size_t(z) * size_t(n) + size_t(x);
           float y = c.y + a.dir.y * along + a.right.y * clamp(side, -core, core) - 0.42f;
           if (a.flags & Road::Bridge) y = std::min(base[at], y - 3.5f);  // the land stays below bridges
-          if (under[i] > 0) y += 8.5f * under[i] * smoothstep(core - 0.5f, core + 3.5f, std::fabs(side));
+          if (under[i] > 0) y += 8.5f * under[i] * smoothstep(core + 1.5f, core + 6, std::fabs(side));
           float w = 1 / std::pow(l + 0.5f, 5.f);
           k.sum += w * y;
           k.w += w;

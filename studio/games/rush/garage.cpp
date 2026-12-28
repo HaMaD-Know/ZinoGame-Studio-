@@ -188,6 +188,7 @@ void update(float dt) {
   shake = max(0.0, shake - dt);
   fade = max(0.0, fade - dt * 1.6);
   if (leaving == "") {
+    drawFade(0, 0, screen == 1 ? W : 640, 720, "#120b1ce0", screen == 1 ? "#120b1c90" : "#120b1c00");
     if (screen == 0) { pick = clamp(pick, 0, 3); if (navY != 0) { pick = (pick + navY + 4) % 4; playSound("click", 0.25, 1.3); } home(); }
     else if (screen == 1) chooseTrack();
     else tune();

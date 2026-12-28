@@ -581,6 +581,17 @@ void World::makeScatter(Obj& o) {
     if (!k) {
       Vec3 e = o.scattered[v].mesh[0]->data.box.extent() * sc;
       float rad = s.every > 0 ? 0 : std::max(e.x, e.z);
+      if (std::max(e.x, e.z) > 1.4f && e.y > 0.4f && (e.x > 0.8f && e.z > 0.8f)) {  // no corner of a building on the road
+        Quat turn = Quat::euler({0, yaw, 0});
+        Vec3 mid = o.scattered[v].mesh[0]->data.box.center() * sc;
+        for (auto* rd : roads)
+          for (int i = 0; i < 16; i++) {
+            float u = float(i % 4) / 2 - 1;
+            Vec3 c = turn * (mid + (i < 4 ? Vec3(u * e.x, 0, -e.z) : i < 8 ? Vec3(e.x, 0, u * e.z) : i < 12 ? Vec3(-u * e.x, 0, e.z) : Vec3(-e.x, 0, -u * e.z)));
+            Road::Spot c0 = rd->find({x + c.x, y, z + c.z});
+            if (std::fabs(c0.side) < c0.at.half + Road::kEdge + 0.1f && c0.height < 12 && c0.height > -60) return false;
+          }
+      }
       for (auto& t : taken) if (sq(t.x - x) + sq(t.y - z) < sq((t.z + rad) * 0.92f)) return false;
       taken.push_back({x, z, rad, 0});
     }

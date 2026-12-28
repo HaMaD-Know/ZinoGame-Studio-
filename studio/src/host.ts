@@ -136,8 +136,8 @@ export class Host {
     const p = navigator.getGamepads?.().find((g) => g?.connected)
     if (!p) return
     this.m._zino_gamepad(p.axes[0] ?? 0, p.axes[1] ?? 0, p.axes[2] ?? 0, p.axes[3] ?? 0)
-    ;['space', 'e', 'f', 'shift'].forEach((k, i) => {
-      const d = !!p.buttons[i]?.pressed
+    ;['space', 'e', 'f', 'shift', 'c', 'n', 'down', 'up', '', 'escape', '', '', 'up', 'down', 'left', 'right'].forEach((k, i, all) => {
+      const d = k !== '' && all.some((o, j) => o === k && (p.buttons[j]?.pressed || (p.buttons[j]?.value ?? 0) > 0.3))
       if (d !== !!this.pads[i]) this.key(k, d)
       this.pads[i] = d
     })

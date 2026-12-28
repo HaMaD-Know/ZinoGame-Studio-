@@ -5,6 +5,7 @@
 //                           zino_player --api           prints the script API as JSON
 //                           zino_player --native game.zino   prints the scripts as C++ for a native build
 //                           zino_player --ground game.zino   reads "x z" lines and prints the ground height at each
+#include <map>
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include <cstring>
@@ -133,7 +134,39 @@ int main(int argc, char** argv) {
   if (a.has("--rays")) app.world.env.rays = float(atof(a.get("--rays", "1").c_str()));
   std::istringstream keys(a.get("--keys", "")), cam(a.get("--camera", ""));
   for (std::string k; keys >> k;) app.key(k, true);
-  for (int i = int(atof(a.get("--after", "0").c_str()) * 60); i > 0; i--) app.world.update(1 / 60.f);
+  // --play "1 press enter; 2 tap 640 300; 2.5 touch 640 300; 3 drive 0.9": what to do and when, for tests
+  std::multimap<float, std::string> acts;
+  for (std::string rest = a.get("--play", ""); !rest.empty();) {
+    size_t e = rest.find(';');
+    std::istringstream one(rest.substr(0, e));
+    float at;
+    std::string what;
+    if (one >> at && std::getline(one, what)) acts.emplace(at, what);
+    rest = e == std::string::npos ? "" : rest.substr(e + 1);
+  }
+  auto act = [&](const std::string& what) {
+    std::istringstream in(what);
+    std::string verb, key;
+    float x = 0, y = 0;
+    in >> verb;
+    if (verb == "press") { in >> key; app.key(key, true); app.world.update(1 / 60.f); app.key(key, false); }
+    else if (verb == "hold" || verb == "release") { in >> key; app.key(key, verb == "hold"); }
+    else if (verb == "tap" || verb == "touch") {
+      in >> x >> y;
+      float k = float(app.renderer.height()) / 720;
+      app.controls.pointer = {x * k, y * k};
+      app.controls.touch = app.world.input.touch = verb == "touch";
+      app.world.input.at = {x, y};
+      app.world.input.tapped = true;
+    } else if (verb == "drive") { in >> x; if (Obj* p = app.world.get(app.world.playerId)) if (p->ride) p->ride->pilot = x; }
+  };
+  app.world.screen = {float(app.renderer.width()), float(app.renderer.height())};
+  app.world.measure = [](const std::string& t, float px) { return app.renderer.font().measure(t, px); };
+  for (int i = 0, n = int(atof(a.get("--after", "0").c_str()) * 60); i < n; i++) {
+    while (!acts.empty() && acts.begin()->first * 60 <= float(i)) { act(acts.begin()->second); acts.erase(acts.begin()); }
+    app.world.update(1 / 60.f);
+    if (!app.world.nextScene.empty()) { app.world.openScene(app.world.nextScene); app.world.nextScene.clear(); app.world.play(); }
+  }
   if (Vec3 p, t; cam >> p.x >> p.y >> p.z >> t.x >> t.y >> t.z) {
     auto& r = app.world.rig;
     r.fixed = r.cut = true;
@@ -192,9 +225,12 @@ int main(int argc, char** argv) {
     GLFWgamepadstate pad;
     if (glfwJoystickIsGamepad(GLFW_JOYSTICK_1) && glfwGetGamepadState(GLFW_JOYSTICK_1, &pad)) {
       app.gamepad(pad.axes[0], pad.axes[1], pad.axes[2], pad.axes[3]);
-      static bool was[4];
-      static const char* names[4] = {"space", "e", "f", "shift"};
-      for (int i = 0; i < 4; i++) { bool d = pad.buttons[i] == GLFW_PRESS; if (d != was[i]) app.key(names[i], d); was[i] = d; }
+      static const char* names[] = {"space", "e", "f", "shift", "c", "n", "escape", "up", "right", "down", "left"};
+      static bool was[11];
+      auto on = [&](int b) { return pad.buttons[b] == GLFW_PRESS; };
+      const bool now[11] = {on(0), on(1), on(2), on(3), on(4), on(5), on(GLFW_GAMEPAD_BUTTON_START), on(GLFW_GAMEPAD_BUTTON_DPAD_UP) || pad.axes[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER] > -0.4f, on(GLFW_GAMEPAD_BUTTON_DPAD_RIGHT),
+                            on(GLFW_GAMEPAD_BUTTON_DPAD_DOWN) || pad.axes[GLFW_GAMEPAD_AXIS_LEFT_TRIGGER] > -0.4f, on(GLFW_GAMEPAD_BUTTON_DPAD_LEFT)};
+      for (int i = 0; i < 11; i++) { if (now[i] != was[i]) app.key(names[i], now[i]); was[i] = now[i]; }
     }
     double now = glfwGetTime();
     app.frame(shot.empty() ? float(now - last) : 1 / 60.f);

@@ -4,6 +4,7 @@ import type { Project } from './types'
 import { checkProject } from './files'
 
 export const SAMPLES = [
+  { id: 'rush', name: '800 Rush', about: 'Arcade racing: three tracks, a cup and a garage. C++' },
   { id: 'island', name: 'Coin Island', about: 'Explore, jump and collect. All blocks' },
   { id: 'racer', name: 'Dune Racer', about: 'Two laps against three rivals. C++' },
   { id: 'playground', name: 'Crash Lab', about: 'Throw balls, topple everything. C++' },

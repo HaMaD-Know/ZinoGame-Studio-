@@ -21,7 +21,7 @@ const pickOne = (name: string, type: string, values: string[]) => `${type} ${nam
 const quote = (list: string[]) => list.map((s) => JSON.stringify(s))
 const facts = () => '\n// ---- the tracks\n' + pickOne('trackId', 'string', quote(TRACKS.map((t) => t.id))) + pickOne('trackName', 'string', quote(TRACKS.map((t) => t.name))) + pickOne('trackBlurb', 'string', quote(TRACKS.map((t) => t.blurb)))
 const maps = () => pickOne('trackSky', 'string', quote(TRACKS.map((t) => t.card[0]))) + pickOne('trackLand', 'string', quote(TRACKS.map((t) => t.card[1]))) + pickOne('trackLine', 'vector<vec3>', TRACKS.map((t) => `{${outline(t).map(([x, y]) => `vec3(${x}, ${y}, 0)`).join(', ')}}`))
-const cpp = (file: string) => read('ui') + facts() + (file === 'garage' ? maps() : '') + '\n' + read(file)
+const cpp = (file: string) => '#include "zino.h"\n' + read('ui') + facts() + (file === 'garage' ? maps() : '') + '\n' + read(file)
 const LIFE = 3.39, RIDE = 0.72  // the model is one unit long; its middle is this far above the ground
 const PAINTS = ['#1f5fd0', '#f2f0e8', '#e8b21e', '#2f9e57', '#8a2be2', '#ef6c1a', '#17b3b8']
 const car = (color: string, more: object) => ({ shape: 'model:maruti', scale: [LIFE, LIFE, LIFE] as V3, mat: { color }, ...more })
@@ -47,7 +47,6 @@ export function rush(): Project {
     // tea for the nitro tank, and arrows that push
     for (const [d, side, n] of t.chai) for (let i = 0; i < n; i++) add('Chai', { shape: 'chai', tag: 'chai', scale: [1.15, 1.15, 1.15], onRoad: { distance: d, side: side + (i - (n - 1) / 2) * 2.6, height: 1.0 } })
     for (const [d, side] of t.pads) add('Boost arrows', { shape: 'pad', tag: 'pad', onRoad: { distance: d, side, height: 0.03, tilt: true } })
-    for (const [d, side] of t.ramps) add('Ramp', { shape: 'ramp', onRoad: { distance: d, side, height: 0, tilt: true }, body: { type: 'static' } })
     if (!demo) add('Race', { scripts: ['race'], tag: t.id })
     return { id: t.id, name: t.name, env: t.env, objects }
   })
@@ -64,17 +63,18 @@ function garage() {
   for (const x of [-11, 11]) add('Side wall', { shape: 'cube', scale: [0.3, 9, 22], mat: { color: '#6f4438', pattern: 'bricks', scale: 0.6, worldUV: true } }, [x, 4.5, 3])
   add('Ceiling', { shape: 'cube', scale: [30, 0.3, 24], mat: { color: '#1b1622', pattern: 'metal' } }, [0, 7.4, 3])
   add('Turntable', { shape: 'cylinder', scale: [5.4, 0.1, 5.4], mat: { color: '#20222a', metallic: 0.8, roughness: 0.25 } }, [0, 0.03, 0])
-  add('Turntable light', { shape: 'torus', scale: [5.5, 0.5, 5.5], shadow: false, mat: { color: '#ffb21e', emissive: '#ffb21e', glow: 5 } }, [0, 0.03, 0])
+  add('Turntable light', { shape: 'cylinder', scale: [5.62, 0.06, 5.62], shadow: false, mat: { color: '#ffb21e', emissive: '#ffb21e', glow: 4 } }, [0, 0.02, 0])
   add('Car', { ...car('#c3121a', {}) }, [0, 0.08 + RIDE, 0])
   add('Sign', { shape: 'letters:800 RUSH', scale: [1.7, 1.7, 0.6], shadow: false, mat: { color: '#ff2e6e', emissive: '#ff2e6e', glow: 6 }, light: { color: '#ff2e6e', intensity: 26, range: 11, shadow: false } }, [1.2, 4.2, -5.6])
   for (const x of [-6.5, 0, 6.5]) add('Tube', { shape: 'cube', scale: [0.14, 0.1, 9], shadow: false, mat: { color: '#fff1d8', emissive: '#fff1d8', glow: 9 } }, [x, 7.0, 2.5])
-  add('Key light', { light: { type: 'spot', color: '#fff0d8', intensity: 420, range: 18, angle: 62 }, rot: [-68, -38, 0] }, [-3.4, 6.4, 4.4])
-  add('Fill light', { light: { color: '#ffd9a8', intensity: 60, range: 16, shadow: false } }, [4.5, 5.2, 5.5])
+  add('Key light', { light: { type: 'spot', color: '#fff0d8', intensity: 1500, range: 20, inner: 24, outer: 44 }, rot: [-52, -38, 0] }, [-3.4, 6.4, 4.4])
+  add('Fill light', { light: { color: '#ffd9a8', intensity: 260, range: 20, shadow: false } }, [4.5, 5.2, 5.5])
+  add('Front light', { light: { color: '#ffeedd', intensity: 120, range: 16, shadow: false } }, [-1.5, 2.6, 6.5])
   add('Teal light', { light: { color: '#1fd1c1', intensity: 45, range: 12, shadow: false } }, [-8.5, 2.6, -3.4])
   add('Rickshaw', { shape: 'rickshaw1', rot: [0, 145, 0] }, [7.4, 0, -2.6])
   add('Lorry', { shape: 'truck2', rot: [0, 176, 0] }, [-7.2, 0, -2.2])
   for (const [n, x, z] of [['tyres1', 4.6, -4.7], ['tyres2', 5.8, -4.9], ['barrel1', -3.9, -4.8], ['barrel2', -3.1, -5.0], ['barrel3', 3.4, -4.9], ['trafficcone', -2.4, -3.9], ['trafficcone', 9.3, 1.2]] as const) add(n[0].toUpperCase() + n.slice(1, -1), { shape: n }, [x, 0, z])
   add('Bunting', { shape: 'bunting', scale: [0.9, 0.55, 0.9] }, [0, 1.6, -4.6])
   add('Menu', { scripts: ['garage'] })
-  return { id: 'menu', name: 'Garage', env: { time: 22, clouds: 0.3, exposure: 0.55, ambient: 1.6, sun: 0, bloom: 0.09, saturation: 1.12, contrast: 1.06, vignette: 0.45, fog: 0 }, objects }
+  return { id: 'menu', name: 'Garage', env: { time: 22, clouds: 0.3, exposure: 0.75, ambient: 2.4, sun: 0, bloom: 0.09, saturation: 1.12, contrast: 1.06, vignette: 0.45, fog: 0 }, objects }
 }

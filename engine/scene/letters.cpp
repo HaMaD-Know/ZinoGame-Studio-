@@ -15,8 +15,6 @@ namespace zino::props {
 namespace {
 using Loop = std::vector<Vec2>;
 float area(const Loop& l) { float a = 0; for (size_t i = 0; i < l.size(); i++) { Vec2 p = l[i], q = l[(i + 1) % l.size()]; a += p.x * q.y - q.x * p.y; } return a / 2; }
-float cross2(Vec2 a, Vec2 b, Vec2 c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
-bool inside(const Loop& l, Vec2 p) { bool in = false; for (size_t i = 0, j = l.size() - 1; i < l.size(); j = i++) if ((l[i].y > p.y) != (l[j].y > p.y) && p.x < (l[j].x - l[i].x) * (p.y - l[i].y) / (l[j].y - l[i].y) + l[i].x) in = !in; return in; }
 /// Moves every edge outwards to make the letters heavier.
 Loop fatter(const Loop& l, float d) {
   Loop o;
@@ -30,27 +28,33 @@ Loop fatter(const Loop& l, float d) {
   }
   return o;
 }
-/// Cuts a simple outline into triangles by clipping ears.
-void triangulate(const Loop& p, const std::function<void(Vec2, Vec2, Vec2)>& out) {
-  std::vector<size_t> id(p.size());
-  for (size_t i = 0; i < id.size(); i++) id[i] = i;
-  size_t guard = p.size() * p.size() + 10, i = 0;
-  while (id.size() > 3 && guard--) {
-    size_t n = id.size();
-    i %= n;
-    Vec2 a = p[id[(i + n - 1) % n]], b = p[id[i]], c = p[id[(i + 1) % n]];
-    bool ear = cross2(a, b, c) > 1e-9f;
-    for (size_t k = 0; ear && k < n; k++) {
-      Vec2 q = p[id[k]];
-      auto same = [](Vec2 s, Vec2 t) { return std::fabs(s.x - t.x) + std::fabs(s.y - t.y) < 1e-7f; };
-      if (same(q, a) || same(q, b) || same(q, c)) continue;
-      if (cross2(a, b, q) >= 0 && cross2(b, c, q) >= 0 && cross2(c, a, q) >= 0) ear = false;
+/// Fills outlines with holes, one flat strip between two neighbouring corner heights at a time.
+void fill(const std::vector<Loop>& loops, const std::function<void(Vec2, Vec2, Vec2)>& out) {
+  std::vector<float> ys;
+  for (auto& l : loops) for (auto& p : l) ys.push_back(p.y);
+  std::sort(ys.begin(), ys.end());
+  ys.erase(std::unique(ys.begin(), ys.end(), [](float a, float b) { return b - a < 1e-5f; }), ys.end());
+  struct Edge { float mid, lo, hi; int turn; };
+  for (size_t i = 0; i + 1 < ys.size(); i++) {
+    float y0 = ys[i], y1 = ys[i + 1], ym = (y0 + y1) / 2;
+    std::vector<Edge> e;
+    for (auto& l : loops)
+      for (size_t k = 0; k < l.size(); k++) {
+        Vec2 p = l[k], q = l[(k + 1) % l.size()];
+        if ((p.y > ym) == (q.y > ym)) continue;
+        auto at = [&](float y) { return p.x + (q.x - p.x) * clamp((y - p.y) / (q.y - p.y), 0.f, 1.f); };
+        e.push_back({at(ym), at(y0), at(y1), q.y > p.y ? 1 : -1});
+      }
+    std::sort(e.begin(), e.end(), [](auto& a, auto& b) { return a.mid < b.mid; });
+    int in = 0;
+    for (size_t k = 0; k + 1 < e.size(); k++) {
+      in += e[k].turn;
+      if (!in) continue;
+      Vec2 a{e[k].lo, y0}, b{e[k + 1].lo, y0}, c{e[k + 1].hi, y1}, d{e[k].hi, y1};
+      if (b.x - a.x > 1e-6f) out(a, b, c);
+      if (c.x - d.x > 1e-6f) out(a, c, d);
     }
-    if (ear) { out(a, b, c); id.erase(id.begin() + long(i)); }
-    else if (std::fabs(cross2(a, b, c)) <= 1e-9f) id.erase(id.begin() + long(i));
-    else i++;
   }
-  if (id.size() == 3) out(p[id[0]], p[id[1]], p[id[2]]);
 }
 }  // namespace
 
@@ -101,34 +105,11 @@ MeshData letters(const std::string& name) {
           uint32_t q = m.add(a, nr); m.add(d, nr); m.add(c, nr); m.add(b, nr);
           m.quad(q, q + 1, q + 2, q + 3);
         }
-    for (auto& o : outer) {  // join each hole to its outline with a cut, rightmost first
-      std::vector<Loop> mine;
-      for (auto& h : holes) if (inside(o, h[0])) mine.push_back(h);
-      auto right = [](const Loop& l) { float r = -1e9f; for (auto& p : l) r = std::max(r, p.x); return r; };
-      std::sort(mine.begin(), mine.end(), [&](auto& a, auto& b) { return right(a) > right(b); });
-      Loop l = o;
-      for (auto& h : mine) {
-        size_t a = 0, b = 0;
-        for (size_t k = 0; k < h.size(); k++) if (h[k].x > h[a].x) a = k;
-        float best = 1e9f;
-        for (size_t k = 0; k < l.size(); k++) {
-          if (l[k].x < h[a].x) continue;
-          float d = length(l[k] - h[a]);
-          if (d >= best) continue;
-          bool clear = true;  // nothing may cross the cut
-          for (size_t e = 0; clear && e < l.size(); e++) { size_t g = (e + 1) % l.size(); if (e == k || g == k) continue; if (cross2(h[a], l[k], l[e]) * cross2(h[a], l[k], l[g]) < 0 && cross2(l[e], l[g], h[a]) * cross2(l[e], l[g], l[k]) < 0) clear = false; }
-          if (clear) { best = d; b = k; }
-        }
-        Loop j(l.begin(), l.begin() + long(b) + 1);
-        for (size_t k = 0; k <= h.size(); k++) j.push_back(h[(a + k) % h.size()]);
-        j.insert(j.end(), l.begin() + long(b), l.end());
-        l.swap(j);
-      }
-      triangulate(l, [&](Vec2 a, Vec2 b, Vec2 c) {
-        uint32_t q = m.add(P(a, half), {0, 0, 1}); m.add(P(b, half), {0, 0, 1}); m.add(P(c, half), {0, 0, 1}); m.tri(q, q + 1, q + 2);
-        q = m.add(P(a, -half), {0, 0, -1}); m.add(P(b, -half), {0, 0, -1}); m.add(P(c, -half), {0, 0, -1}); m.tri(q, q + 2, q + 1);
-      });
-    }
+    outer.insert(outer.end(), holes.begin(), holes.end());
+    fill(outer, [&](Vec2 a, Vec2 b, Vec2 c) {
+      uint32_t q = m.add(P(a, half), {0, 0, 1}); m.add(P(b, half), {0, 0, 1}); m.add(P(c, half), {0, 0, 1}); m.tri(q, q + 1, q + 2);
+      q = m.add(P(a, -half), {0, 0, -1}); m.add(P(b, -half), {0, 0, -1}); m.add(P(c, -half), {0, 0, -1}); m.tri(q, q + 2, q + 1);
+    });
     stbtt_GetCodepointHMetrics(&f, cp, &adv, &lsb);
     x += float(adv) * sc + bold * 1.6f;
   }
