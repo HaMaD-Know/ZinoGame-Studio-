@@ -32,7 +32,8 @@ API int zino_init(const char* canvas, int quality) {
 }
 /// Scripts and docs only, for pages without WebGL.
 API void zino_create() { if (!app) app = new App(); }
-API void zino_resize(int w, int h, float dpr) { app->resize(w, h, dpr); }
+// A page may report its size or a key press before the engine is running.
+API void zino_resize(int w, int h, float dpr) { if (app) app->resize(w, h, dpr); }
 API void zino_frame(float dt) { guard([&] { app->frame(dt); return ""; }); }
 API void zino_load(const char* json) { guard([&] { app->load(json); return ""; }); }
 API void zino_play() { guard([] { app->play(); return ""; }); }
@@ -40,11 +41,11 @@ API void zino_stop() { guard([] { app->stop(); return ""; }); }
 API const char* zino_command(const char* json) { return guard([&] { return give(app->command(json)); }); }
 API const char* zino_events() { return give(app->takeEvents()); }
 API void zino_pointer(int type, int id, float x, float y, int button, int touch, int add) { guard([&] { app->pointer(App::Pointer(type), id, x, y, button, touch != 0, add != 0); return ""; }); }
-API void zino_look(float dx, float dy) { app->look(dx, dy); }
+API void zino_look(float dx, float dy) { if (app) app->look(dx, dy); }
 API void zino_wheel(float dx, float dy, int zoom) { app->wheel(dx, dy, zoom != 0); }
-API void zino_key(const char* name, int down) { app->key(name, down != 0); }
+API void zino_key(const char* name, int down) { if (app) app->key(name, down != 0); }
 API void zino_gamepad(float lx, float ly, float rx, float ry) { app->gamepad(lx, ly, rx, ry); }
-API void zino_blur() { app->blur(); }
+API void zino_blur() { if (app) app->blur(); }
 API void zino_quality(int q) { app->setQuality(q); }
 API int zino_wants_mouse() { return app->wantsMouse(); }
 API void zino_asset(const char* id, const char* type, const uint8_t* data, int size) { guard([&] { app->world.assets.add(id, type, data, size_t(size)); app->view.forgetAsset(id); return ""; }); }

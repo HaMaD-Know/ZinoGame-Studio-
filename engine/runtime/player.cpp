@@ -134,6 +134,12 @@ void World::stepCar(Obj& o, float h) {
   }
 }
 
+bool World::firstPerson() const {
+  if (!playing || rig.fixed) return false;
+  if (!rig.view.empty()) return rig.view == "first";
+  Obj* p = get(playerId);
+  return p && p->e.player && p->e.player->view == "first";
+}
 void World::updateCamera(float dt) {
   Obj* t = get(rig.target ? rig.target : playerId);
   auto shake = [&] {

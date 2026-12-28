@@ -11,7 +11,7 @@ struct Args {
   Args(int n, char** a) : v(a + 1, a + n) {
     for (size_t i = 0; i < v.size(); i++) {
       if (v[i].rfind("--", 0) != 0) { file = v[i]; continue; }
-      if (v[i] != "--header" && v[i] != "--api" && v[i] != "--native" && v[i] != "--edit" && v[i] != "--emit-header") i++;  // skip the option's value
+      if (v[i] != "--header" && v[i] != "--api" && v[i] != "--native" && v[i] != "--edit" && v[i] != "--ground" && v[i] != "--emit-header") i++;  // skip the option's value
     }
   }
   bool has(const std::string& k) const { for (auto& s : v) if (s == k) return true; return false; }

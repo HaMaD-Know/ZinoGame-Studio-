@@ -413,7 +413,7 @@ MeshData polarGrid(float radius, int rings, int seg) {
   return m;
 }
 const std::vector<std::string>& names() {
-  static const std::vector<std::string> n = {"cube", "rounded", "sphere", "cylinder", "capsule", "cone", "torus", "ring", "plane", "wedge", "pyramid", "gem", "star", "heart", "arch", "stairs", "rock1", "rock2", "rock3"};
+  static const std::vector<std::string> n = {"cube", "rounded", "sphere", "cylinder", "capsule", "cone", "torus", "ring", "plane", "wedge", "pyramid", "gem", "star", "heart", "arch", "stairs", "rock1", "rock2", "rock3", "crystal", "mushroom", "flower1"};
   return n;
 }
 // ---- composed shapes

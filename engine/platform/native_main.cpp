@@ -2,6 +2,7 @@
 //                           zino_player --header        prints zino.h
 //                           zino_player --api           prints the script API as JSON
 //                           zino_player --native game.zino   prints the scripts as C++ for a native build
+//                           zino_player --ground game.zino   reads "x z" lines and prints the ground height at each
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include <cstring>
@@ -64,6 +65,12 @@ int main(int argc, char** argv) {
     for (auto& p : problems) std::cerr << p << "\n";
     std::cout << src;
     return problems.empty() ? 0 : 1;
+  }
+  if (a.has("--ground")) {
+    World w;
+    w.loadProject(Json::parse(text));
+    for (float x, z; std::cin >> x >> z;) std::cout << w.groundHeight(x, z) << "\n";
+    return 0;
   }
 
   if (!glfwInit()) { std::cerr << "No display available\n"; return 1; }

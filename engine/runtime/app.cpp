@@ -97,12 +97,7 @@ void App::frame(float dt) {
   renderer.render(view.in);
 }
 
-bool App::wantsMouse() const {
-  if (!world.playing || world.ended || world.rig.fixed) return false;
-  if (!world.rig.view.empty()) return world.rig.view == "first";
-  Obj* p = world.get(world.playerId);
-  return p && p->e.player && p->e.player->view == "first";
-}
+bool App::wantsMouse() const { return !world.ended && world.firstPerson(); }
 void App::pointer(Pointer t, int id, float x, float y, int button, bool touch, bool add) {
   if (world.playing) {
     if (t == Down) controls.down(world, id, x, y, touch, dpr_, renderer.width(), renderer.height());

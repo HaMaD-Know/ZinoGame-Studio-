@@ -16,7 +16,7 @@ void Font::init(const unsigned char* ttf, size_t) {
   stbtt_fontinfo f;
   if (!stbtt_InitFont(&f, ttf, stbtt_GetFontOffsetForIndex(ttf, 0))) return;
   float sc = stbtt_ScaleForPixelHeight(&f, kBase);
-  const int W = 1024, H = 1024, PAD = 6;
+  const int W = 1024, H = 1024, PAD = 8;
   std::vector<uint8_t> px(W * H, 0);
   index_.assign(0x2200, -1);
   int x = 1, y = 1, row = 0;

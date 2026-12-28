@@ -1340,7 +1340,10 @@ struct Compiler {
           if (!place(*s.a, o, true) || o.indices) fail(s.a->at, "for (... & ...) needs a vector variable");
           lt = o.type;
         } else {
-          lt = gen(*s.a);
+          if (s.a->k == Expr::InitList && s.vars[0].type != AUTO) {  // for (string s : {"a", "b"})
+            lt = listOf(s.vars[0].type);
+            initVar(lt, *s.a, s.a->at);
+          } else lt = gen(*s.a);
           lst = newLocal("", lt);
           emit(STOREL, lst);
           emit(POP);

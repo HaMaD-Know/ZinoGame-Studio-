@@ -1,0 +1,449 @@
+{
+ "name": "My game",
+ "startScene": "main",
+ "scenes": [
+  {
+   "id": "main",
+   "name": "Main",
+   "env": {
+    "time": 9.5,
+    "clouds": 0.45
+   },
+   "objects": [
+    {
+     "id": 1,
+     "name": "Ground",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "terrain": {
+      "style": "hills",
+      "size": 200,
+      "height": 12,
+      "seed": 5,
+      "flat": 16
+     }
+    },
+    {
+     "id": 2,
+     "name": "Player",
+     "pos": [
+      0,
+      0.1,
+      4
+     ],
+     "shape": "bot",
+     "mat": {
+      "color": "#ff6a2b"
+     },
+     "player": {
+      "view": "third"
+     }
+    },
+    {
+     "id": 3,
+     "name": "Coin",
+     "pos": [
+      0,
+      1,
+      -9
+     ],
+     "shape": "ring",
+     "tag": "coin",
+     "scale": [
+      0.7,
+      0.7,
+      0.7
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "mat": {
+      "color": "#ffc21a",
+      "metallic": 1,
+      "roughness": 0.25,
+      "glow": 0.35,
+      "emissive": "#ffae00"
+     },
+     "body": {
+      "type": "static",
+      "sensor": true
+     },
+     "scripts": [
+      "s1"
+     ]
+    },
+    {
+     "id": 4,
+     "name": "Coin 2",
+     "pos": [
+      4.76,
+      1,
+      -5.55
+     ],
+     "shape": "ring",
+     "tag": "coin",
+     "scale": [
+      0.7,
+      0.7,
+      0.7
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "mat": {
+      "color": "#ffc21a",
+      "metallic": 1,
+      "roughness": 0.25,
+      "glow": 0.35,
+      "emissive": "#ffae00"
+     },
+     "body": {
+      "type": "static",
+      "sensor": true
+     },
+     "scripts": [
+      "s1"
+     ]
+    },
+    {
+     "id": 5,
+     "name": "Coin 3",
+     "pos": [
+      2.94,
+      1,
+      0.04999999999999982
+     ],
+     "shape": "ring",
+     "tag": "coin",
+     "scale": [
+      0.7,
+      0.7,
+      0.7
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "mat": {
+      "color": "#ffc21a",
+      "metallic": 1,
+      "roughness": 0.25,
+      "glow": 0.35,
+      "emissive": "#ffae00"
+     },
+     "body": {
+      "type": "static",
+      "sensor": true
+     },
+     "scripts": [
+      "s1"
+     ]
+    },
+    {
+     "id": 6,
+     "name": "Coin 4",
+     "pos": [
+      -2.94,
+      1,
+      0.04999999999999982
+     ],
+     "shape": "ring",
+     "tag": "coin",
+     "scale": [
+      0.7,
+      0.7,
+      0.7
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "mat": {
+      "color": "#ffc21a",
+      "metallic": 1,
+      "roughness": 0.25,
+      "glow": 0.35,
+      "emissive": "#ffae00"
+     },
+     "body": {
+      "type": "static",
+      "sensor": true
+     },
+     "scripts": [
+      "s1"
+     ]
+    },
+    {
+     "id": 7,
+     "name": "Coin 5",
+     "pos": [
+      -4.76,
+      1,
+      -5.55
+     ],
+     "shape": "ring",
+     "tag": "coin",
+     "scale": [
+      0.7,
+      0.7,
+      0.7
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "mat": {
+      "color": "#ffc21a",
+      "metallic": 1,
+      "roughness": 0.25,
+      "glow": 0.35,
+      "emissive": "#ffae00"
+     },
+     "body": {
+      "type": "static",
+      "sensor": true
+     },
+     "scripts": [
+      "s1"
+     ]
+    },
+    {
+     "id": 8,
+     "name": "Trees",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "scatter": {
+      "kind": "trees",
+      "count": 70,
+      "radius": 80,
+      "seed": 2,
+      "clear": 18
+     }
+    },
+    {
+     "id": 9,
+     "name": "Flowers",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "scatter": {
+      "kind": "flowers",
+      "count": 140,
+      "radius": 40,
+      "seed": 3
+     }
+    }
+   ]
+  }
+ ],
+ "scripts": [
+  {
+   "id": "s1",
+   "name": "Coin",
+   "mode": "blocks",
+   "blocks": {
+    "blocks": {
+     "languageVersion": 0,
+     "blocks": [
+      {
+       "type": "on_update",
+       "id": "b1",
+       "fields": {},
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "turn",
+         "id": "b4",
+         "fields": {},
+         "inputs": {
+          "o": {
+           "shadow": {
+            "type": "object",
+            "fields": {
+             "v": "self"
+            }
+           }
+          },
+          "a": {
+           "shadow": {
+            "type": "num",
+            "fields": {
+             "v": 15
+            }
+           },
+           "block": {
+            "type": "arith",
+            "id": "b3",
+            "fields": {
+             "op": "×"
+            },
+            "inputs": {
+             "a": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 120
+               }
+              }
+             },
+             "b": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 1
+               }
+              },
+              "block": {
+               "type": "dt",
+               "id": "b2",
+               "fields": {},
+               "inputs": {}
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 24
+      },
+      {
+       "type": "on_touch",
+       "id": "b5",
+       "fields": {
+        "who": "the player",
+        "tag": "enemy"
+       },
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "add_score",
+         "id": "b6",
+         "fields": {},
+         "inputs": {
+          "n": {
+           "shadow": {
+            "type": "num",
+            "fields": {
+             "v": 1
+            }
+           }
+          }
+         },
+         "next": {
+          "block": {
+           "type": "play_sound",
+           "id": "b7",
+           "fields": {
+            "s": "coin"
+           },
+           "inputs": {},
+           "next": {
+            "block": {
+             "type": "burst",
+             "id": "b9",
+             "fields": {
+              "p": "sparkle"
+             },
+             "inputs": {
+              "v": {
+               "shadow": {
+                "type": "vec",
+                "inputs": {
+                 "x": {
+                  "shadow": {
+                   "type": "num",
+                   "fields": {
+                    "v": 0
+                   }
+                  }
+                 },
+                 "y": {
+                  "shadow": {
+                   "type": "num",
+                   "fields": {
+                    "v": 1
+                   }
+                  }
+                 },
+                 "z": {
+                  "shadow": {
+                   "type": "num",
+                   "fields": {
+                    "v": 0
+                   }
+                  }
+                 }
+                }
+               },
+               "block": {
+                "type": "position",
+                "id": "b8",
+                "fields": {},
+                "inputs": {
+                 "o": {
+                  "shadow": {
+                   "type": "object",
+                   "fields": {
+                    "v": "self"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "next": {
+              "block": {
+               "type": "destroy",
+               "id": "b10",
+               "fields": {},
+               "inputs": {
+                "o": {
+                 "shadow": {
+                  "type": "object",
+                  "fields": {
+                   "v": "self"
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 164
+      }
+     ]
+    },
+    "variables": []
+   },
+   "code": "#include \"zino.h\"\n\nvoid update(float dt) {\n  turn(120 * dt);\n}\n\nvoid whenTouched(Object other) {\n  if (other == player()) {\n    addScore(1);\n    playSound(\"coin\");\n    burst(\"sparkle\", position());\n    destroy();\n  }\n}\nvoid onCollision(Object other) { whenTouched(other); }\nvoid onTrigger(Object other) { whenTouched(other); }\n"
+  }
+ ],
+ "assets": [],
+ "shaders": [],
+ "settings": {}
+}

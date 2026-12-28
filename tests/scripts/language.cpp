@@ -122,4 +122,7 @@ void start() {
   float total = 0;
   for (int i = 0; i < 1000; i++) total += 0.1f * i;
   print(total);
+  for (string side : {"L", "R"}) print(side + "1");
+  for (float f : {1.0, 2.5, 3.0}) total = f;
+  print(total);
 }

@@ -111,6 +111,7 @@ void View::draw(Obj& o, float dt, bool editing) {
   for (auto& g : o.scattered)
     for (int k = 0; k < 2; k++) if (g.mesh[k]) for (auto& at : g.at) push(g.mesh[k], at, at, g.mat[k], e.id);
 
+  if (e.shape == "bot" && e.id == w_.playerId && w_.firstPerson()) return;  // the camera is inside its head
   if (e.shape == "bot") bot(o, m, delta, dt);
   else if (e.shape == "car") car(o, m, delta, dt);
   else if (e.shape.rfind("model:", 0) == 0) model(o, m, delta, dt);
@@ -460,8 +461,8 @@ void View::label(const std::string& s, float x, float y, float px, Vec4 c, float
   Font& f = r_.font();
   int W = r_.width(), H = r_.height();
   if (align) x -= f.measure(s, px) * (align == 1 ? 0.5f : 1.f);
-  if (outline > 0) f.text(in.ui, s, x, y + px * 0.04f, px, {0, 0, 0, c.w * outline}, bold + 0.55f, W, H);
-  f.text(in.ui, s, x, y, px, c, bold, W, H);
+  if (outline > 0) f.text(in.ui, s, x, y + px * 0.04f, px, {0, 0, 0, c.w * outline}, bold * 0.12f + 0.2f, W, H);
+  f.text(in.ui, s, x, y, px, c, bold * 0.12f, W, H);
 }
 static std::vector<std::string> wrap(const Font& f, const std::string& s, float px, float width) {
   std::vector<std::string> out;
@@ -586,6 +587,7 @@ void Controls::down(World& w, int id, float x, float y, bool isTouch, float s, i
   for (auto& b : buttons) if (length(Vec2{x - b.x, y - b.y}) < b.r * 1.2f) { b.finger = id; w.input.down.insert(b.key); w.input.pressed.insert(b.key); return; }
   if (isTouch && w.playerId && stickFinger < 0 && x < float(W) * 0.42f && y > float(H) * 0.35f) { stickFinger = id; stickAt = stickNow = {x, y}; return; }
   if (lookFinger < 0) { lookFinger = id; lookLast = {x, y}; }
+  if (!isTouch) { w.input.down.insert("mouse"); w.input.pressed.insert("mouse"); }
   w.input.pointerDown = true;
 }
 void Controls::move(World& w, int id, float x, float y, float s) {
@@ -609,6 +611,7 @@ void Controls::move(World& w, int id, float x, float y, float s) {
   }
 }
 void Controls::up(World& w, int id, float x, float y, float s) {
+  if (!touch) w.input.down.erase("mouse");
   if (id == stickFinger) { stickFinger = -1; w.input.stick = {}; return; }
   for (auto& b : buttons) if (b.finger == id) { b.finger = -1; w.input.down.erase(b.key); return; }
   if (w.ended) { if (w.clock - downTime < 1) w.restart(); return; }

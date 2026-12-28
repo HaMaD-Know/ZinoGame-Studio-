@@ -1,0 +1,15 @@
+/** The finished games on the start screen, and what "New game" begins with. Their files come from games/build.ts. */
+import type { Project } from './types'
+import { checkProject } from './files'
+
+export const SAMPLES = [
+  { id: 'island', name: 'Coin Island', about: 'Explore, jump and collect. All blocks' },
+  { id: 'racer', name: 'Dune Racer', about: 'Two laps against three rivals. C++' },
+  { id: 'playground', name: 'Crash Lab', about: 'Throw balls, topple everything. C++' },
+  { id: 'obby', name: 'Neon Climb', about: 'Night obstacle course. Blocks and a shader' },
+]
+export async function sample(id: string): Promise<Project> {
+  const r = await fetch(`games/${id}.zino`)
+  if (!r.ok) throw new Error('The game file could not be loaded')
+  return checkProject(await r.json())
+}

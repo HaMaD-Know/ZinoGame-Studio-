@@ -1,0 +1,4884 @@
+{
+ "name": "Neon Climb",
+ "startScene": "main",
+ "scenes": [
+  {
+   "id": "main",
+   "name": "Main",
+   "env": {
+    "time": 23.4,
+    "clouds": 0.12,
+    "exposure": 1.1,
+    "ambient": 2.2,
+    "sun": 2,
+    "bloom": 0.1,
+    "fog": 0.012,
+    "fogColor": "#7a5cff",
+    "fogBase": -14,
+    "fogFalloff": 0.09,
+    "saturation": 1.15,
+    "vignette": 0.45
+   },
+   "objects": [
+    {
+     "id": 1,
+     "name": "Zino",
+     "pos": [
+      0,
+      0.5,
+      0
+     ],
+     "shape": "bot",
+     "mat": {
+      "color": "#ff6a2b"
+     },
+     "player": {
+      "view": "third",
+      "jump": 1.9,
+      "jumps": 2
+     },
+     "scripts": [
+      "s1"
+     ]
+    },
+    {
+     "id": 2,
+     "name": "Start",
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "shape": "rounded",
+     "scale": [
+      7,
+      0.7,
+      7
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 3,
+     "name": "Start rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 2,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 5
+     }
+    },
+    {
+     "id": 4,
+     "name": "Checkpoint 1",
+     "pos": [
+      0,
+      0.38,
+      0
+     ],
+     "shape": "cylinder",
+     "tag": "checkpoint",
+     "scale": [
+      1.7,
+      0.1,
+      1.7
+     ],
+     "mat": {
+      "color": "#6b6780",
+      "emissive": "#37ff9c",
+      "glow": 0.3
+     },
+     "body": {
+      "type": "static",
+      "sensor": true
+     },
+     "light": {
+      "color": "#37ff9c",
+      "intensity": 10,
+      "range": 6,
+      "shadow": false
+     }
+    },
+    {
+     "id": 5,
+     "name": "Step 1",
+     "pos": [
+      0,
+      0.6,
+      -6.5
+     ],
+     "shape": "rounded",
+     "scale": [
+      3,
+      0.6,
+      3
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 6,
+     "name": "Step 1 rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 5,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 5
+     }
+    },
+    {
+     "id": 7,
+     "name": "Step 2",
+     "pos": [
+      2.5,
+      1.6,
+      -10.5
+     ],
+     "shape": "rounded",
+     "scale": [
+      2.6,
+      0.6,
+      2.6
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 8,
+     "name": "Step 2 rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 7,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 5
+     }
+    },
+    {
+     "id": 9,
+     "name": "Step 3",
+     "pos": [
+      -1,
+      2.6,
+      -14.5
+     ],
+     "shape": "rounded",
+     "scale": [
+      2.6,
+      0.6,
+      2.6
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 10,
+     "name": "Step 3 rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 9,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 5
+     }
+    },
+    {
+     "id": 11,
+     "name": "Slider 1",
+     "pos": [
+      -3,
+      3.2,
+      -19
+     ],
+     "shape": "rounded",
+     "scale": [
+      3,
+      0.6,
+      3
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "kinematic"
+     },
+     "scripts": [
+      "s2"
+     ]
+    },
+    {
+     "id": 12,
+     "name": "Slider 1 rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 11,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 5
+     }
+    },
+    {
+     "id": 13,
+     "name": "Slider 2",
+     "pos": [
+      2,
+      3.8,
+      -24
+     ],
+     "shape": "rounded",
+     "scale": [
+      3,
+      0.6,
+      3
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "kinematic"
+     },
+     "scripts": [
+      "s2"
+     ]
+    },
+    {
+     "id": 14,
+     "name": "Slider 2 rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 13,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 5
+     }
+    },
+    {
+     "id": 15,
+     "name": "Rest",
+     "pos": [
+      0,
+      4.4,
+      -30
+     ],
+     "shape": "rounded",
+     "scale": [
+      6,
+      0.7,
+      6
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 16,
+     "name": "Rest rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 15,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 5
+     }
+    },
+    {
+     "id": 17,
+     "name": "Checkpoint 2",
+     "pos": [
+      0,
+      4.8,
+      -30
+     ],
+     "shape": "cylinder",
+     "tag": "checkpoint",
+     "scale": [
+      1.7,
+      0.1,
+      1.7
+     ],
+     "mat": {
+      "color": "#6b6780",
+      "emissive": "#37ff9c",
+      "glow": 0.3
+     },
+     "body": {
+      "type": "static",
+      "sensor": true
+     },
+     "light": {
+      "color": "#37ff9c",
+      "intensity": 10,
+      "range": 6,
+      "shadow": false
+     }
+    },
+    {
+     "id": 18,
+     "name": "Blink 1",
+     "pos": [
+      5.5,
+      5,
+      -32
+     ],
+     "shape": "rounded",
+     "scale": [
+      2.6,
+      0.5,
+      2.6
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     },
+     "scripts": [
+      "s5"
+     ]
+    },
+    {
+     "id": 19,
+     "name": "Blink 1 rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 18,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 5
+     }
+    },
+    {
+     "id": 20,
+     "name": "Blink 2",
+     "pos": [
+      9.8,
+      5.6,
+      -33
+     ],
+     "shape": "rounded",
+     "scale": [
+      2.6,
+      0.5,
+      2.6
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     },
+     "scripts": [
+      "s5"
+     ]
+    },
+    {
+     "id": 21,
+     "name": "Blink 2 rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 20,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 5
+     }
+    },
+    {
+     "id": 22,
+     "name": "Blink 3",
+     "pos": [
+      14,
+      6.2,
+      -32
+     ],
+     "shape": "rounded",
+     "scale": [
+      2.6,
+      0.5,
+      2.6
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     },
+     "scripts": [
+      "s5"
+     ]
+    },
+    {
+     "id": 23,
+     "name": "Blink 3 rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 22,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 5
+     }
+    },
+    {
+     "id": 24,
+     "name": "Lift",
+     "pos": [
+      18.5,
+      6.4,
+      -32
+     ],
+     "shape": "rounded",
+     "scale": [
+      3.4,
+      0.5,
+      3.4
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "kinematic"
+     },
+     "scripts": [
+      "s3"
+     ]
+    },
+    {
+     "id": 25,
+     "name": "Lift rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 24,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 5
+     }
+    },
+    {
+     "id": 26,
+     "name": "Ledge",
+     "pos": [
+      18.5,
+      11.6,
+      -26.5
+     ],
+     "shape": "rounded",
+     "scale": [
+      5,
+      0.7,
+      5
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 27,
+     "name": "Ledge rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 26,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 5
+     }
+    },
+    {
+     "id": 28,
+     "name": "Checkpoint 3",
+     "pos": [
+      18.5,
+      12,
+      -26.5
+     ],
+     "shape": "cylinder",
+     "tag": "checkpoint",
+     "scale": [
+      1.7,
+      0.1,
+      1.7
+     ],
+     "mat": {
+      "color": "#6b6780",
+      "emissive": "#37ff9c",
+      "glow": 0.3
+     },
+     "body": {
+      "type": "static",
+      "sensor": true
+     },
+     "light": {
+      "color": "#37ff9c",
+      "intensity": 10,
+      "range": 6,
+      "shadow": false
+     }
+    },
+    {
+     "id": 29,
+     "name": "Spinning bridge",
+     "pos": [
+      18.5,
+      12.2,
+      -17.5
+     ],
+     "shape": "rounded",
+     "scale": [
+      2.2,
+      0.5,
+      11
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "kinematic"
+     },
+     "scripts": [
+      "s4"
+     ]
+    },
+    {
+     "id": 30,
+     "name": "Spinning bridge rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 29,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 5
+     }
+    },
+    {
+     "id": 31,
+     "name": "Island",
+     "pos": [
+      18.5,
+      12.8,
+      -8.5
+     ],
+     "shape": "rounded",
+     "scale": [
+      4.5,
+      0.7,
+      4.5
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 32,
+     "name": "Island rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 31,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 5
+     }
+    },
+    {
+     "id": 33,
+     "name": "Checkpoint 4",
+     "pos": [
+      19.6,
+      13.2,
+      -7.4
+     ],
+     "shape": "cylinder",
+     "tag": "checkpoint",
+     "scale": [
+      1.7,
+      0.1,
+      1.7
+     ],
+     "mat": {
+      "color": "#6b6780",
+      "emissive": "#37ff9c",
+      "glow": 0.3
+     },
+     "body": {
+      "type": "static",
+      "sensor": true
+     },
+     "light": {
+      "color": "#37ff9c",
+      "intensity": 10,
+      "range": 6,
+      "shadow": false
+     }
+    },
+    {
+     "id": 34,
+     "name": "Jump pad",
+     "pos": [
+      17.4,
+      13.3,
+      -9.6
+     ],
+     "shape": "cylinder",
+     "scale": [
+      1.6,
+      0.3,
+      1.6
+     ],
+     "mat": {
+      "color": "#21c7a8",
+      "glow": 4,
+      "emissive": "#21c7a8"
+     },
+     "body": {
+      "type": "static"
+     },
+     "scripts": [
+      "s6"
+     ]
+    },
+    {
+     "id": 35,
+     "name": "High road",
+     "pos": [
+      12,
+      18,
+      -9.5
+     ],
+     "shape": "rounded",
+     "scale": [
+      5,
+      0.6,
+      3
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 36,
+     "name": "High road rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 35,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 5
+     }
+    },
+    {
+     "id": 37,
+     "name": "High road 2",
+     "pos": [
+      6,
+      18.8,
+      -8
+     ],
+     "shape": "rounded",
+     "scale": [
+      3,
+      0.6,
+      3
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 38,
+     "name": "High road 2 rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 37,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 5
+     }
+    },
+    {
+     "id": 39,
+     "name": "Slider 3",
+     "pos": [
+      -1.5,
+      19.4,
+      -8
+     ],
+     "shape": "rounded",
+     "scale": [
+      3,
+      0.6,
+      3
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "kinematic"
+     },
+     "scripts": [
+      "s2"
+     ]
+    },
+    {
+     "id": 40,
+     "name": "Slider 3 rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 39,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 5
+     }
+    },
+    {
+     "id": 41,
+     "name": "Summit",
+     "pos": [
+      -7,
+      20,
+      -8
+     ],
+     "shape": "rounded",
+     "scale": [
+      8,
+      0.8,
+      8
+     ],
+     "mat": {
+      "color": "#b9b0ee",
+      "pattern": "scifi",
+      "metallic": 0.2,
+      "roughness": 0.4
+     },
+     "body": {
+      "type": "static"
+     }
+    },
+    {
+     "id": 42,
+     "name": "Summit rim",
+     "pos": [
+      0,
+      -0.28,
+      0
+     ],
+     "parent": 41,
+     "shape": "rounded",
+     "scale": [
+      1.05,
+      0.35,
+      1.05
+     ],
+     "shadow": false,
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 5
+     }
+    },
+    {
+     "id": 43,
+     "name": "Portal",
+     "pos": [
+      -8,
+      22.4,
+      -8
+     ],
+     "shape": "torus",
+     "scale": [
+      3.6,
+      3.6,
+      3.6
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "mat": {
+      "shader": "portal"
+     },
+     "body": {
+      "type": "static",
+      "sensor": true,
+      "shape": "box"
+     },
+     "light": {
+      "color": "#ff6a2b",
+      "intensity": 60,
+      "range": 16
+     },
+     "scripts": [
+      "s7"
+     ]
+    },
+    {
+     "id": 44,
+     "name": "Portal sparks",
+     "pos": [
+      -8,
+      21,
+      -8
+     ],
+     "particles": {
+      "preset": "magic",
+      "rate": 2
+     }
+    },
+    {
+     "id": 45,
+     "name": "Tower 1",
+     "pos": [
+      6,
+      -23.1,
+      115.9
+     ],
+     "shape": "cube",
+     "scale": [
+      6.473856464249015,
+      35.90804904508779,
+      10.105594633196292
+     ],
+     "rot": [
+      0,
+      48,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 46,
+     "name": "Tower light 1",
+     "pos": [
+      0,
+      0.41,
+      0
+     ],
+     "parent": 45,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 7
+     }
+    },
+    {
+     "id": 47,
+     "name": "Tower 2",
+     "pos": [
+      -90.8,
+      -11.7,
+      -11.9
+     ],
+     "shape": "cube",
+     "scale": [
+      9.451402231329773,
+      57.64829983359589,
+      10.71730195950591
+     ],
+     "rot": [
+      0,
+      22,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 48,
+     "name": "Tower light 2",
+     "pos": [
+      0,
+      0.4,
+      0
+     ],
+     "parent": 47,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 49,
+     "name": "Tower 3",
+     "pos": [
+      -44.1,
+      -14.7,
+      -32
+     ],
+     "shape": "cube",
+     "scale": [
+      8.275269638409497,
+      57.61502554063454,
+      11.456812748432538
+     ],
+     "rot": [
+      0,
+      73,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 50,
+     "name": "Tower light 3",
+     "pos": [
+      0,
+      0.34,
+      0
+     ],
+     "parent": 49,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 7
+     }
+    },
+    {
+     "id": 51,
+     "name": "Tower 4",
+     "pos": [
+      -45.1,
+      -12.8,
+      82.4
+     ],
+     "shape": "cube",
+     "scale": [
+      9.042029152643881,
+      55.40648294166032,
+      11.38396848569809
+     ],
+     "rot": [
+      0,
+      82,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 52,
+     "name": "Tower light 4",
+     "pos": [
+      0,
+      0.29,
+      0
+     ],
+     "parent": 51,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 7
+     }
+    },
+    {
+     "id": 53,
+     "name": "Tower 5",
+     "pos": [
+      -60.5,
+      -19.6,
+      25.6
+     ],
+     "shape": "cube",
+     "scale": [
+      7.08347708037285,
+      28.391525565363246,
+      7.999289826489655
+     ],
+     "rot": [
+      0,
+      27,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 54,
+     "name": "Tower light 5",
+     "pos": [
+      0,
+      0.36,
+      0
+     ],
+     "parent": 53,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 55,
+     "name": "Tower 6",
+     "pos": [
+      -119.9,
+      -28.3,
+      -31.5
+     ],
+     "shape": "cube",
+     "scale": [
+      6.91443591421211,
+      23.22425429859397,
+      8.92441016292405
+     ],
+     "rot": [
+      0,
+      46,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 56,
+     "name": "Tower light 6",
+     "pos": [
+      0,
+      0.25,
+      0
+     ],
+     "parent": 55,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 7
+     }
+    },
+    {
+     "id": 57,
+     "name": "Tower 7",
+     "pos": [
+      -22.7,
+      -18.8,
+      29.5
+     ],
+     "shape": "cube",
+     "scale": [
+      7.408856485229385,
+      40.10048948233039,
+      9.650947250263275
+     ],
+     "rot": [
+      0,
+      83,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 58,
+     "name": "Tower light 7",
+     "pos": [
+      0,
+      0.25,
+      0
+     ],
+     "parent": 57,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 59,
+     "name": "Tower 8",
+     "pos": [
+      47.1,
+      -17.6,
+      -76
+     ],
+     "shape": "cube",
+     "scale": [
+      7.967652049831884,
+      40.0451191328676,
+      7.328001524474472
+     ],
+     "rot": [
+      0,
+      48,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 60,
+     "name": "Tower light 8",
+     "pos": [
+      0,
+      0.27,
+      0
+     ],
+     "parent": 59,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 7
+     }
+    },
+    {
+     "id": 61,
+     "name": "Tower 9",
+     "pos": [
+      -43.5,
+      -5.2,
+      59.2
+     ],
+     "shape": "cube",
+     "scale": [
+      9.445911849125247,
+      67.46563528080733,
+      9.44044824803269
+     ],
+     "rot": [
+      0,
+      46,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 62,
+     "name": "Tower light 9",
+     "pos": [
+      0,
+      0.39,
+      0
+     ],
+     "parent": 61,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 7
+     }
+    },
+    {
+     "id": 63,
+     "name": "Tower 10",
+     "pos": [
+      -25,
+      -11.6,
+      62.7
+     ],
+     "shape": "cube",
+     "scale": [
+      6.757845422605913,
+      58.95274657241662,
+      9.108017737561845
+     ],
+     "rot": [
+      0,
+      32,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 64,
+     "name": "Tower light 10",
+     "pos": [
+      0,
+      0.31,
+      0
+     ],
+     "parent": 63,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 65,
+     "name": "Tower 11",
+     "pos": [
+      -116,
+      -30.1,
+      20.2
+     ],
+     "shape": "cube",
+     "scale": [
+      10.73430975840162,
+      26.109064990239716,
+      5.54410945602884
+     ],
+     "rot": [
+      0,
+      37,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 66,
+     "name": "Tower light 11",
+     "pos": [
+      0,
+      0.22,
+      0
+     ],
+     "parent": 65,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 7
+     }
+    },
+    {
+     "id": 67,
+     "name": "Tower 12",
+     "pos": [
+      4.4,
+      -16,
+      52.8
+     ],
+     "shape": "cube",
+     "scale": [
+      6.0097697237552,
+      54.78002819688061,
+      8.19974715365085
+     ],
+     "rot": [
+      0,
+      53,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 68,
+     "name": "Tower light 12",
+     "pos": [
+      0,
+      0.46,
+      0
+     ],
+     "parent": 67,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 69,
+     "name": "Tower 13",
+     "pos": [
+      -79,
+      -10.5,
+      80.9
+     ],
+     "shape": "cube",
+     "scale": [
+      11.354336163194075,
+      68.68714981418435,
+      10.327894802823614
+     ],
+     "rot": [
+      0,
+      25,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 70,
+     "name": "Tower light 13",
+     "pos": [
+      0,
+      0.27,
+      0
+     ],
+     "parent": 69,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 7
+     }
+    },
+    {
+     "id": 71,
+     "name": "Tower 14",
+     "pos": [
+      28.1,
+      -9.8,
+      27.8
+     ],
+     "shape": "cube",
+     "scale": [
+      6.619633964551443,
+      53.92620489649764,
+      10.188042216090505
+     ],
+     "rot": [
+      0,
+      44,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 72,
+     "name": "Tower light 14",
+     "pos": [
+      0,
+      0.27,
+      0
+     ],
+     "parent": 71,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 7
+     }
+    },
+    {
+     "id": 73,
+     "name": "Tower 15",
+     "pos": [
+      -40.7,
+      -24.7,
+      36
+     ],
+     "shape": "cube",
+     "scale": [
+      11.25994101318528,
+      40.56697716730041,
+      5.828608604999543
+     ],
+     "rot": [
+      0,
+      44,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 74,
+     "name": "Tower light 15",
+     "pos": [
+      0,
+      0.46,
+      0
+     ],
+     "parent": 73,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 75,
+     "name": "Tower 16",
+     "pos": [
+      -93.3,
+      -27.6,
+      -100.4
+     ],
+     "shape": "cube",
+     "scale": [
+      11.300369901722469,
+      21.154846367963984,
+      6.3169382495418835
+     ],
+     "rot": [
+      0,
+      87,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 76,
+     "name": "Tower light 16",
+     "pos": [
+      0,
+      0.39,
+      0
+     ],
+     "parent": 75,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 7
+     }
+    },
+    {
+     "id": 77,
+     "name": "Tower 17",
+     "pos": [
+      73.7,
+      -20.8,
+      -21.9
+     ],
+     "shape": "cube",
+     "scale": [
+      8.950875612418574,
+      31.491404926167526,
+      5.36641791899056
+     ],
+     "rot": [
+      0,
+      69,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 78,
+     "name": "Tower light 17",
+     "pos": [
+      0,
+      0.4,
+      0
+     ],
+     "parent": 77,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 79,
+     "name": "Tower 18",
+     "pos": [
+      6.6,
+      -21.3,
+      -65.9
+     ],
+     "shape": "cube",
+     "scale": [
+      11.433207313731875,
+      26.066849921395466,
+      5.915321891622302
+     ],
+     "rot": [
+      0,
+      62,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 80,
+     "name": "Tower light 18",
+     "pos": [
+      0,
+      0.21,
+      0
+     ],
+     "parent": 79,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 7
+     }
+    },
+    {
+     "id": 81,
+     "name": "Tower 19",
+     "pos": [
+      -78.1,
+      -4.7,
+      78.2
+     ],
+     "shape": "cube",
+     "scale": [
+      11.6800353539549,
+      74.60061200642987,
+      10.354193919968882
+     ],
+     "rot": [
+      0,
+      38,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 82,
+     "name": "Tower light 19",
+     "pos": [
+      0,
+      0.4,
+      0
+     ],
+     "parent": 81,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 7
+     }
+    },
+    {
+     "id": 83,
+     "name": "Tower 20",
+     "pos": [
+      -50.6,
+      -24.3,
+      46.9
+     ],
+     "shape": "cube",
+     "scale": [
+      7.834188665186143,
+      32.91112444964756,
+      11.208895783503024
+     ],
+     "rot": [
+      0,
+      50,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 84,
+     "name": "Tower light 20",
+     "pos": [
+      0,
+      0.37,
+      0
+     ],
+     "parent": 83,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 85,
+     "name": "Tower 21",
+     "pos": [
+      -71.8,
+      -3.2,
+      -22.4
+     ],
+     "shape": "cube",
+     "scale": [
+      7.959266399945722,
+      59.885955338778885,
+      6.390383887752138
+     ],
+     "rot": [
+      0,
+      28,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 86,
+     "name": "Tower light 21",
+     "pos": [
+      0,
+      0.48,
+      0
+     ],
+     "parent": 85,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 7
+     }
+    },
+    {
+     "id": 87,
+     "name": "Tower 22",
+     "pos": [
+      -87.5,
+      -3.8,
+      -100.2
+     ],
+     "shape": "cube",
+     "scale": [
+      6.396770185510055,
+      70.50758461491557,
+      9.51650786749856
+     ],
+     "rot": [
+      0,
+      12,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 88,
+     "name": "Tower light 22",
+     "pos": [
+      0,
+      0.36,
+      0
+     ],
+     "parent": 87,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 89,
+     "name": "Tower 23",
+     "pos": [
+      -125.9,
+      -13.8,
+      2.8
+     ],
+     "shape": "cube",
+     "scale": [
+      6.310056921704699,
+      46.51396997110638,
+      8.126683090872449
+     ],
+     "rot": [
+      0,
+      15,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 90,
+     "name": "Tower light 23",
+     "pos": [
+      0,
+      0.35,
+      0
+     ],
+     "parent": 89,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 7
+     }
+    },
+    {
+     "id": 91,
+     "name": "Tower 24",
+     "pos": [
+      -29.3,
+      -10.6,
+      -101.7
+     ],
+     "shape": "cube",
+     "scale": [
+      7.537172377825329,
+      61.643061517571596,
+      10.256154110308808
+     ],
+     "rot": [
+      0,
+      2,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 92,
+     "name": "Tower light 24",
+     "pos": [
+      0,
+      0.35,
+      0
+     ],
+     "parent": 91,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 7
+     }
+    },
+    {
+     "id": 93,
+     "name": "Tower 25",
+     "pos": [
+      114.1,
+      -26.1,
+      18.1
+     ],
+     "shape": "cube",
+     "scale": [
+      6.65000398673583,
+      35.99975988082576,
+      9.617005069096109
+     ],
+     "rot": [
+      0,
+      39,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 94,
+     "name": "Tower light 25",
+     "pos": [
+      0,
+      0.42,
+      0
+     ],
+     "parent": 93,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 95,
+     "name": "Tower 26",
+     "pos": [
+      -111,
+      -0.8,
+      42.6
+     ],
+     "shape": "cube",
+     "scale": [
+      9.766330232269285,
+      70.0510174175962,
+      11.712213749863306
+     ],
+     "rot": [
+      0,
+      2,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 96,
+     "name": "Tower light 26",
+     "pos": [
+      0,
+      0.37,
+      0
+     ],
+     "parent": 95,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 7
+     }
+    },
+    {
+     "id": 97,
+     "name": "Tower 27",
+     "pos": [
+      -121.1,
+      -33,
+      -35.9
+     ],
+     "shape": "cube",
+     "scale": [
+      5.951720229327549,
+      22.035906336752653,
+      5.561894308105993
+     ],
+     "rot": [
+      0,
+      10,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 98,
+     "name": "Tower light 27",
+     "pos": [
+      0,
+      0.2,
+      0
+     ],
+     "parent": 97,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 99,
+     "name": "Tower 28",
+     "pos": [
+      -75.6,
+      -26.8,
+      -120.2
+     ],
+     "shape": "cube",
+     "scale": [
+      5.935527787513811,
+      30.560620609000615,
+      6.4155247446221875
+     ],
+     "rot": [
+      0,
+      61,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 100,
+     "name": "Tower light 28",
+     "pos": [
+      0,
+      0.33,
+      0
+     ],
+     "parent": 99,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 7
+     }
+    },
+    {
+     "id": 101,
+     "name": "Tower 29",
+     "pos": [
+      2.7,
+      -15.7,
+      71
+     ],
+     "shape": "cube",
+     "scale": [
+      10.420406865151788,
+      57.05644010894766,
+      7.778182606109503
+     ],
+     "rot": [
+      0,
+      37,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 102,
+     "name": "Tower light 29",
+     "pos": [
+      0,
+      0.26,
+      0
+     ],
+     "parent": 101,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 7
+     }
+    },
+    {
+     "id": 103,
+     "name": "Tower 30",
+     "pos": [
+      -120.9,
+      -28.3,
+      33.1
+     ],
+     "shape": "cube",
+     "scale": [
+      11.478762483912876,
+      28.383762989371906,
+      8.561067123692979
+     ],
+     "rot": [
+      0,
+      11,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 104,
+     "name": "Tower light 30",
+     "pos": [
+      0,
+      0.37,
+      0
+     ],
+     "parent": 103,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 105,
+     "name": "Tower 31",
+     "pos": [
+      54.3,
+      -15.6,
+      11.4
+     ],
+     "shape": "cube",
+     "scale": [
+      9.525845941866677,
+      34.99973583733651,
+      8.892744953228508
+     ],
+     "rot": [
+      0,
+      43,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 106,
+     "name": "Tower light 31",
+     "pos": [
+      0,
+      0.22,
+      0
+     ],
+     "parent": 105,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 7
+     }
+    },
+    {
+     "id": 107,
+     "name": "Tower 32",
+     "pos": [
+      45.5,
+      -32.1,
+      -80.3
+     ],
+     "shape": "cube",
+     "scale": [
+      5.043070997131556,
+      20.22909135568379,
+      7.894248790058423
+     ],
+     "rot": [
+      0,
+      8,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 108,
+     "name": "Tower light 32",
+     "pos": [
+      0,
+      0.46,
+      0
+     ],
+     "parent": 107,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 109,
+     "name": "Tower 33",
+     "pos": [
+      -109,
+      -15,
+      5
+     ],
+     "shape": "cube",
+     "scale": [
+      10.984574112568318,
+      44.025823862303895,
+      11.737109935720037
+     ],
+     "rot": [
+      0,
+      72,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 110,
+     "name": "Tower light 33",
+     "pos": [
+      0,
+      0.36,
+      0
+     ],
+     "parent": 109,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 7
+     }
+    },
+    {
+     "id": 111,
+     "name": "Tower 34",
+     "pos": [
+      75.1,
+      -13.4,
+      -63.9
+     ],
+     "shape": "cube",
+     "scale": [
+      8.46379318016758,
+      47.33308832735433,
+      8.971979076495384
+     ],
+     "rot": [
+      0,
+      65,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 112,
+     "name": "Tower light 34",
+     "pos": [
+      0,
+      0.38,
+      0
+     ],
+     "parent": 111,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 7
+     }
+    },
+    {
+     "id": 113,
+     "name": "Tower 35",
+     "pos": [
+      -120.5,
+      -0.3,
+      -31.8
+     ],
+     "shape": "cube",
+     "scale": [
+      11.917716809975783,
+      66.48505702916768,
+      8.066425262981292
+     ],
+     "rot": [
+      0,
+      44,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 114,
+     "name": "Tower light 35",
+     "pos": [
+      0,
+      0.47,
+      0
+     ],
+     "parent": 113,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 115,
+     "name": "Tower 36",
+     "pos": [
+      49,
+      -14.1,
+      -49.5
+     ],
+     "shape": "cube",
+     "scale": [
+      11.178554094014016,
+      38.85217741311163,
+      9.958658093567312
+     ],
+     "rot": [
+      0,
+      66,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 116,
+     "name": "Tower light 36",
+     "pos": [
+      0,
+      0.42,
+      0
+     ],
+     "parent": 115,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 7
+     }
+    },
+    {
+     "id": 117,
+     "name": "Tower 37",
+     "pos": [
+      72.9,
+      -5.4,
+      3.5
+     ],
+     "shape": "cube",
+     "scale": [
+      5.728827804666398,
+      63.91656610365797,
+      11.408913028151222
+     ],
+     "rot": [
+      0,
+      72,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 118,
+     "name": "Tower light 37",
+     "pos": [
+      0,
+      0.4,
+      0
+     ],
+     "parent": 117,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 119,
+     "name": "Tower 38",
+     "pos": [
+      -13.6,
+      -2.8,
+      -100.7
+     ],
+     "shape": "cube",
+     "scale": [
+      8.943720824524629,
+      67.96281230308247,
+      11.115897785460529
+     ],
+     "rot": [
+      0,
+      24,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 120,
+     "name": "Tower light 38",
+     "pos": [
+      0,
+      0.32,
+      0
+     ],
+     "parent": 119,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 7
+     }
+    },
+    {
+     "id": 121,
+     "name": "Tower 39",
+     "pos": [
+      45.7,
+      -14.7,
+      -66.3
+     ],
+     "shape": "cube",
+     "scale": [
+      6.620116135394254,
+      52.39797283774148,
+      11.29188757123979
+     ],
+     "rot": [
+      0,
+      74,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 122,
+     "name": "Tower light 39",
+     "pos": [
+      0,
+      0.39,
+      0
+     ],
+     "parent": 121,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 7
+     }
+    },
+    {
+     "id": 123,
+     "name": "Tower 40",
+     "pos": [
+      -34.7,
+      -21.8,
+      26.9
+     ],
+     "shape": "cube",
+     "scale": [
+      11.446481181516535,
+      36.921559524220214,
+      5.009217748422743
+     ],
+     "rot": [
+      0,
+      12,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 124,
+     "name": "Tower light 40",
+     "pos": [
+      0,
+      0.21,
+      0
+     ],
+     "parent": 123,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 125,
+     "name": "Tower 41",
+     "pos": [
+      -114.6,
+      -28.1,
+      -60.3
+     ],
+     "shape": "cube",
+     "scale": [
+      6.484359569141809,
+      29.51369446213995,
+      11.631278566378764
+     ],
+     "rot": [
+      0,
+      63,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 126,
+     "name": "Tower light 41",
+     "pos": [
+      0,
+      0.23,
+      0
+     ],
+     "parent": 125,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 7
+     }
+    },
+    {
+     "id": 127,
+     "name": "Tower 42",
+     "pos": [
+      -29.3,
+      -8.7,
+      -49.6
+     ],
+     "shape": "cube",
+     "scale": [
+      9.14108751487969,
+      64.65446165979581,
+      10.257862582922849
+     ],
+     "rot": [
+      0,
+      12,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 128,
+     "name": "Tower light 42",
+     "pos": [
+      0,
+      0.4,
+      0
+     ],
+     "parent": 127,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37b6ff",
+      "emissive": "#37b6ff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 129,
+     "name": "Tower 43",
+     "pos": [
+      -21.1,
+      -11.7,
+      78.4
+     ],
+     "shape": "cube",
+     "scale": [
+      10.442191790529616,
+      52.35067293855859,
+      9.917423431257449
+     ],
+     "rot": [
+      0,
+      66,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 130,
+     "name": "Tower light 43",
+     "pos": [
+      0,
+      0.23,
+      0
+     ],
+     "parent": 129,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ffb52e",
+      "emissive": "#ffb52e",
+      "glow": 7
+     }
+    },
+    {
+     "id": 131,
+     "name": "Tower 44",
+     "pos": [
+      35,
+      -21.4,
+      84
+     ],
+     "shape": "cube",
+     "scale": [
+      9.067992886560035,
+      32.36847520683355,
+      6.756444414498492
+     ],
+     "rot": [
+      0,
+      20,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 132,
+     "name": "Tower light 44",
+     "pos": [
+      0,
+      0.38,
+      0
+     ],
+     "parent": 131,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#37ff9c",
+      "emissive": "#37ff9c",
+      "glow": 7
+     }
+    },
+    {
+     "id": 133,
+     "name": "Tower 45",
+     "pos": [
+      -58.2,
+      -0.6,
+      11.7
+     ],
+     "shape": "cube",
+     "scale": [
+      5.3693005784271755,
+      69.80352838980198,
+      9.83482162553576
+     ],
+     "rot": [
+      0,
+      37,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 134,
+     "name": "Tower light 45",
+     "pos": [
+      0,
+      0.38,
+      0
+     ],
+     "parent": 133,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#a56bff",
+      "emissive": "#a56bff",
+      "glow": 7
+     }
+    },
+    {
+     "id": 135,
+     "name": "Tower 46",
+     "pos": [
+      -48.1,
+      0.7,
+      4.3
+     ],
+     "shape": "cube",
+     "scale": [
+      8.505965412829987,
+      70.57074712150299,
+      10.760693433583107
+     ],
+     "rot": [
+      0,
+      38,
+      0
+     ],
+     "mat": {
+      "color": "#1b1730",
+      "roughness": 0.4,
+      "metallic": 0.3
+     }
+    },
+    {
+     "id": 136,
+     "name": "Tower light 46",
+     "pos": [
+      0,
+      0.42,
+      0
+     ],
+     "parent": 135,
+     "shape": "cube",
+     "shadow": false,
+     "scale": [
+      1.02,
+      0.006,
+      1.02
+     ],
+     "mat": {
+      "color": "#ff3d8b",
+      "emissive": "#ff3d8b",
+      "glow": 7
+     }
+    }
+   ]
+  }
+ ],
+ "scripts": [
+  {
+   "id": "s1",
+   "name": "Climber",
+   "mode": "blocks",
+   "blocks": {
+    "blocks": {
+     "languageVersion": 0,
+     "blocks": [
+      {
+       "type": "on_start",
+       "id": "b84",
+       "fields": {},
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "message",
+         "id": "b85",
+         "fields": {},
+         "inputs": {
+          "t": {
+           "shadow": {
+            "type": "text",
+            "fields": {
+             "v": "Reach the portal!"
+            }
+           }
+          },
+          "s": {
+           "shadow": {
+            "type": "num",
+            "fields": {
+             "v": 3
+            }
+           }
+          }
+         },
+         "next": {
+          "block": {
+           "type": "var_set_num",
+           "id": "b86",
+           "fields": {
+            "v": {
+             "id": "v_num_falls"
+            }
+           },
+           "inputs": {
+            "x": {
+             "shadow": {
+              "type": "num",
+              "fields": {
+               "v": 0
+              }
+             }
+            }
+           },
+           "next": {
+            "block": {
+             "type": "label",
+             "id": "b87",
+             "fields": {
+              "n": "Falls"
+             },
+             "inputs": {
+              "v": {
+               "shadow": {
+                "type": "num",
+                "fields": {
+                 "v": 0
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 24
+      },
+      {
+       "type": "on_touch",
+       "id": "b88",
+       "fields": {
+        "who": "tag",
+        "tag": "checkpoint"
+       },
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "if",
+         "id": "b98",
+         "fields": {},
+         "inputs": {
+          "c": {
+           "block": {
+            "type": "not",
+            "id": "b91",
+            "fields": {},
+            "inputs": {
+             "a": {
+              "block": {
+               "type": "compare",
+               "id": "b90",
+               "fields": {
+                "op": "="
+               },
+               "inputs": {
+                "a": {
+                 "shadow": {
+                  "type": "num",
+                  "fields": {
+                   "v": 1
+                  }
+                 },
+                 "block": {
+                  "type": "value_of",
+                  "id": "b89",
+                  "fields": {
+                   "n": "used"
+                  },
+                  "inputs": {
+                   "o": {
+                    "shadow": {
+                     "type": "object",
+                     "fields": {
+                      "v": "other"
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "b": {
+                 "shadow": {
+                  "type": "num",
+                  "fields": {
+                   "v": 1
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          "body": {
+           "block": {
+            "type": "set_value",
+            "id": "b92",
+            "fields": {
+             "n": "used"
+            },
+            "inputs": {
+             "o": {
+              "shadow": {
+               "type": "object",
+               "fields": {
+                "v": "other"
+               }
+              }
+             },
+             "v": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 1
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "var_set_obj",
+              "id": "b94",
+              "fields": {
+               "v": {
+                "id": "v_obj_checkpoint"
+               }
+              },
+              "inputs": {
+               "x": {
+                "shadow": {
+                 "type": "object",
+                 "fields": {
+                  "v": "self"
+                 }
+                },
+                "block": {
+                 "type": "object",
+                 "id": "b93",
+                 "fields": {
+                  "v": "other"
+                 },
+                 "inputs": {}
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "set_color",
+                "id": "b95",
+                "fields": {
+                 "c": "#37ff9c"
+                },
+                "inputs": {
+                 "o": {
+                  "shadow": {
+                   "type": "object",
+                   "fields": {
+                    "v": "other"
+                   }
+                  }
+                 }
+                },
+                "next": {
+                 "block": {
+                  "type": "set_glow",
+                  "id": "b96",
+                  "fields": {},
+                  "inputs": {
+                   "o": {
+                    "shadow": {
+                     "type": "object",
+                     "fields": {
+                      "v": "other"
+                     }
+                    }
+                   },
+                   "g": {
+                    "shadow": {
+                     "type": "num",
+                     "fields": {
+                      "v": 5
+                     }
+                    }
+                   }
+                  },
+                  "next": {
+                   "block": {
+                    "type": "play_sound",
+                    "id": "b97",
+                    "fields": {
+                     "s": "powerup"
+                    },
+                    "inputs": {}
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 268
+      },
+      {
+       "type": "on_update",
+       "id": "b99",
+       "fields": {},
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "if",
+         "id": "b116",
+         "fields": {},
+         "inputs": {
+          "c": {
+           "block": {
+            "type": "compare",
+            "id": "b106",
+            "fields": {
+             "op": "<"
+            },
+            "inputs": {
+             "a": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 1
+               }
+              },
+              "block": {
+               "type": "coord",
+               "id": "b101",
+               "fields": {
+                "a": "y"
+               },
+               "inputs": {
+                "v": {
+                 "shadow": {
+                  "type": "vec",
+                  "inputs": {
+                   "x": {
+                    "shadow": {
+                     "type": "num",
+                     "fields": {
+                      "v": 0
+                     }
+                    }
+                   },
+                   "y": {
+                    "shadow": {
+                     "type": "num",
+                     "fields": {
+                      "v": 0
+                     }
+                    }
+                   },
+                   "z": {
+                    "shadow": {
+                     "type": "num",
+                     "fields": {
+                      "v": 0
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "block": {
+                  "type": "position",
+                  "id": "b100",
+                  "fields": {},
+                  "inputs": {
+                   "o": {
+                    "shadow": {
+                     "type": "object",
+                     "fields": {
+                      "v": "self"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "b": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 1
+               }
+              },
+              "block": {
+               "type": "arith",
+               "id": "b105",
+               "fields": {
+                "op": "-"
+               },
+               "inputs": {
+                "a": {
+                 "shadow": {
+                  "type": "num",
+                  "fields": {
+                   "v": 1
+                  }
+                 },
+                 "block": {
+                  "type": "coord",
+                  "id": "b104",
+                  "fields": {
+                   "a": "y"
+                  },
+                  "inputs": {
+                   "v": {
+                    "shadow": {
+                     "type": "vec",
+                     "inputs": {
+                      "x": {
+                       "shadow": {
+                        "type": "num",
+                        "fields": {
+                         "v": 0
+                        }
+                       }
+                      },
+                      "y": {
+                       "shadow": {
+                        "type": "num",
+                        "fields": {
+                         "v": 0
+                        }
+                       }
+                      },
+                      "z": {
+                       "shadow": {
+                        "type": "num",
+                        "fields": {
+                         "v": 0
+                        }
+                       }
+                      }
+                     }
+                    },
+                    "block": {
+                     "type": "position",
+                     "id": "b103",
+                     "fields": {},
+                     "inputs": {
+                      "o": {
+                       "shadow": {
+                        "type": "object",
+                        "fields": {
+                         "v": "self"
+                        }
+                       },
+                       "block": {
+                        "type": "var_obj",
+                        "id": "b102",
+                        "fields": {
+                         "v": {
+                          "id": "v_obj_checkpoint"
+                         }
+                        },
+                        "inputs": {}
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "b": {
+                 "shadow": {
+                  "type": "num",
+                  "fields": {
+                   "v": 9
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          "body": {
+           "block": {
+            "type": "var_change",
+            "id": "b107",
+            "fields": {
+             "v": {
+              "id": "v_num_falls"
+             }
+            },
+            "inputs": {
+             "x": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 1
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "label",
+              "id": "b109",
+              "fields": {
+               "n": "Falls"
+              },
+              "inputs": {
+               "v": {
+                "shadow": {
+                 "type": "num",
+                 "fields": {
+                  "v": 3
+                 }
+                },
+                "block": {
+                 "type": "var_num",
+                 "id": "b108",
+                 "fields": {
+                  "v": {
+                   "id": "v_num_falls"
+                  }
+                 },
+                 "inputs": {}
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "play_sound",
+                "id": "b110",
+                "fields": {
+                 "s": "whoosh"
+                },
+                "inputs": {},
+                "next": {
+                 "block": {
+                  "type": "set_velocity",
+                  "id": "b111",
+                  "fields": {},
+                  "inputs": {
+                   "o": {
+                    "shadow": {
+                     "type": "object",
+                     "fields": {
+                      "v": "self"
+                     }
+                    }
+                   },
+                   "v": {
+                    "shadow": {
+                     "type": "vec",
+                     "inputs": {
+                      "x": {
+                       "shadow": {
+                        "type": "num",
+                        "fields": {
+                         "v": 0
+                        }
+                       }
+                      },
+                      "y": {
+                       "shadow": {
+                        "type": "num",
+                        "fields": {
+                         "v": 0
+                        }
+                       }
+                      },
+                      "z": {
+                       "shadow": {
+                        "type": "num",
+                        "fields": {
+                         "v": 0
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "next": {
+                   "block": {
+                    "type": "go_to",
+                    "id": "b115",
+                    "fields": {},
+                    "inputs": {
+                     "o": {
+                      "shadow": {
+                       "type": "object",
+                       "fields": {
+                        "v": "self"
+                       }
+                      }
+                     },
+                     "p": {
+                      "shadow": {
+                       "type": "vec",
+                       "inputs": {
+                        "x": {
+                         "shadow": {
+                          "type": "num",
+                          "fields": {
+                           "v": 0
+                          }
+                         }
+                        },
+                        "y": {
+                         "shadow": {
+                          "type": "num",
+                          "fields": {
+                           "v": 1
+                          }
+                         }
+                        },
+                        "z": {
+                         "shadow": {
+                          "type": "num",
+                          "fields": {
+                           "v": 0
+                          }
+                         }
+                        }
+                       }
+                      },
+                      "block": {
+                       "type": "vec_add",
+                       "id": "b114",
+                       "fields": {
+                        "op": "+"
+                       },
+                       "inputs": {
+                        "a": {
+                         "shadow": {
+                          "type": "vec",
+                          "inputs": {
+                           "x": {
+                            "shadow": {
+                             "type": "num",
+                             "fields": {
+                              "v": 0
+                             }
+                            }
+                           },
+                           "y": {
+                            "shadow": {
+                             "type": "num",
+                             "fields": {
+                              "v": 0
+                             }
+                            }
+                           },
+                           "z": {
+                            "shadow": {
+                             "type": "num",
+                             "fields": {
+                              "v": 0
+                             }
+                            }
+                           }
+                          }
+                         },
+                         "block": {
+                          "type": "position",
+                          "id": "b113",
+                          "fields": {},
+                          "inputs": {
+                           "o": {
+                            "shadow": {
+                             "type": "object",
+                             "fields": {
+                              "v": "self"
+                             }
+                            },
+                            "block": {
+                             "type": "var_obj",
+                             "id": "b112",
+                             "fields": {
+                              "v": {
+                               "id": "v_obj_checkpoint"
+                              }
+                             },
+                             "inputs": {}
+                            }
+                           }
+                          }
+                         }
+                        },
+                        "b": {
+                         "shadow": {
+                          "type": "vec",
+                          "inputs": {
+                           "x": {
+                            "shadow": {
+                             "type": "num",
+                             "fields": {
+                              "v": 0
+                             }
+                            }
+                           },
+                           "y": {
+                            "shadow": {
+                             "type": "num",
+                             "fields": {
+                              "v": 1
+                             }
+                            }
+                           },
+                           "z": {
+                            "shadow": {
+                             "type": "num",
+                             "fields": {
+                              "v": 0
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 692
+      }
+     ]
+    },
+    "variables": [
+     {
+      "id": "v_num_falls",
+      "name": "falls",
+      "type": "num"
+     },
+     {
+      "id": "v_obj_checkpoint",
+      "name": "checkpoint",
+      "type": "obj"
+     }
+    ]
+   },
+   "code": "#include \"zino.h\"\n\nfloat falls = 0;\nObject checkpoint;\n\nvoid start() {\n  showMessage(\"Reach the portal!\", 3);\n  falls = 0;\n  setLabel(\"Falls\", 0);\n}\n\nvoid whenTouched(Object other) {\n  if (other.hasTag(\"checkpoint\")) {\n    if (!(other.value(\"used\") == 1)) {\n      other.setValue(\"used\", 1);\n      checkpoint = other;\n      other.setColor(\"#37ff9c\");\n      other.setGlow(5);\n      playSound(\"powerup\");\n    }\n  }\n}\nvoid onCollision(Object other) { whenTouched(other); }\nvoid onTrigger(Object other) { whenTouched(other); }\n\nvoid update(float dt) {\n  if (position().y < checkpoint.position().y - 9) {\n    falls += 1;\n    setLabel(\"Falls\", falls);\n    playSound(\"whoosh\");\n    setVelocity(vec3(0, 0, 0));\n    setPosition(checkpoint.position() + vec3(0, 1, 0));\n  }\n}\n"
+  },
+  {
+   "id": "s2",
+   "name": "Slider",
+   "mode": "blocks",
+   "blocks": {
+    "blocks": {
+     "languageVersion": 0,
+     "blocks": [
+      {
+       "type": "on_start",
+       "id": "b117",
+       "fields": {},
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "forever",
+         "id": "b120",
+         "fields": {},
+         "inputs": {
+          "body": {
+           "block": {
+            "type": "glide_by",
+            "id": "b118",
+            "fields": {},
+            "inputs": {
+             "o": {
+              "shadow": {
+               "type": "object",
+               "fields": {
+                "v": "self"
+               }
+              }
+             },
+             "p": {
+              "shadow": {
+               "type": "vec",
+               "inputs": {
+                "x": {
+                 "shadow": {
+                  "type": "num",
+                  "fields": {
+                   "v": 5
+                  }
+                 }
+                },
+                "y": {
+                 "shadow": {
+                  "type": "num",
+                  "fields": {
+                   "v": 0
+                  }
+                 }
+                },
+                "z": {
+                 "shadow": {
+                  "type": "num",
+                  "fields": {
+                   "v": 0
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "t": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 2.2
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "glide_by",
+              "id": "b119",
+              "fields": {},
+              "inputs": {
+               "o": {
+                "shadow": {
+                 "type": "object",
+                 "fields": {
+                  "v": "self"
+                 }
+                }
+               },
+               "p": {
+                "shadow": {
+                 "type": "vec",
+                 "inputs": {
+                  "x": {
+                   "shadow": {
+                    "type": "num",
+                    "fields": {
+                     "v": -5
+                    }
+                   }
+                  },
+                  "y": {
+                   "shadow": {
+                    "type": "num",
+                    "fields": {
+                     "v": 0
+                    }
+                   }
+                  },
+                  "z": {
+                   "shadow": {
+                    "type": "num",
+                    "fields": {
+                     "v": 0
+                    }
+                   }
+                  }
+                 }
+                }
+               },
+               "t": {
+                "shadow": {
+                 "type": "num",
+                 "fields": {
+                  "v": 2.2
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 24
+      }
+     ]
+    },
+    "variables": []
+   },
+   "code": "#include \"zino.h\"\n\nvoid start() {\n  while (true) {\n    glideTo(position() + vec3(5, 0, 0), 2.2);\n    glideTo(position() + vec3(-5, 0, 0), 2.2);\n    nextFrame();\n  }\n}\n"
+  },
+  {
+   "id": "s3",
+   "name": "Lift",
+   "mode": "blocks",
+   "blocks": {
+    "blocks": {
+     "languageVersion": 0,
+     "blocks": [
+      {
+       "type": "on_start",
+       "id": "b121",
+       "fields": {},
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "forever",
+         "id": "b126",
+         "fields": {},
+         "inputs": {
+          "body": {
+           "block": {
+            "type": "glide_by",
+            "id": "b122",
+            "fields": {},
+            "inputs": {
+             "o": {
+              "shadow": {
+               "type": "object",
+               "fields": {
+                "v": "self"
+               }
+              }
+             },
+             "p": {
+              "shadow": {
+               "type": "vec",
+               "inputs": {
+                "x": {
+                 "shadow": {
+                  "type": "num",
+                  "fields": {
+                   "v": 0
+                  }
+                 }
+                },
+                "y": {
+                 "shadow": {
+                  "type": "num",
+                  "fields": {
+                   "v": 5
+                  }
+                 }
+                },
+                "z": {
+                 "shadow": {
+                  "type": "num",
+                  "fields": {
+                   "v": 0
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "t": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 2.5
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "wait",
+              "id": "b123",
+              "fields": {},
+              "inputs": {
+               "t": {
+                "shadow": {
+                 "type": "num",
+                 "fields": {
+                  "v": 1
+                 }
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "glide_by",
+                "id": "b124",
+                "fields": {},
+                "inputs": {
+                 "o": {
+                  "shadow": {
+                   "type": "object",
+                   "fields": {
+                    "v": "self"
+                   }
+                  }
+                 },
+                 "p": {
+                  "shadow": {
+                   "type": "vec",
+                   "inputs": {
+                    "x": {
+                     "shadow": {
+                      "type": "num",
+                      "fields": {
+                       "v": 0
+                      }
+                     }
+                    },
+                    "y": {
+                     "shadow": {
+                      "type": "num",
+                      "fields": {
+                       "v": -5
+                      }
+                     }
+                    },
+                    "z": {
+                     "shadow": {
+                      "type": "num",
+                      "fields": {
+                       "v": 0
+                      }
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "t": {
+                  "shadow": {
+                   "type": "num",
+                   "fields": {
+                    "v": 2.5
+                   }
+                  }
+                 }
+                },
+                "next": {
+                 "block": {
+                  "type": "wait",
+                  "id": "b125",
+                  "fields": {},
+                  "inputs": {
+                   "t": {
+                    "shadow": {
+                     "type": "num",
+                     "fields": {
+                      "v": 1
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 24
+      }
+     ]
+    },
+    "variables": []
+   },
+   "code": "#include \"zino.h\"\n\nvoid start() {\n  while (true) {\n    glideTo(position() + vec3(0, 5, 0), 2.5);\n    wait(1);\n    glideTo(position() + vec3(0, -5, 0), 2.5);\n    wait(1);\n    nextFrame();\n  }\n}\n"
+  },
+  {
+   "id": "s4",
+   "name": "Spinner",
+   "mode": "blocks",
+   "blocks": {
+    "blocks": {
+     "languageVersion": 0,
+     "blocks": [
+      {
+       "type": "on_update",
+       "id": "b127",
+       "fields": {},
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "turn",
+         "id": "b130",
+         "fields": {},
+         "inputs": {
+          "o": {
+           "shadow": {
+            "type": "object",
+            "fields": {
+             "v": "self"
+            }
+           }
+          },
+          "a": {
+           "shadow": {
+            "type": "num",
+            "fields": {
+             "v": 15
+            }
+           },
+           "block": {
+            "type": "arith",
+            "id": "b129",
+            "fields": {
+             "op": "×"
+            },
+            "inputs": {
+             "a": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 70
+               }
+              }
+             },
+             "b": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 1
+               }
+              },
+              "block": {
+               "type": "dt",
+               "id": "b128",
+               "fields": {},
+               "inputs": {}
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 24
+      }
+     ]
+    },
+    "variables": []
+   },
+   "code": "#include \"zino.h\"\n\nvoid update(float dt) {\n  turn(70 * dt);\n}\n"
+  },
+  {
+   "id": "s5",
+   "name": "Blinker",
+   "mode": "blocks",
+   "blocks": {
+    "blocks": {
+     "languageVersion": 0,
+     "blocks": [
+      {
+       "type": "on_start",
+       "id": "b131",
+       "fields": {},
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "forever",
+         "id": "b141",
+         "fields": {},
+         "inputs": {
+          "body": {
+           "block": {
+            "type": "show",
+            "id": "b132",
+            "fields": {},
+            "inputs": {
+             "o": {
+              "shadow": {
+               "type": "object",
+               "fields": {
+                "v": "self"
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "wait",
+              "id": "b133",
+              "fields": {},
+              "inputs": {
+               "t": {
+                "shadow": {
+                 "type": "num",
+                 "fields": {
+                  "v": 2.2
+                 }
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "repeat",
+                "id": "b138",
+                "fields": {},
+                "inputs": {
+                 "n": {
+                  "shadow": {
+                   "type": "num",
+                   "fields": {
+                    "v": 3
+                   }
+                  }
+                 },
+                 "body": {
+                  "block": {
+                   "type": "set_opacity",
+                   "id": "b134",
+                   "fields": {},
+                   "inputs": {
+                    "o": {
+                     "shadow": {
+                      "type": "object",
+                      "fields": {
+                       "v": "self"
+                      }
+                     }
+                    },
+                    "v": {
+                     "shadow": {
+                      "type": "num",
+                      "fields": {
+                       "v": 0.35
+                      }
+                     }
+                    }
+                   },
+                   "next": {
+                    "block": {
+                     "type": "wait",
+                     "id": "b135",
+                     "fields": {},
+                     "inputs": {
+                      "t": {
+                       "shadow": {
+                        "type": "num",
+                        "fields": {
+                         "v": 0.12
+                        }
+                       }
+                      }
+                     },
+                     "next": {
+                      "block": {
+                       "type": "set_opacity",
+                       "id": "b136",
+                       "fields": {},
+                       "inputs": {
+                        "o": {
+                         "shadow": {
+                          "type": "object",
+                          "fields": {
+                           "v": "self"
+                          }
+                         }
+                        },
+                        "v": {
+                         "shadow": {
+                          "type": "num",
+                          "fields": {
+                           "v": 1
+                          }
+                         }
+                        }
+                       },
+                       "next": {
+                        "block": {
+                         "type": "wait",
+                         "id": "b137",
+                         "fields": {},
+                         "inputs": {
+                          "t": {
+                           "shadow": {
+                            "type": "num",
+                            "fields": {
+                             "v": 0.12
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "next": {
+                 "block": {
+                  "type": "hide",
+                  "id": "b139",
+                  "fields": {},
+                  "inputs": {
+                   "o": {
+                    "shadow": {
+                     "type": "object",
+                     "fields": {
+                      "v": "self"
+                     }
+                    }
+                   }
+                  },
+                  "next": {
+                   "block": {
+                    "type": "wait",
+                    "id": "b140",
+                    "fields": {},
+                    "inputs": {
+                     "t": {
+                      "shadow": {
+                       "type": "num",
+                       "fields": {
+                        "v": 1.3
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 24
+      }
+     ]
+    },
+    "variables": []
+   },
+   "code": "#include \"zino.h\"\n\nvoid start() {\n  while (true) {\n    show();\n    wait(2.2);\n    for (int i = 0; i < 3; i++) {\n      setOpacity(0.35);\n      wait(0.12);\n      setOpacity(1);\n      wait(0.12);\n    }\n    hide();\n    wait(1.3);\n    nextFrame();\n  }\n}\n"
+  },
+  {
+   "id": "s6",
+   "name": "Jump pad",
+   "mode": "blocks",
+   "blocks": {
+    "blocks": {
+     "languageVersion": 0,
+     "blocks": [
+      {
+       "type": "on_touch",
+       "id": "b142",
+       "fields": {
+        "who": "anything",
+        "tag": "enemy"
+       },
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "jump",
+         "id": "b143",
+         "fields": {},
+         "inputs": {
+          "o": {
+           "shadow": {
+            "type": "object",
+            "fields": {
+             "v": "other"
+            }
+           }
+          },
+          "h": {
+           "shadow": {
+            "type": "num",
+            "fields": {
+             "v": 6
+            }
+           }
+          }
+         },
+         "next": {
+          "block": {
+           "type": "play_sound",
+           "id": "b144",
+           "fields": {
+            "s": "jump"
+           },
+           "inputs": {},
+           "next": {
+            "block": {
+             "type": "burst",
+             "id": "b146",
+             "fields": {
+              "p": "sparkle"
+             },
+             "inputs": {
+              "v": {
+               "shadow": {
+                "type": "vec",
+                "inputs": {
+                 "x": {
+                  "shadow": {
+                   "type": "num",
+                   "fields": {
+                    "v": 0
+                   }
+                  }
+                 },
+                 "y": {
+                  "shadow": {
+                   "type": "num",
+                   "fields": {
+                    "v": 1
+                   }
+                  }
+                 },
+                 "z": {
+                  "shadow": {
+                   "type": "num",
+                   "fields": {
+                    "v": 0
+                   }
+                  }
+                 }
+                }
+               },
+               "block": {
+                "type": "position",
+                "id": "b145",
+                "fields": {},
+                "inputs": {
+                 "o": {
+                  "shadow": {
+                   "type": "object",
+                   "fields": {
+                    "v": "self"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 24
+      }
+     ]
+    },
+    "variables": []
+   },
+   "code": "#include \"zino.h\"\n\nvoid whenTouched(Object other) {\n  other.jump(6);\n  playSound(\"jump\");\n  burst(\"sparkle\", position());\n}\nvoid onCollision(Object other) { whenTouched(other); }\nvoid onTrigger(Object other) { whenTouched(other); }\n"
+  },
+  {
+   "id": "s7",
+   "name": "Portal",
+   "mode": "blocks",
+   "blocks": {
+    "blocks": {
+     "languageVersion": 0,
+     "blocks": [
+      {
+       "type": "on_update",
+       "id": "b147",
+       "fields": {},
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "turn",
+         "id": "b150",
+         "fields": {},
+         "inputs": {
+          "o": {
+           "shadow": {
+            "type": "object",
+            "fields": {
+             "v": "self"
+            }
+           }
+          },
+          "a": {
+           "shadow": {
+            "type": "num",
+            "fields": {
+             "v": 15
+            }
+           },
+           "block": {
+            "type": "arith",
+            "id": "b149",
+            "fields": {
+             "op": "×"
+            },
+            "inputs": {
+             "a": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 30
+               }
+              }
+             },
+             "b": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 1
+               }
+              },
+              "block": {
+               "type": "dt",
+               "id": "b148",
+               "fields": {},
+               "inputs": {}
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 24
+      },
+      {
+       "type": "on_touch",
+       "id": "b151",
+       "fields": {
+        "who": "the player",
+        "tag": "enemy"
+       },
+       "inputs": {},
+       "next": {
+        "block": {
+         "type": "burst",
+         "id": "b153",
+         "fields": {
+          "p": "fireworks"
+         },
+         "inputs": {
+          "v": {
+           "shadow": {
+            "type": "vec",
+            "inputs": {
+             "x": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 0
+               }
+              }
+             },
+             "y": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 1
+               }
+              }
+             },
+             "z": {
+              "shadow": {
+               "type": "num",
+               "fields": {
+                "v": 0
+               }
+              }
+             }
+            }
+           },
+           "block": {
+            "type": "position",
+            "id": "b152",
+            "fields": {},
+            "inputs": {
+             "o": {
+              "shadow": {
+               "type": "object",
+               "fields": {
+                "v": "self"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "next": {
+          "block": {
+           "type": "play_sound",
+           "id": "b154",
+           "fields": {
+            "s": "win"
+           },
+           "inputs": {},
+           "next": {
+            "block": {
+             "type": "win",
+             "id": "b155",
+             "fields": {},
+             "inputs": {
+              "t": {
+               "shadow": {
+                "type": "text",
+                "fields": {
+                 "v": "You reached the top!"
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "x": 24,
+       "y": 164
+      }
+     ]
+    },
+    "variables": []
+   },
+   "code": "#include \"zino.h\"\n\nvoid update(float dt) {\n  turn(30 * dt);\n}\n\nvoid whenTouched(Object other) {\n  if (other == player()) {\n    burst(\"fireworks\", position());\n    playSound(\"win\");\n    win(\"You reached the top!\");\n  }\n}\nvoid onCollision(Object other) { whenTouched(other); }\nvoid onTrigger(Object other) { whenTouched(other); }\n"
+  }
+ ],
+ "assets": [],
+ "shaders": [
+  {
+   "id": "portal",
+   "name": "Portal",
+   "code": "// A ring of moving light\nvoid surface(SurfaceIn i, inout Surface s) {\n  float a = atan(i.localPos.z, i.localPos.x);\n  float wave = sin(a * 6.0 - i.time * 4.0) * 0.5 + 0.5;\n  float rim = pow(1.0 - max(dot(i.normal, i.viewDir), 0.0), 2.0);\n  s.color = mix(vec3(0.10, 0.02, 0.20), vec3(1.0, 0.35, 0.10), wave);\n  s.emissive = mix(vec3(0.5, 0.1, 1.6), vec3(3.2, 1.0, 0.2), wave) * (0.6 + rim * 2.0);\n  s.roughness = 0.25;\n}\n"
+  }
+ ],
+ "settings": {
+  "music": "space",
+  "musicVolume": 0.4
+ }
+}

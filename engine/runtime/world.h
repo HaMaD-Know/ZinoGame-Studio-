@@ -79,6 +79,7 @@ class World {
  public:
   explicit World(Audio* audio = nullptr);
   ~World();
+  bool firstPerson() const;  ///< the camera looks through the player's eyes
 
   // ---- project
   void loadProject(const Json& project);         ///< compiles scripts; keeps assets that aren't inlined

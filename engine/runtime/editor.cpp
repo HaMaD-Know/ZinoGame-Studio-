@@ -281,7 +281,13 @@ void Editor::focus(const std::vector<uint32_t>& ids) {
 }
 void Editor::view(const std::string& side) {
   yawT_ = side == "right" ? 90.f : side == "home" ? 35.f : 0.f;
-  pitchT_ = side == "top" ? -89.f : side == "home" ? -24.f : 0.f;
+  pitchT_ = side == "top" ? -89.f : side == "home" ? -26.f : 0.f;
+  if (side == "home") {  // look at the player, or at the middle of the scene
+    Obj* hero = nullptr;
+    for (auto& o : w_.objects()) if (o->e.player && !hero) hero = o.get();
+    targetT_ = hero ? w_.worldTrs(*hero).p + Vec3(0, 1, 0) : Vec3(0, 1, 0);
+    distT_ = 15;
+  }
   while (yawT_ - yaw > 180) yaw += 360;
   while (yaw - yawT_ > 180) yaw -= 360;
 }

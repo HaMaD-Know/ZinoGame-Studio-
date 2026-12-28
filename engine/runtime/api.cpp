@@ -201,7 +201,7 @@ void World::buildApi(script::Api& a) {
   a.add("Looks", "void Object.setParticles(string effect)", "Steady particles like \"fire\" or \"smoke\". \"\" turns them off", FN { OBJ; if (c.s(1).empty()) { o->e.particles.reset(); return; } if (!o->e.particles) o->e.particles.emplace(); o->e.particles->preset = c.s(1); o->e.particles->on = true; });
 
   // ------------------------------------------------ input
-  a.add("Input", "bool keyDown(string key)", "Is a key held? Names: \"space\", \"left\", \"a\", \"enter\"...", FN { c.ret = flag(W.input.key(low(c.s(0)))); });
+  a.add("Input", "bool keyDown(string key)", "Is a key held? Names: \"space\", \"left\", \"a\", \"enter\", \"mouse\"...", FN { c.ret = flag(W.input.key(low(c.s(0)))); });
   a.add("Input", "bool keyPressed(string key)", "Was a key pressed just now?", FN { c.ret = flag(W.input.pressed.count(low(c.s(0))) > 0); });
   a.add("Input", "float axisX()", "Left/right from keys or joystick, -1 to 1", FN { c.ret = Value::Float(clamp(W.input.stick.x + (W.input.key("d") || W.input.key("right") ? 1.f : 0.f) - (W.input.key("a") || W.input.key("left") ? 1.f : 0.f), -1.f, 1.f)); });
   a.add("Input", "float axisY()", "Down/up from keys or joystick, -1 to 1", FN { c.ret = Value::Float(clamp(W.input.stick.y + (W.input.key("w") || W.input.key("up") ? 1.f : 0.f) - (W.input.key("s") || W.input.key("down") ? 1.f : 0.f), -1.f, 1.f)); });
