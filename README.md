@@ -6,7 +6,7 @@ A 3D game engine with its own renderer, a scene editor, block coding and C++ scr
 
 ![800 Rush, hills and city](games/rush-tracks.jpg)
 
-**800 Rush** is an arcade racing game: eight little cars, three tracks, drifting, nitro, a garage with paint and tuning, a championship and a time trial against your own ghost. Its scripts and tracks are in `studio/games/rush`.
+**800 Rush** is an arcade racing game: eight little cars, three tracks, drifting, nitro, a garage with paint and tuning, a championship, a time trial against your own ghost, and a [3-day challenge](docs/challenge.md) with ranks for everyone and an admin page that replays every drive. Its scripts and tracks are in `studio/games/rush`.
 
 | | |
 |---|---|
@@ -35,9 +35,9 @@ These five games come with the Studio. Every picture is the engine's own output.
 
 **C++.** Scripts are C++ with 232 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
 
-**Studio.** Place, move, turn, size and sculpt objects, import models (`.glb`), pictures and sounds, undo anything, and play inside the editor. It works with a mouse, on a tablet and on a phone. Games save in the browser, save as one `.zino` file, export as a small website you can put on any host, or export as projects for Android, iPhone and iPad.
+**Studio.** Place, move, turn, size and sculpt objects, import models (`.glb`), pictures and sounds, undo anything, and play inside the editor. It works with a mouse, on a tablet and on a phone. Games save in the browser, save as one `.zino` file, or export as a website, a Windows `.exe`, an Android `.apk` or an iPhone and iPad `.ipa`.
 
-**Apps.** The Studio writes a project for Android Studio and one for Xcode with the game inside. Exported websites can be installed from the browser and work without internet. [Making apps](docs/apps.md)
+**Exports.** Every file is made in the browser, without other tools: `.exe` and `.apk` run as they are, an `.ipa` needs your Apple signature. For the stores, the Studio writes projects for Android Studio and Xcode. [Exporting games](docs/apps.md)
 
 ## Start the Studio
 

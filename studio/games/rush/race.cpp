@@ -674,12 +674,12 @@ void challengeResult(float x, float y, float w) {
   }
   float f = min(1.0, shown * 1.4);
   panel(x, y, w, 196);
-  words("Time  " + clockText(raceTime), x + 28, y + 44, 24, CREAM);
+  words("Time  " + clockText(raceTime), x + 50, y + 44, 24, CREAM);
   words(points(int(onlineNumber("done.time") * f)), x + w - 28, y + 44, 26, CREAM, "right", 0.5);
-  words("Skill:  slides, tricks and a clean drive", x + 28, y + 84, w < 560 ? 19 : 24, CREAM);
+  words("Skill:  slides, tricks and a clean drive", x + 42, y + 84, w < 560 ? 19 : 24, CREAM);
   words("+ " + points(int(onlineNumber("done.skill") * f)), x + w - 28, y + 84, 26, CREAM, "right", 0.5);
   drawBox(x + 28, y + 102, w - 56, 2, "#ffffff40");
-  title(record ? "Your best here!" : "Score", x + 28, y + 152, 34, record ? GOLD : CREAM);
+  title(record ? "Your best here!" : "Score", x + 34, y + 152, 34, record ? GOLD : CREAM);
   title(points(int(score * f)), x + w - 28, y + 156, 50, GOLD, "right");
   words(before == 0 || before == now ? "Rank " + to_string(now) + " of " + to_string(int(onlineNumber("players"))) + ",  " + onlineText("me.title") : "From rank " + to_string(before) + " to rank " + to_string(now) + ",  " + onlineText("me.title"), x + 28, y + 184, 19, TEAL);
   int at = 0;

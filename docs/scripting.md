@@ -139,6 +139,32 @@ void update(float dt) {
 
 Arcade cars drift with Space, use nitro with Shift and always find back to the road. `setCarStyle("steering", 0.7)` makes a car calmer to steer and slide, 1.4 sharper. 800 Rush, on the start page, is built from these parts; its scripts are in `studio/games/rush`.
 
+## Recordings and online
+
+An arcade car can record its drive and drive it again, exactly as it was. A recording is a text of about 9 kilobytes for 40 seconds.
+
+```cpp
+player().record(true);                      // from now on
+string run = player().recording();          // the drive so far
+if (ghost.loadRecording(run)) ghost.playRecording(0, 1);   // from the beginning, at normal speed
+```
+
+`recordingTime()` and `recordingLength()` say where it is; `playRecording(12, 0)` shows one moment. `crashes()` counts hard knocks.
+
+A game with a challenge can ask its online service. Add fields, send, and read the answer when it arrives:
+
+```cpp
+void start() {
+  onlineAddText("level", "ghat");
+  online("begin");
+}
+void onMessage(string what) {
+  if (what == "online" && onlineText("answer") == "begin") showMessage("Players: " + to_string(onlineCount("ghosts")));
+}
+```
+
+`onlineNumber("rows.0.score")` reads a number inside lists and objects, `onlineText` a text. `askText("Your name", "", 16)` lets the player type; `isTyping()` is true until they finish, then `typedText()` has it. [The 3-day challenge](challenge.md) explains the service.
+
 ## The language
 
 You can use `int`, `float`, `double`, `bool`, `string`, `vec3`, `Object`, `vector`, `struct`, `enum`, `const`, `auto`, functions with default values and references, `if`, `switch` and all loops, including `for (Object o : list)`. Pointers, lambdas, inheritance and your own templates are left out.

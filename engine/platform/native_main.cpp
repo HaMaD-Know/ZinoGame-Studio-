@@ -107,7 +107,7 @@ int main(int argc, char** argv) {
   const std::string service = project["settings"]["online"].str();
   auto online = [&](const Json& e) {
     const std::string& what = e["do"].str();
-    if (what == "watched") return;
+    if (what == "watched" || (service.empty() && !shot.empty())) return;  // pictures get made-up answers from --play
     if (service.empty()) {
       Json r = Json::object();
       r.set("state", "offline"); r.set("problem", "This copy of the game has no challenge server"); r.set("answer", what);
@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
   if (a.has("--rays")) app.world.env.rays = float(atof(a.get("--rays", "1").c_str()));
   std::istringstream keys(a.get("--keys", "")), cam(a.get("--camera", ""));
   for (std::string k; keys >> k;) app.key(k, true);
-  // --play "1 press enter; 2 tap 640 300; 2.5 touch 640 300; 3 drive 0.9": what to do and when, for tests
+  // --play "1 press enter; 2 tap 640 300; 2.5 touch 640 300; 3 drive 0.9; 4 online {...}": what to do and when, for tests
   std::multimap<float, std::string> acts;
   for (std::string rest = a.get("--play", ""); !rest.empty();) {
     size_t e = rest.find(';');
@@ -188,7 +188,8 @@ int main(int argc, char** argv) {
       app.controls.touch = app.world.input.touch = verb == "touch";
       app.world.input.at = {x, y};
       app.world.input.tapped = true;
-    } else if (verb == "drive") { in >> x; if (Obj* p = app.world.get(app.world.playerId)) if (p->ride) p->ride->pilot = x; }
+    } else if (verb == "online") app.world.answer(Json::parse(what.substr(what.find('{'))));  // a made-up answer of the online service
+    else if (verb == "drive") { in >> x; if (Obj* p = app.world.get(app.world.playerId)) if (p->ride) p->ride->pilot = x; }
   };
   app.world.screen = {float(app.renderer.width()), float(app.renderer.height())};
   app.world.measure = [](const std::string& t, float px) { return app.renderer.font().measure(t, px); };

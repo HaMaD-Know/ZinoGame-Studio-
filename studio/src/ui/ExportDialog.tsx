@@ -66,7 +66,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <select id="app-side" value={orientation} onChange={(e) => setSide(e.target.value as AppOptions['orientation'])}><option value="landscape">Wide only</option><option value="portrait">Upright only</option><option value="any">Turns any way</option></select>
         </>}
         {p.settings.challenge && <>
-          <label htmlFor="app-online">Challenge server<small>{badOnline || 'Without one, ranks stay on each player’s device'}</small></label>
+          <label htmlFor="app-online">Challenge server<small>{badOnline || (kind === 'windows' ? 'Without one, the challenge is off in the .exe' : 'Without one, ranks stay on each player’s device')}</small></label>
           <input id="app-online" type="url" value={online} placeholder="https://…" aria-invalid={!!badOnline} autoCapitalize="off" spellCheck={false} onChange={(e) => setOnline(e.target.value.trim())} />
         </>}
         {kind === 'android' && !badId && <div className="signing">

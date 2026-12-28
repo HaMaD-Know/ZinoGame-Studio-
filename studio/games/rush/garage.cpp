@@ -364,7 +364,7 @@ void challenge(float dt) {
     }
     if (onlineCount("last") > 0) words("Last challenge won by " + onlineText("last.0.name"), bx, 588, 18, GOLD);
     if (onlineNumber("local") > 0) words("Only on this device: this copy has no challenge server", bx, 564, 17, "#e6d8ea");
-    words("Same engine and tyres for everyone. Time counts most, clean slides add points", x, 588, 17, "#e6d8ea");
+    words("Same engine and tyres for all. Time counts most, slides add points. The organiser can watch every drive", x, 588, 17, "#e6d8ea");
   }
   bool go1 = okKey;
   okKey = false;
