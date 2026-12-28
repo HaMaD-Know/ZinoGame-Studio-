@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+
+// To sign for Google Play, put a file "keystore.properties" next to settings.gradle. The README says what goes in it.
+def keys = new Properties()
+def keyFile = rootProject.file('keystore.properties')
+if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
+
+android {
+    namespace 'app.zino.shell'
+    compileSdk 36
+    defaultConfig {
+        applicationId '%ID%'
+        minSdk 26
+        targetSdk 36
+        versionCode %BUILD%
+        versionName '%VERSION%'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    if (keyFile.exists()) signingConfigs { release { storeFile rootProject.file(keys['storeFile']); storePassword keys['storePassword']; keyAlias keys['keyAlias']; keyPassword keys['keyPassword'] } }
+    buildTypes { release { minifyEnabled false; if (keyFile.exists()) signingConfig signingConfigs.release } }
+    // the game itself is shared with the iPhone and iPad app
+    sourceSets.main.assets.srcDirs = ['../../game']
+    androidResources { noCompress 'wasm' }
+    lint { checkReleaseBuilds false }
+}

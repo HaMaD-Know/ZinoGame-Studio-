@@ -3,6 +3,7 @@ import { guessQuality, Host, keyName } from '../host'
 import { recall, remember } from '../db'
 import { closeProject, connect, edit, host, pause, play, redo, removeSelected, saveNow, stop, undo, useStudio, type Panel, type State, type Tool } from '../store'
 import { exportProject, exportWeb, importFiles } from '../files'
+import { AppDialog } from './AppDialog'
 import { CodeEditorGate } from './gate'
 import { Files, FileEditor, Side } from './CodeView'
 import { ask, Questions } from './Dialogs'
@@ -95,7 +96,7 @@ function PauseIcon() { const on = useStudio((s) => s.paused); return <Icon name=
 
 function Top() {
   const { project, view, playing, past, future, saved, ready } = useStudio()
-  const [menu, setMenu] = useState(false), inFile = view === 'code'
+  const [menu, setMenu] = useState(false), [app, setApp] = useState(false), inFile = view === 'code'
   useEffect(() => { if (!menu) return; const off = (e: Event) => { if (!(e.target as Element).closest?.('.menu')) setMenu(false) }; addEventListener('pointerdown', off); return () => removeEventListener('pointerdown', off) }, [menu])
   const item = (icon: string, text: string, f: () => void) => <button role="menuitem" onClick={() => { setMenu(false); f() }}><Icon name={icon} size={18} />{text}</button>
   return (
@@ -107,9 +108,11 @@ function Top() {
           {item('text', 'Rename…', async () => { const n = await ask('Name of your game', project.name, 'Rename'); if (n) edit('', (p) => ({ ...p, name: n })) })}
           {item('export', 'Save as .zino file', () => void exportProject())}
           {item('world', 'Export as website (.zip)', () => void exportWeb())}
+          {item('tablet', 'Export as app…', () => setApp(true))}
           <Quality />
         </div>}
       </div>
+      {app && <AppDialog onClose={() => setApp(false)} />}
       <span className="note saved">{saved === 'saved' ? 'Saved' : saved === 'saving' ? 'Saving…' : 'Not kept after closing: storage is off'}</span>
       <span className="gap" />
       <button className={'main playbtn'} disabled={!ready} onClick={playing ? stop : play} title="Ctrl+Enter"><Icon name={playing ? 'stop' : 'play'} size={18} />{playing ? 'Stop' : 'Play'}</button>

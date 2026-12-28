@@ -269,7 +269,9 @@ export function picture(width = 480): string | undefined {
   const c = document.createElement('canvas'), k = host.canvas
   c.width = width
   c.height = Math.round((width * 9) / 16)
+  host.command('clean', { on: true })
   host.m._zino_frame(0.0005)  // the drawing is only readable in the same task
+  host.command('clean', { on: false })
   const scale = Math.max(c.width / k.width, c.height / k.height)
   c.getContext('2d')!.drawImage(k, (c.width - k.width * scale) / 2, (c.height - k.height * scale) / 2, k.width * scale, k.height * scale)
   return c.toDataURL('image/jpeg', 0.8)

@@ -118,12 +118,13 @@ void App::frame(float dt) {
     editor.update(dt);
   }
   audio.setListener(world.camera.pos, world.camera.rot * Vec3(1, 0, 0));
-  view.build(dt, !world.playing);
+  bool edit = !world.playing && !clean_;
+  view.build(dt, edit);
   view.in.cameraCut = cut && world.playing;
-  if (!world.playing) editor.overlay(dpr_);
+  if (edit) editor.overlay(dpr_);
   if (hud) view.hud(controls, dpr_);
   if (hud && wantsMouse() && !controls.touch && !world.ended) uiBox(view.in.ui, float(renderer.width()) / 2 - 2.5f * dpr_, float(renderer.height()) / 2 - 2.5f * dpr_, 5 * dpr_, 5 * dpr_, 2.5f * dpr_, {1, 1, 1, 0.85f}, renderer.width(), renderer.height());
-  if (!world.playing) view.in.selected = editor.selected; else view.in.selected.clear();
+  if (edit) view.in.selected = editor.selected; else view.in.selected.clear();
   renderer.render(view.in);
 }
 
@@ -165,6 +166,7 @@ std::string App::command(const std::string& text) {
   const std::string& c = j["cmd"].str();
   if (photoMax_ && (c == "objects" || c == "remove" || c == "env" || c == "scene" || c == "preview" || c == "shader")) { renderer.restartPhoto(); photoDraw_ = true; }
   if (c == "photo") { if (j.has("on")) photo(j["on"].boolean(), int(j["samples"].num(256))); photoDraw_ = true; }  // without "on": draw it again, to save it
+  else if (c == "clean") clean_ = j["on"].boolean();  // the editor's lines stay out of thumbnails and icons
   else if (c == "objects") { world.holdPreview(); for (auto& o : j["items"].items()) world.applyJson(o); world.showPreview(); }
   else if (c == "remove") { world.holdPreview(); for (uint32_t id : ids(j["ids"])) world.remove(id); world.showPreview(); }
   else if (c == "preview") {  // one moment of an animation clip; no id ends it

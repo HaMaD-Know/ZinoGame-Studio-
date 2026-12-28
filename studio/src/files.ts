@@ -1,4 +1,6 @@
 /** Getting things in and out: imports, project files and finished web games. */
+import type { AppOptions } from './apps'
+import { shell } from './shell'
 import type { Asset, Project } from './types'
 import { edit, host, openProject, toast, uid, useStudio } from './store'
 
@@ -45,6 +47,7 @@ const claude = (globalThis as { claude?: Claude }).claude
 const saver = claude?.use('downloads').catch(() => null)  // asked for early, because the answer can take a moment
 /** Inside Claude, files are saved through the page's own download service; elsewhere with an ordinary link. */
 export async function download(filename: string, data: Blob) {
+  if (shell) return shell.save(filename, (await readUrl(data)).split(',')[1])
   if (saver) {
     const d = await Promise.race([saver, new Promise<null>((r) => setTimeout(() => r(null), 5000))])
     if (!d) return toast('Downloads are not available in this view')
@@ -74,16 +77,56 @@ export async function savePicture() {
 }
 const fileName = (p: Project) => p.name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'game'
 export function exportProject() { const p = useStudio.getState().project; return download(fileName(p) + '.zino', new Blob([JSON.stringify(p)], { type: 'application/json' })) }
-/** A folder with the engine, the game and one page. Any web host can serve it. */
+/** The finished game as a website: engine, game, one page, and what browsers need to install it. */
+async function website(icon: Blob | HTMLCanvasElement) {
+  const p = useStudio.getState().project, { strToU8 } = await import('fflate'), { offlineFiles } = await import('./apps')
+  const get = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error('The engine files could not be loaded. Try again.'); return new Uint8Array(await r.arrayBuffer()) }
+  const [js, wasm, player, page] = await Promise.all(['engine/zino.js', 'engine/zino.wasm', 'player/player.js', 'player/index.html'].map(get))
+  const { app: _, ...settings } = p.settings
+  const files: Record<string, Uint8Array> = {
+    'index.html': strToU8(new TextDecoder().decode(page).replaceAll('%NAME%', p.name.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`))),
+    'player.js': player, 'engine/zino.js': js, 'engine/zino.wasm': wasm, 'game.json': strToU8(JSON.stringify({ ...p, settings, scripts: p.scripts.map(({ blocks: _, ...s }) => s) })),
+    'icon-192.png': await square(icon, 192), 'icon-512.png': await square(icon, 512),
+  }
+  for (const [k, v] of Object.entries(offlineFiles(Object.keys(files).filter((k) => k !== 'index.html'), p.name, Date.now().toString(36), p.settings.app?.orientation))) files[k] = strToU8(v)
+  return files
+}
+/** The middle of a picture as a square PNG without see-through parts, which the App Store does not take. */
+async function square(from: Blob | HTMLCanvasElement, size: number) {
+  const b = from instanceof Blob ? await createImageBitmap(from) : from, c = document.createElement('canvas'), k = Math.max(size / b.width, size / b.height), x = c.getContext('2d', { alpha: false })!
+  c.width = c.height = size
+  x.fillStyle = '#1d1622'
+  x.fillRect(0, 0, size, size)
+  x.imageSmoothingQuality = 'high'
+  x.drawImage(b, (size - b.width * k) / 2, (size - b.height * k) / 2, b.width * k, b.height * k)
+  return new Uint8Array(await (await new Promise<Blob>((ok, no) => c.toBlob((d) => (d ? ok(d) : no(new Error('empty picture'))), 'image/png'))).arrayBuffer())
+}
+/** The 3D view without grid, handles and outlines. */
+export function cleanView() {
+  const h = host!, c = document.createElement('canvas')
+  h.command('clean', { on: true })
+  for (let i = 0; i < 4; i++) h.m._zino_frame(0.0005)  // the drawing is only readable in the same task
+  c.width = h.canvas.width
+  c.height = h.canvas.height
+  c.getContext('2d')!.drawImage(h.canvas, 0, 0)
+  h.command('clean', { on: false })
+  return c
+}
+const iconOf = async (p: Project) => (p.settings.app?.icon ? await (await fetch(p.settings.app.icon)).blob() : cleanView())
+const pack = async (files: Record<string, Uint8Array>) => new Blob([(await import('fflate')).zipSync(files, { level: 6 }) as BlobPart], { type: 'application/zip' })
+/** Any web host can serve this. */
 export async function exportWeb() {
   const p = useStudio.getState().project
   toast('Packing your game…')
-  const { zipSync, strToU8 } = await import('fflate')
-  const get = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(u); return new Uint8Array(await r.arrayBuffer()) }
-  try {
-    const [js, wasm, player, page] = await Promise.all([get('engine/zino.js'), get('engine/zino.wasm'), get('player/player.js'), get('player/index.html')])
-    const html = new TextDecoder().decode(page).replaceAll('%NAME%', p.name.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`))
-    const zip = zipSync({ 'index.html': strToU8(html), 'player.js': player, 'engine/zino.js': js, 'engine/zino.wasm': wasm, 'game.json': strToU8(JSON.stringify({ ...p, scripts: p.scripts.map(({ blocks: _, ...s }) => s) })) }, { level: 6 })
-    await download(fileName(p) + '.zip', new Blob([zip as BlobPart], { type: 'application/zip' }))
-  } catch { toast('The engine files could not be loaded. Try again.') }
+  try { await download(fileName(p) + '.zip', await pack(await website(await iconOf(p)))) } catch (e) { toast((e as Error).message) }
+}
+/** Projects for Android Studio and Xcode with the game inside. */
+export async function exportApp(o: AppOptions) {
+  const p = useStudio.getState().project, icon = await iconOf(p)
+  toast('Packing your app…')
+  const [{ appFiles }, { TEMPLATES }, game] = await Promise.all([import('./apps'), import('./templates'), website(icon)])
+  delete game['sw.js']  // an app already has everything on the device
+  delete game['manifest.json']
+  game['index.html'] = new TextEncoder().encode(new TextDecoder().decode(game['index.html']).replace(/<link rel="manifest".*\n/, ''))
+  await download(fileName(p) + ' app.zip', await pack(appFiles(TEMPLATES, game, { app: await square(icon, 1024), front: await square(icon, 432) }, o)))
 }

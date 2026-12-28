@@ -248,6 +248,9 @@ em { font-style: normal; color: var(--bad); font-weight: 500; }
 dialog { border: 0; border-radius: 16px; padding: 22px; width: min(400px, 90vw); background: var(--panel); color: var(--ink); box-shadow: 0 24px 80px #000a; }
 dialog::backdrop { background: #1209168c; }
 dialog h2 { font-size: 19px; font-weight: 600; } dialog p { color: var(--soft); margin-top: 6px; } dialog input { margin-top: 14px; min-height: 42px !important; font-size: 16px; }
+.appform { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px 12px; } .appform > :is(h2, p, .icon, footer) { grid-column: 1 / -1; } .appform :is(h2, p, input, footer) { margin-top: 0; }
+.appform label { align-self: center; } .appform label small { display: block; grid-column: 1 / -1; color: var(--soft); } .appform label:has(small) { grid-column: 1 / -1; margin-bottom: -6px; } .appform label:has(small) + input { grid-column: 1 / -1; }
+.appform [aria-invalid=true] { outline: 2px solid var(--bad); } .appform .icon { display: flex; align-items: center; gap: 8px; } .appform .icon button { background: var(--raised); } .appform .icon img { border-radius: 16px; object-fit: cover; background: var(--raised); }
 dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; } dialog footer button { min-height: 42px; padding-inline: 18px; }
 .toast { position: fixed; left: 50%; bottom: 60px; translate: -50%; z-index: 90; padding: 11px 18px; border-radius: 12px; background: var(--ink); color: var(--ground); font-weight: 500; max-width: 88vw; box-shadow: 0 8px 30px #0008; }
 
