@@ -49,6 +49,20 @@ void start() {
 }
 ```
 
+## Animations
+
+Make an animation in the Studio: select an object, then choose **New** under **Animations**. Move the playhead, change the object, and a key appears. Events on the timeline arrive in `onMessage`.
+
+```cpp
+void onTrigger(Object other) {
+  find("Door").playAndWait("Open");   // waits until it has finished once
+  setAnimationSpeed(2);
+  play("Idle");                       // "" stops
+}
+```
+
+`isPlaying("Open")` tells whether it is running. Bots also know `"wave"`, `"dance"`, `"cheer"` and `"sit"`.
+
 ## Working together
 
 - `find("Door")` gets an object by name, `findTag("enemy")` the nearest one with a tag.

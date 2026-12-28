@@ -13,13 +13,19 @@ These four games come with the Studio. Every picture is the engine's own output.
 
 **Graphics.** The renderer and all shaders are written for this engine. It uses deferred physically based shading, cascaded sun shadows and shadowed lamps, many small lights, a scattering sky with volumetric clouds, light shafts and fog, screen-space reflections and ambient occlusion, temporal anti-aliasing, bloom, depth of field, water, wind-blown grass, particles and 21 procedural materials. You can write your own surface shaders in the Studio.
 
+**Ray tracing.** One switch per scene traces reflections and bounced light through the real geometry, also for things outside the picture. Photo mode follows complete light paths and saves the result as a picture. [How it works](docs/graphics.md#ray-tracing)
+
+**Animation.** A timeline with keys, easing and events moves objects, colours, lamps and the limbs of a bot. Animations play from blocks and C++.
+
 **Physics.** [Jolt](https://github.com/jrouwe/JoltPhysics) drives rigid bodies, walking characters, cars and trigger zones.
 
-**Block coding.** 146 blocks snap together. They write real C++, which you can read next to the blocks and take over by hand at any time.
+**Block coding.** 149 blocks snap together. They write real C++, which you can read next to the blocks and take over by hand at any time.
 
-**C++.** Scripts are C++ with 165 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
+**C++.** Scripts are C++ with 168 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
 
-**Studio.** Place, move, turn, size and sculpt objects, import models (`.glb`), pictures and sounds, undo anything, and play inside the editor. It works with a mouse, on a tablet and on a phone. Games save in the browser, save as one `.zino` file, or export as a small website you can put on any host.
+**Studio.** Place, move, turn, size and sculpt objects, import models (`.glb`), pictures and sounds, undo anything, and play inside the editor. It works with a mouse, on a tablet and on a phone. Games save in the browser, save as one `.zino` file, export as a small website you can put on any host, or export as projects for Android, iPhone and iPad.
+
+**Apps.** The Studio writes a project for Android Studio and one for Xcode with the game inside. Exported websites can be installed from the browser and work without internet. [Making apps](docs/apps.md)
 
 ## Start the Studio
 
@@ -56,7 +62,7 @@ cmake -B build/native -G Ninja -DZINO_GAME=$PWD/games/racer.zino
 ```sh
 ctest --test-dir build/native    # engine, physics, scripts, and 25 simulated seconds of each sample game
 cd studio && npm test            # every block must compile in the real engine
-npm run build && npm run test:browser   # the Studio in Chromium: editing, code, export and all four games
+npm run build && npm run test:browser   # the Studio in Chromium: editing, code, animation, photo mode, exports and all four games
 ```
 
 ## Where things are
@@ -73,9 +79,10 @@ npm run build && npm run test:browser   # the Studio in Chromium: editing, code,
 
 ## Limits
 
-- Graphics use WebGL 2 in the browser and OpenGL 4.1 on the desktop, so there is no hardware ray tracing.
+- Graphics use WebGL 2 in the browser and OpenGL 4.1 on the desktop, which can't reach the ray tracing units of a graphics card. Ray tracing runs in ordinary shaders instead and needs a strong graphics card.
 - Scripts can use a large part of C++ but not all of it: no pointers, templates of your own or inheritance.
 - Games are single player.
+- The Android app needs Android 8 or newer, the iPhone and iPad app iOS 16 or newer.
 
 ## Code by others
 
