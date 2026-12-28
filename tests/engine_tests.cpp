@@ -1,0 +1,327 @@
+// Headless engine tests: language, runtime, physics, audio. No window or GPU needed.
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <iostream>
+#include "platform/args.h"
+#include "runtime/app.h"
+
+using namespace zino;
+static int failed = 0, checks = 0;
+static const char* current = "";
+#define CHECK(x) do { checks++; if (!(x)) { failed++; printf("  FAILED %s (%s:%d): %s\n", current, __FILE__, __LINE__, #x); } } while (0)
+#define NEAR(a, b, e) do { checks++; float va = float(a), vb = float(b); if (!(std::fabs(va - vb) <= (e))) { failed++; printf("  FAILED %s (%s:%d): %s = %g, expected %g\n", current, __FILE__, __LINE__, #a, va, vb); } } while (0)
+
+struct Game {
+  Audio audio;
+  World w{&audio};
+  std::vector<std::string> out, errors;
+  Game(const std::string& objects, const std::vector<std::string>& scripts = {}, const std::string& env = "{}") {
+    w.onEvent = [this](const Json& j) { if (j["type"].str() == "log") (j["kind"].str() == "error" ? errors : out).push_back(j["text"].str() + (j.has("line") ? " @" + std::to_string(j["line"].integer()) : "")); };
+    Json p = Json::object(), sc = Json::array();
+    for (size_t i = 0; i < scripts.size(); i++) { Json s = Json::object(); s.set("id", "s" + std::to_string(i + 1)); s.set("name", "Script" + std::to_string(i + 1)); s.set("code", scripts[i]); sc.push(s); }
+    p.set("scripts", sc);
+    Json scene = Json::object(), scenes = Json::array();
+    scene.set("id", "main");
+    scene.set("env", Json::parse(env));
+    scene.set("objects", Json::parse(objects));
+    scenes.push(scene);
+    p.set("scenes", scenes);
+    w.loadProject(p);
+    w.play();
+  }
+  void run(float seconds) { for (int i = 0; i < int(seconds * 60 + 0.5f); i++) w.update(kStep + 1e-6f); }
+  Vec3 pos(const char* n) { Obj* o = w.find(n); return o ? w.worldTrs(*o).p : Vec3(-999); }
+  bool said(const std::string& s) { for (auto& l : out) if (l == s) return true; return false; }
+};
+static const char* kFloor = R"({"id":1,"name":"Floor","shape":"cube","pos":[0,-0.5,0],"scale":[60,1,60],"body":{"type":"static"}})";
+static std::string scene(const std::string& more) { return "[" + std::string(kFloor) + (more.empty() ? "" : "," + more) + "]"; }
+
+static std::vector<std::string> compileErrors(const std::string& code) {
+  static script::Api api;
+  if (api.all().empty()) World::buildApi(api);
+  std::vector<script::Diagnostic> e;
+  script::compile(code, api, e);
+  std::vector<std::string> r;
+  for (auto& d : e) r.push_back(std::to_string(d.line) + ": " + d.message);
+  return r;
+}
+static bool complains(const std::string& code, const std::string& part) {
+  auto e = compileErrors(code);
+  for (auto& s : e) if (s.find(part) != std::string::npos) return true;
+  printf("  expected a message with \"%s\", got: %s\n", part.c_str(), e.empty() ? "(none)" : e[0].c_str());
+  return false;
+}
+
+static void testMath() {
+  Rng r(3);
+  for (int i = 0; i < 200; i++) {
+    Vec3 e{r.range(-88, 88), r.range(-179, 179), r.range(-179, 179)};
+    Quat q = Quat::euler(e), p = Quat::euler(toEuler(q));
+    NEAR(std::fabs(q.x * p.x + q.y * p.y + q.z * p.z + q.w * p.w), 1, 1e-3f);
+    Mat4 m = Mat4::trs(r.unit() * 5.f, q, {r.range(.2f, 3), r.range(.2f, 3), r.range(.2f, 3)}), id = m * inverse(m);
+    for (int k = 0; k < 16; k++) NEAR(id.m[k], k % 5 == 0, 1e-3f);
+  }
+  Vec3 d = normalize(Vec3(1, .3f, -2));
+  NEAR(length(lookRotation(d) * Vec3(0, 0, -1) - d), 0, 1e-4f);
+}
+static void testJson() {
+  Json j = Json::parse(R"({"a":[1,-2.5e1,true,null,"q\"\u00e9\n"],"b":{"c":{}}})");
+  CHECK(j["a"].at(1).num() == -25 && j["a"].at(4).str() == "q\"\xc3\xa9\n");
+  CHECK(Json::parse(j.dump()).dump() == j.dump());
+  for (const char* bad : {"{", "[1,]", "{\"a\" 1}", "nul", "\"abc", "[1] x", ""}) { bool threw = false; try { Json::parse(bad); } catch (std::exception&) { threw = true; } CHECK(threw); }
+  std::vector<uint8_t> b;
+  for (int n = 0; n < 40; n++) { CHECK(base64Decode(base64Encode(b.data(), b.size())) == b); b.push_back(uint8_t(n * 37)); }
+}
+static void testMessages() {
+  CHECK(complains("void start() { int x = 5 }", ";"));
+  CHECK(complains("void start() { scor(3); }", "score"));
+  CHECK(complains("void start() { int x = \"a\"; }", "int"));
+  CHECK(complains("void update() { }", "float dt"));
+  CHECK(complains("void start() { print(y); }", "y"));
+  CHECK(complains("void start() { wait(1, 2); }", "wait"));
+  CHECK(complains("void start() {", "}"));
+  CHECK(complains("int f() { return; }", ""));
+  CHECK(complains("struct A { int x; }; void start() { A a; a.y = 3; }", "y"));
+  CHECK(complains("auto x = 5;", "auto"));
+  CHECK(complains("void start() { string s = \"Score: \" + 5; }", "str("));
+  CHECK(compileErrors("void start() { cout << \"hi\" << endl; std::string s = \"a\"; std::vector<int> v; }").empty());
+  // garbage must never crash the compiler
+  Rng r(11);
+  std::string base = readFile("tests/scripts/language.cpp");
+  CHECK(!base.empty());
+  for (int i = 0; i < 400; i++) {
+    std::string s = base;
+    for (int k = 0; k < 4; k++) { size_t p = r.next() % s.size(); if (r.next() % 2) s.erase(p, r.next() % 30); else s.insert(p, 1, "{}();,.<>=+-*/&|!\"'x1#\n"[r.next() % 24]); }
+    compileErrors(s);
+  }
+}
+static void testScripts() {
+  Game g(scene(R"({"id":2,"name":"A","shape":"cube","pos":[0,5,0],"scripts":["s1"]},{"id":3,"name":"B","shape":"cube","pos":[3,5,0],"scripts":["s2"],"tag":"foe"})"),
+         {R"(#include "zino.h"
+int n = 0;
+void start() { print("one"); wait(0.5); print("two"); glideTo(vec3(0, 9, 0), 1); print("there", position().y); for (int i = 0; i < 3; i++) { wait(0.1); n++; } print("n", n); find("B").send("hello"); }
+void start_2() { wait(0.25); print("between"); }
+void onMessage(string m) { print("A got " + m); }
+)",
+          R"(void onMessage(string m) { print("B got " + m, name(), tag()); broadcast("all"); setValue("hp", 7); changeValue("hp", -2); print("hp", value("hp"), self.hasTag("foe"), findTag("foe").exists(), countTag("foe")); destroy(); print("never"); })"});
+  g.run(3);
+  CHECK((std::vector<std::string>(g.out.begin(), g.out.begin() + 3) == std::vector<std::string>{"one", "between", "two"}));
+  CHECK(g.said("there 9") && g.said("n 3") && g.said("B got hello B foe") && g.said("A got all") && g.said("hp 5 true false 1"));
+  CHECK(!g.said("never") && !g.w.find("B") && g.errors.empty());
+
+  Game e(scene(R"({"id":2,"name":"A","shape":"cube","scripts":["s1"]})"), {"void start() {\n  while (true) { }\n}\nvoid start_2() {\n  vector<int> v;\n  print(v[3]);\n}\nint bad(int n) { return bad(n + 1); }\nvoid start_3() { bad(1); }\nvoid start_4() { int z = 0; print(5 / z); }\nvoid update(float dt) { }"});
+  e.run(0.2f);
+  CHECK(e.errors.size() == 4);
+  auto has = [&](const char* s) { for (auto& m : e.errors) if (m.find(s) != std::string::npos) return true; return false; };
+  CHECK(has("too long") && has("@6") && has("outside the vector") && has("keeps calling itself") && has("divide by zero"));
+}
+static void testPhysics() {
+  Game g(scene(R"({"id":2,"name":"Box","shape":"cube","pos":[0,5,0],"body":{"type":"dynamic"},"scripts":["s1"]},
+    {"id":3,"name":"Zone","shape":"cube","pos":[0,2.5,0],"scale":[3,0.5,3],"body":{"type":"static","sensor":true},"scripts":["s1"]},
+    {"id":4,"name":"Lift","shape":"cube","pos":[10,0.25,0],"scale":[3,0.5,3],"body":{"type":"static"},"scripts":["s2"]},
+    {"id":5,"name":"Rider","shape":"sphere","pos":[10,1.2,0],"body":{"type":"dynamic"}},
+    {"id":6,"name":"Ball","shape":"sphere","pos":[-6,4,0],"body":{"type":"dynamic","bounce":0.8}},
+    {"id":7,"name":"Rock","shape":"rock2","pos":[-12,3,0],"body":{"type":"dynamic"}},
+    {"id":8,"name":"Donut","shape":"torus","pos":[-15,3,0],"body":{"type":"dynamic"}},
+    {"id":9,"name":"Pool","pos":[20,2,20],"scale":[8,1,8],"water":{}},
+    {"id":10,"name":"Boat","shape":"cube","pos":[20,4,20],"body":{"type":"dynamic","mass":300}},
+    {"id":11,"name":"Anvil","shape":"cube","pos":[18,4,18],"body":{"type":"dynamic","mass":5000}})"),
+         {"void onCollision(Object o) { print(name(), \"hit\", o.name()); }\nvoid onTrigger(Object o) { print(name(), \"trigger\", o.name()); }\nvoid onTriggerEnd(Object o) { print(name(), \"left\", o.name()); }",
+          "void start() { wait(0.5); glideTo(position() + vec3(0, 4, 0), 2); }"});
+  g.run(0.8f);
+  float peak = 0;
+  for (int i = 0; i < 60; i++) { g.run(1 / 60.f); peak = std::max(peak, g.pos("Ball").y); }
+  g.run(3);
+  NEAR(g.pos("Box").y, 0.5f, 0.03f);
+  CHECK(g.said("Box hit Floor") && g.said("Box trigger Zone") && g.said("Zone trigger Box") && g.said("Zone left Box"));
+  NEAR(g.pos("Lift").y, 4.25f, 0.01f);
+  NEAR(g.pos("Rider").y, 5.0f, 0.06f);
+  CHECK(peak > 1.8f);
+  CHECK(g.pos("Rock").y > 0.1f && g.pos("Rock").y < 1 && g.pos("Donut").y > 0.05f && g.pos("Donut").y < 1);
+  CHECK(g.pos("Boat").y > 1.4f && g.pos("Boat").y < 2.6f);   // floats
+  CHECK(g.pos("Anvil").y < 0.7f);                              // sinks
+  RayHit h;
+  CHECK(g.w.physics().raycast({0, 10, 0}, {0, -1, 0}, 50, h) && h.entity == 2);
+  NEAR(h.pos.y, 1.0f, 0.05f);
+  NEAR(h.normal.y, 1, 0.01f);
+  float before = g.pos("Box").x;
+  g.w.explode({-1.5f, 0.3f, 0}, 6, 14);
+  g.run(0.5f);
+  CHECK(g.pos("Box").x > before + 1);
+}
+static void testPlayer() {
+  Game g(scene(R"({"id":2,"name":"Hero","shape":"bot","pos":[0,0.2,0],"player":{"view":"third","jump":1.6}},
+    {"id":3,"name":"Step","shape":"cube","pos":[0,0.15,-6],"scale":[6,0.3,2],"body":{"type":"static"}},
+    {"id":4,"name":"Wall","shape":"cube","pos":[0,2,-14],"scale":[10,4,1],"body":{"type":"static"}},
+    {"id":5,"name":"Coin","shape":"sphere","pos":[0,1,-3],"body":{"type":"static","sensor":true},"scripts":["s1"]})"),
+         {"void onTrigger(Object o) { if (o == player()) { addScore(5); playSound(\"coin\"); destroy(); } }"});
+  g.run(0.5f);
+  NEAR(g.pos("Hero").y, 0, 0.05f);
+  g.w.input.down.insert("w");
+  g.run(1);
+  CHECK(g.pos("Hero").z < -4 && g.pos("Hero").z > -5.5f);
+  CHECK(g.w.score == 5 && !g.w.find("Coin"));
+  g.run(0.35f);
+  NEAR(g.pos("Hero").y, 0.3f, 0.05f);  // walked up the step
+  g.run(3);
+  CHECK(g.pos("Hero").z > -13.5f);       // stopped by the wall
+  g.w.input.down.clear();
+  g.run(0.5f);
+  float ground = g.pos("Hero").y, top = 0;
+  g.w.input.pressed.insert("space");
+  g.w.input.down.insert("space");
+  for (int i = 0; i < 60; i++) { g.run(1 / 60.f); top = std::max(top, g.pos("Hero").y - ground); }
+  NEAR(top, 1.6f, 0.2f);
+  g.w.setWorldPos(*g.w.find("Hero"), {100, 5, 0});
+  g.run(6);
+  CHECK(g.pos("Hero").y > -5 && std::fabs(g.pos("Hero").x) < 1);  // fell off and came back
+  CHECK(finite(g.w.camera.pos));
+}
+static void testCar() {
+  Game g(R"([{"id":1,"name":"Floor","shape":"cube","pos":[0,-0.5,0],"scale":[600,1,600],"body":{"type":"static"}},{"id":2,"name":"Car","shape":"car","pos":[0,1,0],"car":{}}])");
+  g.run(1);
+  float rest = g.pos("Car").y;
+  CHECK(rest > 0.4f && rest < 1.1f);
+  g.w.input.down.insert("w");
+  g.run(4);
+  CHECK(g.pos("Car").z < -25);
+  g.w.input.down.insert("d");
+  g.run(1.5f);
+  CHECK(g.pos("Car").x > 1.5f);  // steers right
+  g.w.input.down.clear();
+  g.w.input.down.insert("s");
+  g.run(5);
+  Obj* c = g.w.find("Car");
+  Vec3 v = g.w.physics().velocity(c->body);
+  CHECK(dot(v, c->e.rot * Vec3(0, 0, -1)) < -1);  // braked, then reversed
+}
+static void testWorld() {
+  Game g(R"([{"id":1,"name":"Land","terrain":{"style":"hills","size":80,"height":8,"seed":4}},{"id":2,"name":"Ball","shape":"sphere","pos":[5,20,5],"body":{"type":"dynamic","friction":2,"drag":0.6}},
+    {"id":3,"name":"Coin","shape":"gem","pos":[0,-50,0],"visible":false,"scripts":["s1"]},{"id":4,"name":"Boss","scripts":["s2"]},{"id":5,"name":"Woods","scatter":{"kind":"trees","count":40,"radius":30}},
+    {"id":6,"name":"Parent","shape":"cube","pos":[0,30,0],"rot":[0,90,0]},{"id":7,"name":"Child","parent":6,"shape":"cube","pos":[0,0,-2]}])",
+         {"void start() { setTag(\"copy\"); }", "void start() { for (int i = 0; i < 5; i++) spawn(\"Coin\", vec3(i, 30, 0)); nextFrame(); nextFrame(); print(countTag(\"copy\"), groundHeight(0, 0) != 0); Object p = find(\"Parent\"); p.turn(90); print(find(\"Child\").position()); Object c = create(\"cube\", vec3(1, 2, 3), \"red\"); print(c.position()); c.attachTo(p); p.move(0, 1, 0); print(c.position()); save(\"best\", 12); print(load(\"best\"), load(\"none\", 3)); }"});
+  g.run(0.2f);
+  CHECK(g.said("5 true") && g.said("(0, 30, 2)") && g.said("(1, 2, 3)") && g.said("(1, 3, 3)") && g.said("12 3"));
+  g.run(5);
+  Vec3 b = g.pos("Ball");
+  NEAR(b.y, g.w.groundHeight(b.x, b.z) + 0.5f, 0.35f);
+  size_t trees = 0;
+  for (auto& s : g.w.find("Woods")->scattered) trees += s.at.size();
+  CHECK(trees > 20);
+  // sculpting survives a round trip
+  Obj* land = g.w.find("Land");
+  float h0 = land->terrain->height(3, 3);
+  land->terrain->brush(3, 3, 6, 2, 0, 0);
+  TerrainDesc d = land->terrain->desc;
+  d.sculpt = land->terrain->encodeSculpt();
+  NEAR(g.w.assets.terrain(d)->height(3, 3), land->terrain->height(3, 3), 0.01f);
+  CHECK(land->terrain->height(3, 3) > h0 + 1);
+  // picking
+  CHECK(g.w.pick({{0, 60, 0}, {0, -1, 0}}) == 6);
+  // restart gives a clean game
+  g.w.score = 9;
+  g.w.restart();
+  g.run(0.1f);
+  CHECK(g.w.score == 0 && g.w.playing && g.w.find("Ball") && g.pos("Ball").y > 15);
+}
+static void testAudio() {
+  Audio a(48000);
+  std::vector<float> buf(4800 * 2);
+  for (auto& n : Audio::effectNames()) {
+    int h = a.play(n);
+    CHECK(h != 0);
+    a.mix(buf.data(), 4800);
+    float peak = 0;
+    bool ok = true;
+    for (float v : buf) { ok &= std::isfinite(v); peak = std::max(peak, std::fabs(v)); }
+    CHECK(ok && peak > 0.005f && peak <= 1);
+    a.stopAll();
+    a.mix(buf.data(), 4800);
+  }
+  CHECK(a.play("no such sound") == 0);
+  for (auto& n : Audio::musicNames()) {
+    a.music(n);
+    double sum = 0;
+    float peak = 0;
+    for (int i = 0; i < 40; i++) { a.mix(buf.data(), 4800); for (float v : buf) { sum += double(v) * v; peak = std::max(peak, std::fabs(v)); } }
+    CHECK(sum > 1 && peak <= 1);
+    a.stopAll();
+  }
+}
+static void testShapes() {
+  for (auto& n : shapes::names()) {
+    MeshData m = shapes::byName(n);
+    CHECK(!m.v.empty() && m.i.size() % 3 == 0);
+    for (uint32_t i : m.i) if (i >= m.v.size()) { CHECK(false); break; }
+    for (auto& v : m.v) if (!finite(v.pos) || std::fabs(length(v.nrm) - 1) > 0.02f) { printf("  %s\n", n.c_str()); CHECK(false); break; }
+  }
+  std::string err;
+  const uint8_t junk[] = "glTFxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+  CHECK(!loadModel(junk, sizeof junk, &err) && !err.empty());
+  CHECK(!decodeImage(junk, sizeof junk));
+}
+static void testSamples() {  // every sample game must load and run without errors
+  for (std::string name : {"island", "racer", "playground", "obby"}) {
+    std::string text = readFile("games/" + name + ".zino");
+    if (text.empty()) continue;
+    std::vector<std::string> errors;
+    Audio audio;
+    World w(&audio);
+    w.onEvent = [&](const Json& j) { if (j["type"].str() == "log" && j["kind"].str() != "info") errors.push_back(j["text"].str()); };
+    w.loadProject(Json::parse(text));
+    for (auto& [id, d] : w.scriptErrors) errors.push_back(id + ":" + std::to_string(d.line) + " " + d.message);
+    w.play();
+    Rng r(5);
+    const char* keys[] = {"w", "a", "s", "d", "space", "e", "f"};
+    for (int i = 0; i < 60 * 25; i++) {
+      if (i % 20 == 0) { w.input.down.clear(); w.input.down.insert("w"); std::string k = keys[r.next() % 7]; w.input.down.insert(k); w.input.pressed.insert(k); }
+      w.update(kStep + 1e-6f);
+    }
+    for (auto& e : errors) printf("  %s: %s\n", name.c_str(), e.c_str());
+    CHECK(errors.empty());
+    CHECK(w.objects().size() > 5 && finite(w.camera.pos));
+  }
+}
+
+/// Prints what tests/scripts/language.cpp prints, from the interpreter or from the natively compiled version.
+static int language(const std::string& file) {
+  Game g(R"([{"id":1,"name":"T","scripts":["s1"]}])", {readFile(file)});
+  g.run(0.1f);
+  for (auto& s : g.out) puts(s.c_str());
+  for (auto& s : g.errors) puts(("ERROR " + s).c_str());
+  for (auto& [id, d] : g.w.scriptErrors) printf("ERROR %d %s\n", d.line, d.message.c_str());
+  return 0;
+}
+
+int main(int argc, char** argv) {
+  Args a(argc, argv);
+  if (a.has("--language")) return language(a.get("--language", ""));
+  if (a.has("--emit-header") || a.has("--emit-native")) {  // used by the build to test the native script path
+    script::Api api;
+    World::buildApi(api);
+    if (a.has("--emit-header")) { std::cout << api.header(); return 0; }
+    Json p = Json::object(), list = Json::array(), sc = Json::object();
+    sc.set("id", "s1");
+    sc.set("name", "language");
+    sc.set("code", readFile(a.get("--emit-native", "")));
+    list.push(sc);
+    p.set("scripts", list);
+    std::vector<std::string> problems;
+    std::cout << nativeSource(p, api, problems);
+    for (auto& e : problems) std::cerr << e << "\n";
+    return problems.empty() ? 0 : 1;
+  }
+  std::string only = a.get("--only", "");
+  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"audio", testAudio}, {"samples", testSamples}};
+  for (auto& t : tests) {
+    if (!only.empty() && only != t.name) continue;
+    current = t.name;
+    int before = failed;
+    t.fn();
+    printf("%s %s\n", failed == before ? "ok    " : "FAILED", t.name);
+    fflush(stdout);
+  }
+  printf("%d checks, %d failed\n", checks, failed);
+  return failed ? 1 : 0;
+}

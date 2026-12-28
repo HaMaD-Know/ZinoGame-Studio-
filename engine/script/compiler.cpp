@@ -1471,8 +1471,9 @@ struct Compiler {
     for (size_t i = 0; i < globals.size(); i++) guarded([&] {
       Var& v = globals[i];
       line = v.at.line;
-      if (v.type == AUTO) { pr.globalTypes[i] = gen(*v.init); if (pr.globalTypes[i] == Void) fail(v.at, "This function doesn't give back a value"); }
-      else if (v.init) initVar(v.type, *v.init, v.at, v.byParen);
+      if (v.type == AUTO) fail(v.at, "Outside functions, write the real type instead of auto: int, float, string, vec3...");
+      if (v.byParen) fail(v.at, "Outside functions, write it with an equals sign: " + tname(v.type) + " " + v.name + " = ...");
+      if (v.init) initVar(v.type, *v.init, v.at, v.byParen);
       else pushDefault(v.type);
       emit(STOREG, int(i));
       emit(POP);
@@ -1510,12 +1511,13 @@ std::shared_ptr<Program> compile(const std::string& src, const Api& api, std::ve
   c.run(src);
   return errors.empty() ? pr : nullptr;
 }
-std::vector<int> Program::handlers(const std::string& ev) const {
-  std::vector<int> r;
+const std::vector<int>& Program::handlers(const std::string& ev) const {
+  auto [it, fresh] = handlers_.try_emplace(ev);
+  if (!fresh) return it->second;
   for (size_t i = 1; i < fns.size(); i++) {
     const std::string& n = fns[i].name;
-    if (n == ev || (n.size() > ev.size() + 1 && n.compare(0, ev.size(), ev) == 0 && n[ev.size()] == '_' && n.find_first_not_of("0123456789", ev.size() + 1) == std::string::npos)) r.push_back(int(i));
+    if (n == ev || (n.size() > ev.size() + 1 && n.compare(0, ev.size(), ev) == 0 && n[ev.size()] == '_' && n.find_first_not_of("0123456789", ev.size() + 1) == std::string::npos)) it->second.push_back(int(i));
   }
-  return r;
+  return it->second;
 }
 }  // namespace zino::script

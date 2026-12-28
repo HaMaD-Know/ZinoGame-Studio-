@@ -383,7 +383,7 @@ void Physics::drive(int v, float gas, float steer, float brake, float hand) {
 }
 void Physics::wheel(int v, int i, Vec3& p, Quat& r, bool& contact, float& slip) const {
   if (v < 0 || !d->cars[v]) return;
-  JPH::RMat44 m = d->cars[v]->c->GetWheelWorldTransform(JPH::uint(i), JPH::Vec3::sAxisY(), JPH::Vec3::sAxisX());
+  JPH::RMat44 m = d->cars[v]->c->GetWheelWorldTransform(JPH::uint(i), JPH::Vec3::sAxisX(), JPH::Vec3::sAxisY());
   p = Z(JPH::Vec3(m.GetTranslation()));
   r = Z(m.GetQuaternion());
   auto* w = static_cast<const JPH::WheelWV*>(d->cars[v]->c->GetWheel(JPH::uint(i)));

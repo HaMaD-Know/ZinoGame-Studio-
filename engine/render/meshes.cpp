@@ -416,6 +416,94 @@ const std::vector<std::string>& names() {
   static const std::vector<std::string> n = {"cube", "rounded", "sphere", "cylinder", "capsule", "cone", "torus", "ring", "plane", "wedge", "pyramid", "gem", "star", "heart", "arch", "stairs", "rock1", "rock2", "rock3"};
   return n;
 }
+// ---- composed shapes
+static MeshData tinted(MeshData m, Vec3 c, float sway = 1) { for (auto& v : m.v) v.color = rgba(c.x, c.y, c.z, sway); return m; }
+struct Section { float z, w, lo, hi, pw; };  // half width, bottom, top, squareness
+static MeshData loft(const std::vector<Section>& s) {
+  MeshData m;
+  const int n = 32;
+  for (size_t k = 0; k < s.size(); k++)
+    for (int i = 0; i <= n; i++) {
+      float a = float(i) / n * 2 * PI, c = std::cos(a), d = std::sin(a), e = 2 / s[k].pw;
+      float x = std::copysign(std::pow(std::fabs(c), e), c) * s[k].w, y = std::copysign(std::pow(std::fabs(d), e), d);
+      m.add({x, lerp(s[k].lo, s[k].hi, y * 0.5f + 0.5f), s[k].z}, {}, {float(i) / n, float(k) / float(s.size() - 1)});
+    }
+  for (size_t k = 0; k + 1 < s.size(); k++)
+    for (uint32_t i = 0; i < uint32_t(n); i++) { uint32_t a = uint32_t(k) * (n + 1) + i, b = a + n + 1; m.quad(a, a + 1, b + 1, b); }
+  for (int end = 0; end < 2; end++) {
+    size_t k = end ? s.size() - 1 : 0;
+    uint32_t base = uint32_t(k) * (n + 1), c = m.add({0, (s[k].lo + s[k].hi) / 2, s[k].z}, {});
+    for (uint32_t i = 0; i < uint32_t(n); i++) { if (end) m.tri(c, base + i, base + i + 1); else m.tri(c, base + i + 1, base + i); }
+  }
+  m.computeNormals();
+  for (size_t k = 0; k < s.size(); k++) {  // close the seam smoothly
+    Vertex &a = m.v[k * (n + 1)], &b = m.v[k * (n + 1) + n];
+    a.nrm = b.nrm = normalize(a.nrm + b.nrm);
+  }
+  return m;
+}
+static MeshData carBody() {
+  MeshData m = loft({{-2.10f, .62f, -.16f, .10f, 3}, {-2.04f, .80f, -.24f, .20f, 3.5f}, {-1.80f, .90f, -.28f, .27f, 4}, {-1.20f, .95f, -.28f, .33f, 4.5f}, {-.60f, .95f, -.28f, .38f, 4.5f}, {.30f, .95f, -.28f, .41f, 4.5f},
+                     {1.10f, .95f, -.28f, .42f, 4.5f}, {1.70f, .92f, -.26f, .42f, 4}, {2.00f, .84f, -.20f, .38f, 3.5f}, {2.08f, .66f, -.10f, .30f, 3}});
+  return m;
+}
+static MeshData carCabin() {
+  return loft({{-.95f, .62f, .30f, .36f, 3}, {-.62f, .74f, .30f, .62f, 3.4f}, {-.25f, .74f, .30f, .84f, 3.6f}, {.25f, .74f, .30f, .90f, 3.8f}, {.75f, .73f, .30f, .84f, 3.6f}, {1.15f, .70f, .30f, .62f, 3.4f}, {1.45f, .62f, .30f, .40f, 3}});
+}
+static MeshData flower(uint32_t seed) {
+  static const Vec3 petals[] = {{1.f, .28f, .38f}, {1.f, .82f, .16f}, {.62f, .45f, 1.f}, {1.f, 1.f, .96f}};
+  MeshData m;
+  Rng r(seed * 13 + 3);
+  for (int k = 0; k < 4; k++) {  // a small clump
+    Vec3 at{r.range(-.4f, .4f), 0, r.range(-.4f, .4f)};
+    float h = r.range(.45f, .85f), lean = r.range(-10, 10);
+    Mat4 base = Mat4::translate(at) * Mat4::rotate(Quat::euler({lean, r.range(0, 360), 0}));
+    m.append(tinted(cylinder(6, .7f, 0), {.16f, .38f, .08f}), base * Mat4::translate({0, h / 2, 0}) * Mat4::scale({.035f, h, .035f}));
+    MeshData petal = tinted(sphere(8, 5), petals[(seed + uint32_t(k / 2)) % 4]);
+    for (int i = 0; i < 6; i++) m.append(petal, base * Mat4::translate({0, h, 0}) * Mat4::rotate(Quat::euler({18, float(i) * 60, 0})) * Mat4::translate({0, 0, .12f}) * Mat4::scale({.13f, .03f, .20f}));
+    m.append(tinted(sphere(8, 6), {.95f, .62f, .08f}), base * Mat4::translate({0, h + .02f, 0}) * Mat4::scale({.12f, .08f, .12f}));
+    m.append(tinted(sphere(8, 5), {.14f, .36f, .08f}), base * Mat4::translate({.09f, h * .35f, 0}) * Mat4::rotate(Quat::euler({0, 0, 35})) * Mat4::scale({.24f, .03f, .09f}));
+  }
+  for (auto& v : m.v) { v.color = (v.color & 0xffffffu) | uint32_t(saturate(1 - v.pos.y) * 255) << 24; }  // stems stay put, tops sway
+  m.computeBox();
+  return m;
+}
+static MeshData mushroom() {
+  MeshData m;
+  m.append(tinted(cylinder(14, .75f, 0.05f), {.93f, .88f, .76f}), Mat4::translate({0, .25f, 0}) * Mat4::scale({.26f, .5f, .26f}));
+  MeshData cap = sphere(24, 14);
+  for (auto& v : cap.v) if (v.pos.y < 0) v.pos.y *= .18f;
+  cap.computeNormals();
+  m.append(tinted(cap, {.85f, .09f, .06f}), Mat4::translate({0, .46f, 0}) * Mat4::scale({.85f, .8f, .85f}));
+  for (int i = 0; i < 9; i++) {
+    Vec3 d = Quat::euler({0, float(i) * 137.5f, 0}) * normalize(Vec3(0, 1.f - float(i) * .085f, float(i) * .13f + .05f));
+    m.append(tinted(sphere(8, 5), {.98f, .96f, .9f}), Mat4::translate(Vec3(0, .46f, 0) + d * Vec3(.415f, .39f, .415f)) * Mat4::scale(Vec3(.11f)));
+  }
+  m.computeBox();
+  return m;
+}
+static MeshData crystal() {
+  MeshData m;
+  Rng r(9);
+  for (int i = 0; i < 7; i++) {
+    float h = i ? r.range(.35f, .75f) : 1.f, w = i ? r.range(.13f, .2f) : .26f;
+    Mat4 b = Mat4::rotate(Quat::euler({i ? r.range(14, 34) : 0, float(i) * 60 + r.range(-15, 15), 0}));
+    MeshData c;
+    const int n = 6;
+    for (int k = 0; k < n; k++) {
+      float a0 = float(k) / n * 2 * PI, a1 = float(k + 1) / n * 2 * PI;
+      Vec3 p0{std::cos(a0) * w, 0, std::sin(a0) * w}, p1{std::cos(a1) * w, 0, std::sin(a1) * w}, up{0, h * .72f, 0}, tip{0, h, 0};
+      auto face = [&](Vec3 a, Vec3 q, Vec3 d) { Vec3 nn = normalize(cross(q - a, d - a)); uint32_t i0 = c.add(a, nn), i1 = c.add(q, nn), i2 = c.add(d, nn); c.tri(i0, i1, i2); };
+      face(p0, p0 + up, p1 + up);
+      face(p0, p1 + up, p1);
+      face(p0 + up, tip, p1 + up);
+    }
+    m.append(c, b);
+  }
+  m.computeBox();
+  return m;
+}
+
 MeshData byName(const std::string& s) {
   if (s == "cube") return box(0.012f);
   if (s == "rounded") return box(0.12f);
@@ -433,6 +521,11 @@ MeshData byName(const std::string& s) {
   if (s == "heart") return heart();
   if (s == "arch") return arch();
   if (s == "stairs") return stairs();
+  if (s == "carbody") return carBody();
+  if (s == "carcabin") return carCabin();
+  if (s == "mushroom") return mushroom();
+  if (s == "crystal") return crystal();
+  if (s.rfind("flower", 0) == 0) return flower(uint32_t(atoi(s.c_str() + 6)));
   if (s.rfind("rock", 0) == 0) return rock(uint32_t(atoi(s.c_str() + 4)));
   return {};
 }

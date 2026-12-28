@@ -307,7 +307,8 @@ void Api::add(const char* group, const char* decl, const char* doc, std::functio
   ApiFn f;
   f.decl = decl;
   f.doc = doc;
-  f.group = group;
+  f.builtin = *group == '*';
+  f.group = group + (f.builtin ? 1 : 0);
   f.fn = std::move(fn);
   const char* p = decl;
   auto ws = [&] { while (*p == ' ') p++; };
@@ -351,7 +352,7 @@ std::string Api::header() const {
   std::string decls, methods, frees;
   for (size_t id = 0; id < fns_.size(); id++) {
     const ApiFn& f = fns_[id];
-    if (f.group == "C++") continue;  // already provided by the preamble or <cmath>
+    if (f.builtin) continue;  // already provided by the preamble or <cmath>
     std::string sig, call, pass;
     for (size_t i = f.method ? 1 : 0; i < f.params.size(); i++) {
       auto& q = f.params[i];
@@ -363,12 +364,12 @@ std::string Api::header() const {
     std::string ret = f.ret == Void ? "" : "return ", r = f.ret == Object ? "Object(uint32_t(" : "", re = f.ret == Object ? "))" : f.ret == String ? "" : "";
     std::string doc = "  /// " + f.doc + "\n";
     if (f.method) {
-      methods += doc + "  " + tn[f.ret] + " " + f.name + "(" + sig + ") const { Value a[] = {Value::Int(int(id))" + call + "}; " + ret + r + "native::call(" + std::to_string(id) + ", a, " + std::to_string(f.params.size()) + ")" + unwrap(f.ret) + re + "; }\n";
+      methods += doc + "  " + tn[f.ret] + " " + f.name + "(" + sig + ") const { Value args_[] = {Value::Int(int(id))" + call + "}; " + ret + r + "native::call(" + std::to_string(id) + ", args_, " + std::to_string(f.params.size()) + ")" + unwrap(f.ret) + re + "; }\n";
       frees += "inline " + std::string(tn[f.ret]) + " " + f.name + "(" + sig + ") { " + ret + "native::current()." + f.name + "(" + pass + "); }\n";
     } else if (f.variadic) {
       frees += doc.substr(2) + "template <class... A> void " + f.name + "(const A&... a) { Value v[] = {Value::Str(Text(a).s)...}; native::call(" + std::to_string(id) + ", v, int(sizeof...(a))); }\n";
     } else {
-      frees += doc.substr(2) + "inline " + tn[f.ret] + " " + f.name + "(" + sig + ") { " + (f.params.empty() ? "" : "Value a[] = {" + call + "}; ") + ret + r + "native::call(" + std::to_string(id) + ", " + (f.params.empty() ? "nullptr" : "a") + ", " + std::to_string(f.params.size()) + ")" + unwrap(f.ret) + re + "; }\n";
+      frees += doc.substr(2) + "inline " + tn[f.ret] + " " + f.name + "(" + sig + ") { " + (f.params.empty() ? "" : "Value args_[] = {" + call + "}; ") + ret + r + "native::call(" + std::to_string(id) + ", " + (f.params.empty() ? "nullptr" : "args_") + ", " + std::to_string(f.params.size()) + ")" + unwrap(f.ret) + re + "; }\n";
     }
   }
   std::string h = kHeaderPreamble;
@@ -394,6 +395,7 @@ namespace zino::game {
 using vec3 = zino::Vec3;
 using script::Value;
 using std::sin, std::cos, std::tan, std::asin, std::acos, std::atan, std::atan2, std::sqrt, std::pow, std::floor, std::ceil, std::round, std::exp, std::log, std::abs;
+using zino::length, zino::normalize, zino::dot, zino::cross, zino::lerp, zino::radians, zino::degrees;
 
 /// Text. Works like std::string, with whole-number sizes and a few friendly helpers.
 struct string : std::string {
@@ -434,8 +436,8 @@ inline string str(const std::string& v) { return v; }
 inline string str(const char* v) { return v; }
 inline string str(const vec3& v) { return "(" + script::numberText(v.x) + ", " + script::numberText(v.y) + ", " + script::numberText(v.z) + ")"; }
 string str(const Object& o);
-template <class N, class = std::enable_if_t<std::is_arithmetic_v<N>>> string operator+(const string& a, N b) { return string(static_cast<const std::string&>(a) + str(b)); }
-template <class N, class = std::enable_if_t<std::is_arithmetic_v<N>>> string operator+(N a, const string& b) { return string(str(a) + static_cast<const std::string&>(b)); }
+template <class N, class = std::enable_if_t<std::is_arithmetic_v<N>>> string operator+(const string& a, N b) { string r = a; r += str(b); return r; }
+template <class N, class = std::enable_if_t<std::is_arithmetic_v<N>>> string operator+(N a, const string& b) { string r = str(a); r += b; return r; }
 inline string operator+(const string& a, const string& b) { return string(static_cast<const std::string&>(a) + static_cast<const std::string&>(b)); }
 inline string operator+(const string& a, const char* b) { return string(static_cast<const std::string&>(a) + b); }
 inline string operator+(const char* a, const string& b) { return string(a + static_cast<const std::string&>(b)); }
@@ -446,7 +448,7 @@ template <class A, class B> auto max(A a, B b) { using C = std::common_type_t<A,
 template <class A, class B, class C> auto clamp(A v, B lo, C hi) { return zino::game::min(zino::game::max(v, lo), hi); }
 
 namespace native {
-Value call(int id, Value* args, int n);  ///< implemented by the runtime
+inline Value call(int id, Value* args, int n) { return script::callNative(id, args, n); }
 Object current();
 }
 
@@ -461,6 +463,7 @@ struct Object {
   bool operator!=(const Object& b) const { return id != b.id; }
 //@METHODS
 };
+inline Object native::current() { return Object(script::currentNative()); }
 inline string str(const Object& o) { return "Object#" + std::to_string(o.id); }
 
 //@FUNCTIONS

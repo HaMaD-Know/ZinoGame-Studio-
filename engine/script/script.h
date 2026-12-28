@@ -64,7 +64,7 @@ struct Call {  ///< what an API function sees
 struct Param { Type type; std::string name, def; };  // def: default literal, empty when required
 struct ApiFn {
   std::string name, decl, doc, group;
-  bool method = false, variadic = false;
+  bool method = false, variadic = false, builtin = false;  // builtin: native builds get it from C++ itself
   Type ret = Void;
   std::vector<Param> params;  // for methods, params[0] is the object
   std::function<void(Call&)> fn;
@@ -84,6 +84,10 @@ class Api {
   std::unordered_map<std::string, std::vector<int>> byName_;
 };
 
+/// Used by natively compiled scripts (zino.h); implemented by the runtime.
+Value callNative(int fn, Value* args, int n);
+uint32_t currentNative();
+
 // ------------------------------------------------------------------ programs
 struct Diagnostic { int line = 0, col = 0; std::string message; };
 struct Ins { uint8_t op; uint8_t a; int16_t b; int32_t c; };
@@ -97,7 +101,10 @@ struct Program {
   std::vector<std::string> globalNames;
   std::vector<Type> globalTypes;
   /// Handlers for an event: "start", "start_2", "start_3"...
-  std::vector<int> handlers(const std::string& event) const;
+  const std::vector<int>& handlers(const std::string& event) const;
+
+ private:
+  mutable std::unordered_map<std::string, std::vector<int>> handlers_;
 };
 std::shared_ptr<Program> compile(const std::string& source, const Api& api, std::vector<Diagnostic>& errors);
 

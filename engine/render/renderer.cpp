@@ -436,7 +436,7 @@ struct Renderer::Impl {
     return instCursor++;
   }
   static uint32_t variantOf(const DrawItem& d) {
-    return (d.joints >= 0 ? V_SKIN : 0) | (d.mat.textures >= 0 ? V_TEX : 0) | (d.terrain ? V_TERRAIN : 0) | (d.mat.shader >= 0 ? uint32_t(d.mat.shader + 1) * V_CUSTOM : 0);
+    return (d.joints >= 0 ? +V_SKIN : 0u) | (d.mat.textures >= 0 ? +V_TEX : 0u) | (d.terrain ? +V_TERRAIN : 0u) | (d.mat.shader >= 0 ? uint32_t(d.mat.shader + 1) * V_CUSTOM : 0);
   }
   template <class F> std::vector<Batch> collect(const std::vector<DrawItem>& draws, const std::vector<int>& order, F keep, bool depthOnly = false) {
     std::vector<Batch> out;
@@ -445,7 +445,7 @@ struct Renderer::Impl {
       if (!keep(d)) continue;
       uint32_t v = variantOf(d);
       int tex = d.mat.textures;
-      if (depthOnly) { v &= V_SKIN | (d.mat.cutout ? V_TEX : 0); if (!(v & V_TEX)) tex = -1; }
+      if (depthOnly) { v &= V_SKIN | (d.mat.cutout ? +V_TEX : 0u); if (!(v & V_TEX)) tex = -1; }
       bool two = d.mat.leaf || d.mat.doubleSided || d.mat.cutout;
       int at = pushInstance(d);
       if (at < 0) break;
@@ -795,7 +795,7 @@ void Renderer::Impl::render(FrameInput& in) {
   if (!in.joints.empty()) {
     size_t n = std::min<size_t>(in.joints.size(), kMaxJoints), rows = (n * 4 + 1023) / 1024;
     std::vector<Vec4> jd(rows * 1024);
-    memcpy(jd.data(), in.joints.data(), n * sizeof(Mat4));
+    memcpy(static_cast<void*>(jd.data()), in.joints.data(), n * sizeof(Mat4));
     upload(joints, 0, 0, 1024, int(rows), jd.data());
   }
 
@@ -1007,6 +1007,7 @@ Renderer::~Renderer() = default;
 void Renderer::init() { gfx::initDevice(); d->initFixed(); logInfo("Zino renderer on %s", gfx::caps().renderer.c_str()); }
 void Renderer::setQuality(const Quality& q) { d->q = q; d->shadersDirty = true; }
 const Quality& Renderer::quality() const { return d->q; }
+void Renderer::setScale(float s) { if (std::fabs(s - d->q.scale) > 0.001f) { d->q.scale = s; d->sizeDirty = true; } }
 void Renderer::resize(int w, int h) { w = std::max(1, w); h = std::max(1, h); if (w != d->outW || h != d->outH) { d->outW = w; d->outH = h; d->sizeDirty = true; } }
 int Renderer::width() const { return d->outW; }
 int Renderer::height() const { return d->outH; }

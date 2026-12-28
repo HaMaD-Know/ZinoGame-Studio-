@@ -124,6 +124,7 @@ class Renderer {
   void init();
   void setQuality(const Quality& q);
   const Quality& quality() const;
+  void setScale(float s);     ///< internal resolution; cheap enough to change while running
   void resize(int w, int h);  ///< output size in physical pixels
   int width() const;
   int height() const;
