@@ -620,6 +620,69 @@ static void testTouch() {  // thumbs on a phone: 844 x 390 points, two pixels ea
     }
   }
 }
+/// Drives an arcade car over an empty plain and notes how it answers the wheel.
+struct Feel { float quick = 0, turned = 0, rate = 0, slip = 0, after = 0, angle = 0, speed = 0; };
+static Feel feel(float speed, bool drift, float in = 1, float seconds = 1.2f) {
+  Game g(R"([{"id":1,"name":"Floor","shape":"cube","pos":[0,-0.5,0],"scale":[1500,1,1500],"body":{"type":"static"}},
+    {"id":2,"name":"Car","shape":"cube","pos":[0,0.8,600],"scale":[1.5,1.2,3.4],"car":{"style":"arcade","topSpeed":158,"accel":11.5}}])");
+  World& w = g.w;
+  Obj* o = w.find("Car");
+  for (int i = 0; i < 900 && (i < 30 || o->ride->speed < speed); i++) { w.input.down.insert("w"); w.update(kStep + 1e-6f); }
+  auto nose = [&] { Vec3 f = o->e.rot * Vec3(0, 0, -1); return degrees(std::atan2(f.x, -f.z)); };
+  auto way = [&] { Vec3 v = w.physics().velocity(o->body); return degrees(std::atan2(v.x, -v.z)); };
+  Feel r;
+  float last = nose(), total = 0;
+  auto tick = [&] { w.update(kStep + 1e-6f); float d = std::remainder(nose() - last, 360.f); last = nose(); total += d; r.rate = std::max(r.rate, std::fabs(d) / kStep); };
+  w.input.down.insert("d");
+  if (drift) w.input.down.insert("space");
+  for (int i = 0; i < int(seconds / kStep); i++) {
+    if (i == int(0.2f / kStep)) r.quick = total;
+    if (in < 1 && i == int(0.25f / kStep)) { w.input.down.erase("d"); if (in < 0) w.input.down.insert("a"); }
+    tick();
+    r.slip = std::max(r.slip, std::fabs(std::remainder(nose() - way(), 360.f)));
+  }
+  r.turned = total;
+  r.speed = o->ride->speed;
+  float from = way(), at = total;
+  w.input.down.clear();
+  w.input.down.insert("w");
+  for (int i = 0; i < int(0.7f / kStep); i++) tick();
+  r.after = std::remainder(way() - from, 360.f);
+  r.angle = total - at;
+  return r;
+}
+static void testFeel() {  // slides must build up, turn no wilder than the wheel asks for, and end where the car is going
+  for (float v : {11.f, 20.f, 32.f}) {
+    Feel steer = feel(v, false), in = feel(v, true), straight = feel(v, true, 0), out = feel(v, true, -1);
+    if (std::getenv("FEEL")) for (auto& [n, f] : {std::pair{"steer", steer}, {"drift in", in}, {"drift", straight}, {"drift out", out}})
+      printf("%4.0f km/h %-9s 0.2 s %5.1f  1.2 s %6.1f  fastest %4.0f/s  slide %4.1f  let go: way %6.1f nose %6.1f  speed %.0f\n", v * 3.6f, n, f.quick, f.turned, f.rate, f.slip, f.after, f.angle, f.speed * 3.6f);
+    CHECK(in.quick < 12 && in.rate < 170 && in.slip < 33 && in.slip > 18);
+    CHECK(in.turned > steer.turned * 1.3f && straight.turned > out.turned + 12 && in.turned > straight.turned + 12);  // it can still be steered
+    CHECK(std::fabs(in.after) < 24 && std::fabs(straight.after) < 14 && straight.angle < 0);
+  }
+}
+/// A person at the wheel: the keys must move whatever car they chose.
+static void testRushKeys() {
+  Json project = Json::parse(readFile("games/rush.zino"));
+  for (float kind : {0.f, 1.f}) {
+    World w;
+    w.loadProject(project);
+    w.openScene("ghat");
+    w.saved["car"] = kind;
+    w.play();
+    Obj* me = w.get(w.playerId);
+    CHECK(me && me->ride);
+    if (!me || !me->ride) return;
+    float from = -1;
+    for (int i = 0; i < 60 * 25; i++) {
+      w.input.down.insert("w");
+      w.update(kStep + 1e-6f);
+      if (from < 0 && !me->ride->held) from = me->ride->s;
+    }
+    CHECK(me->e.shape == (kind > 0 ? "model:alto" : "model:maruti"));
+    CHECK(me->ride->speed > 5);
+  }
+}
 static void testRush() {  // a whole race of the racing game with the computer at the wheel, then back to the garage
   std::string text = readFile("games/rush.zino");
   CHECK(!text.empty());
@@ -641,7 +704,7 @@ static void testRush() {  // a whole race of the racing game with the computer a
       if (!me->ride->held && me->ride->pilot <= 0) me->ride->pilot = 0.95f;
       w.update(kStep + 1e-6f);
     }
-    if (cash <= 500 || lap <= 40 || lap >= 75) printf("  %s: cash %.0f, best lap %.1f, at %.0f m, side %.1f, %.0f km/h, time %.0f\n", track.c_str(), cash, lap, me->ride->s, me->ride->side, me->ride->speed * 3.6f, w.time);
+    if (std::getenv("LAPS") || cash <= 500 || lap <= 40 || lap >= 75) printf("  %s: cash %.0f, best lap %.1f, at %.0f m, side %.1f, %.0f km/h, time %.0f\n", track.c_str(), cash, lap, me->ride->s, me->ride->side, me->ride->speed * 3.6f, w.time);
     CHECK(cash > 500 && lap > 40 && lap < 75);
     int cars = 0;
     for (auto& o : w.objects()) if (o->ride) { cars++; CHECK(finite(o->e.pos) && o->ride->s >= 0); }
@@ -703,7 +766,7 @@ int main(int argc, char** argv) {
     return problems.empty() ? 0 : 1;
   }
   std::string only = a.get("--only", "");
-  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"rays", testRays}, {"audio", testAudio}, {"samples", testSamples}, {"roads", testRoads}, {"rush", testRush}, {"touch", testTouch}, {"screens", testScreens}};
+  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"rays", testRays}, {"audio", testAudio}, {"samples", testSamples}, {"roads", testRoads}, {"rush", testRush}, {"feel", testFeel}, {"rush_keys", testRushKeys}, {"touch", testTouch}, {"screens", testScreens}};
   for (auto& t : tests) {
     if (!only.empty() && only != t.name) continue;
     current = t.name;

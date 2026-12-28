@@ -137,7 +137,7 @@ void update(float dt) {
 }
 ```
 
-Arcade cars drift with Space, use nitro with Shift and always find back to the road. 800 Rush, on the start page, is built from these parts; its scripts are in `studio/games/rush`.
+Arcade cars drift with Space, use nitro with Shift and always find back to the road. `setCarStyle("steering", 0.7)` makes a car calmer to steer and slide, 1.4 sharper. 800 Rush, on the start page, is built from these parts; its scripts are in `studio/games/rush`.
 
 ## The language
 

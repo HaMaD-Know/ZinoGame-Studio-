@@ -64,12 +64,14 @@ const swatch = (m: number) => {
   if (!slot.has(m)) {
     const p = g.materials[m].pbrMetallicRoughness;
     let color = p.baseColorFactor.slice(0, 3);
-    if (names[m] === 'Panel gap') color = [0.006, 0.006, 0.007];  // it was a dark version of the red paint
+    if (names[m] === 'Panel gap') color = [0.006, 0.006, 0.007];  // it was a dark version of the paint
     slot.set(m, palette.push({ color, metal: p.metallicFactor ?? 1, rough: p.roughnessFactor ?? 1 }) - 1);
   }
   return slot.get(m)!;
 };
 let wheelAt: number[][] = [];
+const PAINT = names.find((n) => n === 'Cherry red enamel' || n === 'Metallic sky blue')!;
+const fine = PAINT === 'Metallic sky blue';  // this one has three times as many triangles
 function visit(i: number, up: M, group: string) {
   const n = g.nodes[i], m = mul(up, local(n)), top = group || n.name;
   if (n.mesh !== undefined)
@@ -78,16 +80,20 @@ function visit(i: number, up: M, group: string) {
       if (wheel && !/Front L/.test(top)) continue;  // one wheel is enough
       const inside = /Seating|Instruments/.test(top);
       let role = 'Trim', shade = 1, keep = 0.72;
+      const many = ints(p.indices).length / 3;
       if (wheel) { role = 'Wheel'; keep = name === 'Tyre compound' ? 0.16 : name === 'Pressed steel' ? 0.45 : 0.25; }
       else if (inside) keep = 0.3;
-      else if (name === 'Cherry red enamel') { role = 'Paint'; keep = 1; }
+      else if (name === PAINT) { role = 'Paint'; keep = fine ? 0.42 : 1; }
+      else if (name === 'Recessed blue') { role = 'Paint'; shade = 0.4; keep = 0.6; }
+      else if (name === 'Indicator glazing') { role = 'Lens'; keep = 0.4; }
       else if (name === 'Red edge') { role = 'Paint'; shade = 0.55; }
-      else if (name === 'Solar glass') { role = 'Glass'; keep = 0.8; }
-      else if (name === 'Headlight lens') role = 'Lens';
+      else if (name === 'Solar glass') { role = 'Glass'; keep = fine ? 0.4 : 0.8; }
+      else if (name === 'Headlight lens') { role = 'Lens'; if (fine) keep = 0.25; }
       else if (name === 'Lamp reflector' && /Grille/.test(top)) role = 'Headlight';
       else if (name === 'Stop lamp' || name === 'Tail reflector') role = 'Brake';
       else if (name === 'Registration ink') keep = 0.3;
       else if (name === 'Rear demister') keep = 0.3;
+      else if (fine && many > 2500) keep = 0.36;
       const own = m.slice();
       if (wheel) { const w = local(g.nodes[tops.find((t) => /Front L/.test(g.nodes[t].name))!]); own[12] -= w[12]; own[13] -= w[13]; own[14] -= w[14]; }
       const flat = role === 'Paint' || role === 'Glass' || role === 'Lens' || role === 'Headlight' || role === 'Brake';
@@ -123,7 +129,7 @@ for (const b of [png(W, 4, colors), png(W, 4, surface)]) { out.images.push({ buf
 const mat = (name: string, color: number[], metallicFactor: number, roughnessFactor: number, extra: any = {}, coat = 0) =>
   out.materials.push({ name, pbrMetallicRoughness: { baseColorFactor: [...color, 1].slice(0, 4), metallicFactor, roughnessFactor, ...(extra.tex ? { baseColorTexture: { index: 0 }, metallicRoughnessTexture: { index: 1 } } : {}) }, doubleSided: true, ...(extra.blend ? { alphaMode: 'BLEND' } : {}), ...(coat ? { extensions: { KHR_materials_clearcoat: { clearcoatFactor: coat, clearcoatRoughnessFactor: 0.04 } } } : {}) }) - 1;
 const looks: Record<string, number> = {
-  Paint: mat('Paint', [0.565, 0.006, 0.008], 0.25, 0.3, {}, 1),
+  Paint: mat('Paint', g.materials[names.indexOf(PAINT)].pbrMetallicRoughness.baseColorFactor.slice(0, 3), 0.25, 0.3, {}, 1),
   Trim: mat('Trim', [1, 1, 1], 1, 1, { tex: 1 }),
   Glass: mat('Glass', [0.03, 0.05, 0.06, 0.42], 0, 0.05, { blend: 1 }),
   Lens: mat('Lens', [0.75, 0.82, 0.85, 0.16], 0, 0.08, { blend: 1 }),

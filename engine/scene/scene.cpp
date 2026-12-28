@@ -85,7 +85,7 @@ void Entity::read(const Json& j) {
     rd(c, "speed", p.speed); rd(c, "run", p.run); rd(c, "jump", p.jump); rd(c, "distance", p.distance); rd(c, "height", p.height); rd(c, "turn", p.turn); rd(c, "view", p.view); rd(c, "jumps", p.jumps);
     e.player = p;
   }
-  if (const Json& c = j["car"]; c.isObject()) { CarCfg k; rd(c, "power", k.power); rd(c, "grip", k.grip); rd(c, "steer", k.steer); rd(c, "distance", k.distance); rd(c, "drivable", k.drivable); rd(c, "style", k.style); rd(c, "topSpeed", k.topSpeed); rd(c, "accel", k.accel); rd(c, "drift", k.drift); rd(c, "pilot", k.pilot); rd(c, "lane", k.lane); e.car = k; }
+  if (const Json& c = j["car"]; c.isObject()) { CarCfg k; rd(c, "power", k.power); rd(c, "grip", k.grip); rd(c, "steer", k.steer); rd(c, "distance", k.distance); rd(c, "drivable", k.drivable); rd(c, "style", k.style); rd(c, "topSpeed", k.topSpeed); rd(c, "accel", k.accel); rd(c, "drift", k.drift); rd(c, "steering", k.steering); rd(c, "pilot", k.pilot); rd(c, "lane", k.lane); e.car = k; }
   if (const Json& c = j["particles"]; c.isObject()) {
     ParticleCfg p;
     rd(c, "preset", p.preset); rd(c, "rate", p.rate); rd(c, "size", p.size); rd(c, "spread", p.spread); rd(c, "speed", p.speed); rd(c, "on", p.on);

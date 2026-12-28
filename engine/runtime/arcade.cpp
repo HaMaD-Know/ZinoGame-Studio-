@@ -4,6 +4,8 @@
 namespace zino {
 
 static constexpr size_t kMaxMarks = 2600;
+// how much of the tyres' hold a slide turns with: when steering straight, and how much steering in or out changes that
+static constexpr float kSlideTurn = 0.72f, kSlideSteer = 0.38f, kTurnLimit = 1.9f;
 static float approach(float v, float to, float by) { return v < to ? std::min(to, v + by) : std::max(to, v - by); }
 static Vec3 spinAround(Vec3 v, Vec3 axis, float a) { return Quat::axisAngle(axis, a) * v; }
 
@@ -122,13 +124,13 @@ void World::steerRide(Obj& o, float h) {
   to = to - n * dot(to, n);
   float err = std::atan2(dot(cross(dir, normalize(to)), n), dot(dir, normalize(to)));  // above 0: to the left
   // the turn rate that leads there, against what the tyres can do
-  float need = -2 * std::sin(clamp(err, -1.4f, 1.4f)) * v / std::max(4.f, length(to)), can = std::min(2.3f, 24 * o.e.car->grip / 1.6f / v) * saturate(v / 5.5f);
+  float need = -2 * std::sin(clamp(err, -1.4f, 1.4f)) * v / std::max(4.f, length(to)), can = std::min(kTurnLimit, 24 * o.e.car->grip / 1.6f / v) * saturate(v / 5.5f);
   float bend = there.curve, sharp = std::fabs(next.curve);
   float top = std::min({here.speed, next.speed, there.speed}) * (0.80f + 0.36f * skill), limit = o.e.car->topSpeed / 3.6f * 1.4f;
   top = std::min(top, limit);
   if (r.drift) {
-    float d = float(r.drift), turn = need * d / (24 * o.e.car->grip / 1.6f / v);  // 0.28 .. 1.32 is what a slide can turn
-    r.steerIn = d * clamp((turn - 0.80f) / 0.52f, -1.f, 1.f);
+    float d = float(r.drift), turn = need * d / std::min(kTurnLimit, 24 * o.e.car->grip / 1.6f / v);
+    r.steerIn = d * clamp((turn - kSlideTurn) / kSlideSteer, -1.f, 1.f);
     bool enough = r.level >= (skill > 0.8f ? 2 : 1) && std::fabs(there.curve) < 0.014f;
     r.hand = !(turn < 0.22f || enough || there.curve * d < -0.004f);
     r.gas = v > top * 1.25f + 3 ? -0.4f : 1;
@@ -258,16 +260,17 @@ void World::stepRide(Obj& o, float h) {
   // ---- steering and drifting
   bool pressed = r.hand && !r.handWas;
   r.handWas = r.hand;
-  r.steer = lerp(r.steer, r.steerIn, damp(std::fabs(r.steerIn) > std::fabs(r.steer) ? 9.f : 13.f, h));
-  float fast = std::fabs(sp), hold = 24 * c.grip / 1.6f * (r.offRoad ? 0.72f : 1.f) * (1 + push * 0.4f);
-  float turn = std::min(2.3f, hold / std::max(fast, 1.f)) * saturate(fast / 5.5f);
+  r.steer = lerp(r.steer, r.steerIn, damp((r.drift ? 5.f : std::fabs(r.steerIn) > std::fabs(r.steer) ? 7.5f - 2.f * saturate(std::fabs(sp) / 40) : 11.f) * c.steering, h));
+  float fast = std::fabs(sp), keen = 1 + (c.steering - 1) * 0.4f, hold = 24 * c.grip / 1.6f * (r.offRoad ? 0.72f : 1.f) * (1 + push * 0.4f);
+  float most = std::min(kTurnLimit * keen, hold / std::max(fast, 1.f)), turn = most * saturate(fast / 5.5f);
   if (pressed && r.grounded && fast > 9 && std::fabs(r.steerIn) > 0.2f && !r.drift && !r.held) {
     r.drift = r.steerIn > 0 ? 1 : -1;
     r.charge = 0;
     r.level = 0;
     r.slide = 0;
-    vn += 1.6f;
-    r.bobV += 1.1f;
+    r.settle = 0;
+    vn += 1.0f;
+    r.bobV += 0.8f;
   }
   float yaw = 0;
   if (r.drift) {
@@ -285,9 +288,11 @@ void World::stepRide(Obj& o, float h) {
       r.drift = 0;
       r.level = 0;
       r.charge = 0;
+      r.settle = r.slide;
     } else {
-      float w0 = hold / std::max(fast, 1.f) * (0.80f + 0.52f * in), nose = 0.42f + 0.22f * in;
-      r.slide = lerp(r.slide, 1, damp(6, h));
+      // the slide builds up, so the car leans into it instead of snapping round
+      r.slide = lerp(r.slide, 1, damp(3.4f * c.steering, h));
+      float w0 = most * (kSlideTurn + kSlideSteer * in) * (0.6f + 0.4f * r.slide), nose = (0.34f + 0.14f * in) * keen;
       // the car goes one way while its nose points further into the bend
       Vec3 dir = length(flat) > 0.5f ? normalize(flat) : f;
       float along = std::max(length(flat), 0.f) * (dot(flat, f) < 0 ? -1.f : 1.f);
@@ -297,7 +302,7 @@ void World::stepRide(Obj& o, float h) {
       dir = spinAround(dir, n, -d * w0 * h);
       flat = dir * sp;
       float beta = std::atan2(dot(cross(dir, f), n), dot(dir, f));
-      yaw = -d * w0 + (-d * nose * r.slide - beta) * 7.5f;
+      yaw = -d * w0 + (-d * nose * r.slide - beta) * 4.5f;
       if (r.grounded) r.charge += h * (0.62f + 0.55f * saturate(in)) * c.drift;
       int lv = r.charge > 2.6f ? 3 : r.charge > 1.45f ? 2 : r.charge > 0.62f ? 1 : 0;
       if (lv > r.level) { r.level = lv; if (audio && mine) audio->play("charge", 0.35f, 0.8f + 0.25f * float(lv)); }
@@ -308,13 +313,18 @@ void World::stepRide(Obj& o, float h) {
     yaw = -r.steer * turn * (sp < -0.3f ? -1.f : 1.f);
     if (r.grounded) {  // the tyres pull the car the way it points; what they take sideways comes back as speed
       float was2 = std::sqrt(sp * sp + side * side), grip = (r.offRoad ? 4.5f : 8.5f) * c.grip / 1.6f;
+      if (r.settle > 0.01f) {  // coming out of a slide the nose swings back to where the car is going, not the other way round
+        yaw -= std::atan2(side, std::max(sp, 1.f)) * 5.5f * r.settle * (sp > 4 ? 1.f : 0.f);
+        grip *= 1 - 0.85f * r.settle;
+        r.settle = approach(r.settle, 0, h / 0.6f);
+      }
       side *= std::exp(-grip * h);
       if (sp > 4 && gas >= 0) sp = std::max(sp, std::sqrt(std::max(0.f, was2 * was2 - side * side)) * 0.995f);
       flat = f * sp + rt * side;
     }
   }
   if (!r.grounded) yaw *= 0.35f;
-  r.yaw = lerp(r.yaw, yaw, damp(r.grounded ? 16.f : 3.f, h));
+  r.yaw = lerp(r.yaw, yaw, damp(!r.grounded ? 3.f : r.drift || r.settle > 0.01f ? 10.f : 14.f, h));
 
   // ---- staying on the ground
   if (r.grounded) {
@@ -491,7 +501,7 @@ bool World::rideCamera(Obj& o, float dt) {
   }
   float dist = (rig.distance > 0 ? rig.distance : o.e.car->distance) * (view == "far" ? 1.45f : 1.f) * rig.zoom, high = (rig.height > 0 ? rig.height : 1.5f) * (view == "far" ? 1.35f : 1.f);
   Vec3 vel = phys_->velocity(o.body), go = length(vel) > 5 && r.speed > 2 ? normalize(vel) : F;
-  Vec3 aim = normalize(lerp(F, go, r.drift ? 0.62f : 0.25f));
+  Vec3 aim = normalize(lerp(F, go, 0.25f + 0.45f * r.slide));
   aim.y *= 0.65f;
   float yaw = degrees(std::atan2(-aim.x, -aim.z)), pitch = degrees(std::asin(clamp(aim.y, -0.9f, 0.9f)));
   auto wrap = [](float a) { a = std::fmod(a + 180, 360.f); return (a < 0 ? a + 360 : a) - 180; };

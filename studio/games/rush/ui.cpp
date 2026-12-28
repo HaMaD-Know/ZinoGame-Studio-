@@ -5,6 +5,13 @@ const string GOLD = "#ffb21e";
 const string PINK = "#ff2e6e";
 const string TEAL = "#1fd1c1";
 
+const vector<string> paints = {"#c3121a", "#1f5fd0", "#f4efe2", "#f2a900", "#2f9e4f", "#6fa8d6", "#15161b", "#10a7a0", "#ea2f86", "#5b2a9d", "#a8512a", "#aeb4ba"};
+const vector<float> steers = {0.7, 1, 1.4};  // how quickly the car answers: calm, normal, sharp
+
+/// Every car keeps its own paint.
+string paintKey(int car) { return car == 0 ? "paint" : "paint_" + to_string(car); }
+int paintOf(int car) { return clamp(int(load(paintKey(car), car == 1 ? 5 : 0)), 0, 11); }
+
 float W = 1280;
 int navX = 0, navY = 0;
 bool okKey = false, backKey = false;
@@ -43,7 +50,7 @@ void title(string t, float x, float y, float size, string color, string align = 
   drawStyle();
 }
 void words(string t, float x, float y, float size, string color, string align = "left", float bold = 0.35) {
-  drawStyle(0, 0.35, bold);
+  drawStyle(0, color == INK ? 0.0 : 0.35, bold);
   drawText(t, x, y, size, color, align);
   drawStyle();
 }

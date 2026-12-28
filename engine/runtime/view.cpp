@@ -338,7 +338,7 @@ void View::model(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
     float low = md->wheels.at[0].y;
     for (int k = 0; k < 4; k++) {
       Vec3 c = md->wheels.at[k];
-      float turn = k < 2 ? clamp(-ride->steer * 24 - float(ride->drift) * 0.f + (ride->drift ? float(ride->drift) * 26 : 0.f), -32.f, 32.f) : 0;
+      float turn = k < 2 ? clamp(-ride->steer * 24 + float(ride->drift) * 26 * ride->slide, -32.f, 32.f) : 0;
       roll[k] = m * Mat4::translate(c + Vec3(0, -ride->travel[k] / std::max(0.01f, s.y), 0)) * Mat4::rotate(Quat::euler({0, turn, 0}) * Quat::axisAngle({1, 0, 0}, ride->spin[k])) * Mat4::translate(-c) * md->fit;
     }
     base = m * Mat4::translate({0, low + ride->bob / std::max(0.01f, s.y), 0}) * Mat4::rotate(Quat::euler({ride->pitch, 0, ride->roll})) * Mat4::translate({0, -low, 0}) * md->fit;
@@ -602,7 +602,7 @@ void View::car(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
     }
     if (o.ride) {
       const Ride& r = *o.ride;
-      float turn = i < 2 ? clamp(-r.steer * 24 + float(r.drift) * 26, -32.f, 32.f) : 0;
+      float turn = i < 2 ? clamp(-r.steer * 24 + float(r.drift) * 26 * r.slide, -32.f, 32.f) : 0;
       w = m * T(x * 0.875f, -0.36f - r.travel[i] / sx, i < 2 ? -1.31f : 1.31f) * Mat4::rotate(Quat::euler({0, turn, 0}) * Quat::axisAngle({1, 0, 0}, r.spin[i]));
       old = delta * w;
     }

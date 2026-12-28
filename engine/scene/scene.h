@@ -24,7 +24,7 @@ struct CarCfg {
   float power = 650, grip = 1.6f, steer = 32, distance = 7;
   bool drivable = true;
   std::string style = "real";           // real: full wheel physics; arcade: drifts, boosts and always lands on its wheels
-  float topSpeed = 150, accel = 11, drift = 1;  // arcade: km/h, metres per second per second, how fast a drift charges
+  float topSpeed = 150, accel = 11, drift = 1, steering = 1;  // arcade: km/h, metres per second per second, how fast a drift charges, how quickly it answers the wheel
   float pilot = 0, lane = 0;            // arcade: above 0 the computer drives along the road, 1 = very well; its favourite side, -1..1
 };
 /// Keeps an object at a place along the scene's road.

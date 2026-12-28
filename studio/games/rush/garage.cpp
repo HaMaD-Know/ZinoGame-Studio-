@@ -1,16 +1,45 @@
 // 800 Rush: the garage. Choose a race, paint the car, make it faster.
 int screen = 0;  // 0 home, 1 choose a track, 2 paint and tune
 int mode = 0;    // 0 race, 1 championship, 2 time trial
-int track = 0, level = 1, cash = 0, paint = 0;
+int track = 0, level = 1, cash = 0, kind = 0, paint = 0, steer = 1;
 float shown = 0, turnSpeed = 14, camSide = 0, fade = 1, shake = 0;
 string leaving = "";
 Object car;
-vector<string> paintNames = {"Cherry red", "Marina blue", "Malai white", "Marigold", "Parrot green", "Kala black", "Teal", "Rani pink", "Jamun purple", "Copper"};
-vector<string> paints = {"#c3121a", "#1f5fd0", "#f4efe2", "#f2a900", "#2f9e4f", "#15161b", "#10a7a0", "#ea2f86", "#5b2a9d", "#a8512a"};
-vector<int> paintCost = {0, 0, 0, 0, 500, 800, 800, 1200, 1200, 2000};
+vector<string> paintNames = {"Cherry red", "Marina blue", "Malai white", "Marigold", "Parrot green", "Sky blue", "Kala black", "Teal", "Rani pink", "Jamun purple", "Copper", "Silver"};
+vector<int> paintCost = {0, 0, 0, 0, 500, 0, 800, 800, 1200, 1200, 2000, 800};
 vector<int> tuneCost = {500, 900, 1500, 2300, 3400};
 vector<string> tuneNames = {"Engine", "Tyres", "Nitro"};
+vector<string> steerNames = {"Calm", "Normal", "Sharp"};
+vector<string> carTips = {"Light. Slides fill the boost sooner", "Faster, and holds the road better"};
 vector<string> levels = {"Sunday drive", "Rush hour", "Full throttle"};
+
+void moveInPaints() {  // before Sky blue and Silver came, the bought paints had other numbers
+  if (load("paints") > 0.5) return;
+  save("paints", 1);
+  vector<int> old = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  for (int i = 5; i < 10; i++) old[i] = int(load("paint" + to_string(i)));
+  save("paint5", 0);
+  for (int i = 5; i < 10; i++) save("paint" + to_string(i + 1), old[i]);
+  if (load("paint") >= 5) save("paint", load("paint") + 1);
+}
+
+void showCar() {
+  paint = paintOf(kind);
+  car.setSize(carLength(kind));
+  car.setShape(carShape(kind));
+  car.setColor(paints[paint]);
+  vec3 p = car.position();
+  car.setPosition(vec3(p.x, 0.08 + carRide(kind), p.z));
+}
+
+void takeCar(int to) {
+  if (to == kind) return;
+  kind = to;
+  save("car", kind);
+  showCar();
+  playSound("whoosh", 0.7, 1.2);
+  burst("sparkle", car.position() + vec3(0, 1, 0), 2);
+}
 
 void start() {
   car = find("Car");
@@ -19,8 +48,10 @@ void start() {
   track = int(load("track", 0));
   level = int(load("level", 1));
   cash = int(load("cash", 500));
-  paint = int(load("paint", 0));
-  car.setColor(paints[paint]);
+  steer = clamp(int(load("steer", 1)), 0, 2);
+  moveInPaints();
+  kind = clamp(int(load("car", 0)), 0, 1);
+  showCar();
   if (load("mute") < 0.5) playMusic("garage", 0.5);
   if (mode == 1 && load("stage") >= 3) { save("stage", 0); save("mode", 0); mode = 0; }
 }
@@ -53,7 +84,7 @@ void home() {
   drawBox(x + 262, 66, 8, 166 * s, PINK, 3);
   drawStyle();
   vector<string> names = {"Race", "Championship", "Time trial", "Garage"};
-  vector<string> tips = {"Seven rivals, one little car", "Three tracks, one cup", "You against the clock and your own ghost", "New paint, more power"};
+  vector<string> tips = {"Seven rivals, two little legends", "Three tracks, one cup", "You against the clock and your own ghost", "Choose your car, paint it, make it faster"};
   for (int i = 0; i < 4; i++) {
     float slide = max(0.0, 1 - shown * 3 + i * 0.25);
     if (button(i, names[i], x - 420 * slide * slide, y + 24 + i * 76, 360, 62, 34)) {
@@ -63,6 +94,14 @@ void home() {
     }
   }
   words(tips[clamp(pick, 0, 3)], x + 8, y + 24 + 4 * 76 + 26, 22, CREAM);
+  // the car, with arrows to change it
+  float mid = max(W * 0.70, 640.0), cw = min(400.0, (W - mid) * 2 - 40);
+  panel(mid - cw / 2, 588, cw, 92);
+  title(carName(kind), mid, 630, 32, GOLD, "center");
+  words(carTips[kind], mid, 660, 18, CREAM, "center");
+  title("<", mid - cw / 2 + 30, 646, 40, CREAM, "center");
+  title(">", mid + cw / 2 - 30, 646, 40, CREAM, "center");
+  if (navX != 0 || tapped(mid - cw / 2, 588, cw, 92)) takeCar(1 - kind);
   bool mute = load("mute") > 0.5;
   string m = mute ? "Music off" : "Music on";
   float bw = textWidth(m, 20) + 40;
@@ -133,54 +172,84 @@ void tune() {
   float x = 66;
   title("Garage", x, 92, 54, CREAM);
   title(money(cash), W - 60, 84, 40, GOLD, "right");
-  words("Paint", x + 4, 146, 22, CREAM);
-  int count = paints.size(), total = count + 3;
-  if (pick < total) {
-    if (pick < count) {
-      if (navX != 0) pick = clamp(pick + navX, 0, count - 1);
-      if (navY > 0) pick = pick < 5 ? pick + 5 : count;
-      else if (navY < 0 && pick >= 5) pick -= 5;
-    } else {
-      if (navY > 0) pick = min(pick + 1, total - 1);
-      else if (navY < 0) pick = pick == count ? 5 : pick - 1;
-    }
+  // what can be picked: 2 cars, 12 paints in two rows, 3 tunings, the steering
+  int count = paints.size(), firstTune = 2 + count, total = firstTune + 4;
+  if (pick < 2) {
+    if (navX != 0) pick = clamp(pick + navX, 0, 1);
+    if (navY > 0) pick = 2 + pick * 3;
+  } else if (pick < firstTune) {
+    int i = pick - 2;
+    if (navX != 0) pick = 2 + clamp(i + navX, 0, count - 1);
+    else if (navY > 0) pick = i < 6 ? pick + 6 : firstTune;
+    else if (navY < 0) pick = i >= 6 ? pick - 6 : i < 3 ? 0 : 1;
+  } else if (pick < total) {
+    if (navY > 0) pick = min(pick + 1, total - 1);
+    else if (navY < 0) pick = pick == firstTune ? 8 : pick - 1;
   }
   bool press = okKey;
   okKey = false;
-  for (int i = 0; i < count; i++) {
-    float px = x + 38 + (i % 5) * 82, py = 200 + (i / 5) * 84;
-    bool have = paintCost[i] == 0 || load("paint" + to_string(i)) > 0.5;
-    if (tapped(px - 40, py - 40, 80, 80)) { pick = i; press = true; }
-    if (pick == i) drawRing(px, py, 36, 4, CREAM);
-    drawStyle(0, 0.5);
-    drawBox(px - 28, py - 28, 56, 56, paints[i], 28);
+  for (int i = 0; i < 2; i++) {
+    float px = x + i * 212;
+    if (tapped(px, 112, 204, 50)) { pick = i; press = true; }
+    drawStyle(0.2);
+    if (pick == i) drawBox(px - 3, 109, 210, 56, CREAM, 8);
+    drawBox(px, 112, 204, 50, kind == i ? TEAL : "#120b1cf0", 6);
     drawStyle();
-    if (paint == i) drawRing(px, py, 14, 6, i == 2 ? INK : CREAM);
-    if (!have) { drawBox(px - 30, py + 12, 60, 22, "#120b1ce0", 8); words(to_string(paintCost[i]), px, py + 29, 16, GOLD, "center"); }
-    if (pick == i && press) {
+    words(carName(i), px + 102, 145, 23, kind == i ? INK : CREAM, "center", 0.6);
+    if (pick == i && press) { press = false; takeCar(i); }
+  }
+  words("Paint", x + 4, 194, 22, CREAM);
+  for (int i = 0; i < count; i++) {
+    float px = x + 32 + (i % 6) * 70, py = 234 + (i / 6) * 70;
+    bool have = paintCost[i] == 0 || load("paint" + to_string(i)) > 0.5;
+    if (tapped(px - 34, py - 34, 68, 68)) { pick = 2 + i; press = true; }
+    bool on = pick == 2 + i;
+    if (on) drawRing(px, py, 32, 4, CREAM);
+    drawStyle(0, 0.5);
+    drawBox(px - 25, py - 25, 50, 50, paints[i], 25);
+    drawStyle();
+    if (paint == i) drawRing(px, py, 13, 6, i == 2 || i == 11 ? INK : CREAM);
+    if (!have) { drawBox(px - 28, py + 10, 56, 21, "#120b1ce0", 8); words(to_string(paintCost[i]), px, py + 26, 15, GOLD, "center"); }
+    if (on && press) {
       press = false;
       if (!have && cash >= paintCost[i]) { cash -= paintCost[i]; save("cash", cash); save("paint" + to_string(i), 1); have = true; playSound("coin"); }
-      if (have) { paint = i; save("paint", i); playSound("whoosh", 0.7, 1.4); burst("sparkle", car.position() + vec3(0, 1, 0), 2); }
+      if (have) { paint = i; save(paintKey(kind), i); playSound("whoosh", 0.7, 1.4); burst("sparkle", car.position() + vec3(0, 1, 0), 2); }
       else { shake = 0.4; playSound("hurt", 0.4); }
     }
   }
-  car.setColor(paints[pick < count ? pick : paint]);
-  if (pick < count) words(paintNames[pick], x + 90, 146, 22, GOLD);
+  bool overPaint = pick >= 2 && pick < firstTune;
+  car.setColor(paints[overPaint ? pick - 2 : paint]);
+  if (overPaint) words(paintNames[pick - 2], x + 84, 194, 22, GOLD);
   for (int i = 0; i < 3; i++) {
-    float y = 366 + i * 74;
-    int have = int(load("tune" + to_string(i))), id = count + i;
-    if (tapped(x, y, 416, 62)) { pick = id; press = true; }
+    float y = 348 + i * 62;
+    int have = int(load("tune" + to_string(i))), id = firstTune + i;
+    if (tapped(x, y, 416, 54)) { pick = id; press = true; }
     bool on = pick == id;
-    panel(x, y, 416, 62, on ? "#3a1a4ae6" : "#120b1cc8");
-    title(tuneNames[i], x + 22, y + 40, 27, CREAM);
-    for (int k = 0; k < 5; k++) { drawStyle(0.2); drawBox(x + 142 + k * 28, y + 20, 22, 22, k < have ? GOLD : "#ffffff30", 3); drawStyle(); }
-    if (have < 5) words(money(tuneCost[have]), x + 400, y + 39, 20, cash >= tuneCost[have] ? TEAL : "#a89bb0", "right"); else words("Full", x + 400, y + 39, 20, TEAL, "right");
+    panel(x, y, 416, 54, on ? "#3a1a4ae6" : "#120b1cc8");
+    title(tuneNames[i], x + 22, y + 36, 26, CREAM);
+    for (int k = 0; k < 5; k++) { drawStyle(0.2); drawBox(x + 142 + k * 28, y + 16, 22, 22, k < have ? GOLD : "#ffffff30", 3); drawStyle(); }
+    if (have < 5) words(money(tuneCost[have]), x + 400, y + 35, 20, cash >= tuneCost[have] ? TEAL : "#a89bb0", "right"); else words("Full", x + 400, y + 35, 20, TEAL, "right");
     if (on && press) {
       press = false;
       if (have < 5 && cash >= tuneCost[have]) { cash -= tuneCost[have]; save("cash", cash); save("tune" + to_string(i), have + 1); playSound("powerup"); burst("sparks", car.position() + vec3(0, 0.6, 0), 2); }
       else { shake = 0.4; playSound("hurt", 0.4); }
     }
   }
+  // how the car answers the wheel
+  float sy = 534;
+  bool onSteer = pick == total - 1;
+  panel(x, sy, 416, 54, onSteer ? "#3a1a4ae6" : "#120b1cc8");
+  title("Steering", x + 22, sy + 36, 26, CREAM);
+  int to = onSteer && navX != 0 ? clamp(steer + navX, 0, 2) : onSteer && press ? (steer + 1) % 3 : steer;
+  for (int i = 0; i < 3; i++) {
+    float px = x + 142 + i * 90;
+    if (tapped(px, sy, 86, 54)) { pick = total - 1; to = i; }
+    drawStyle(0.2);
+    drawBox(px, sy + 9, 86, 36, steer == i ? TEAL : "#ffffff20", 5);
+    drawStyle();
+    words(steerNames[i], px + 43, sy + 34, 18, steer == i ? INK : CREAM, "center", 0.5);
+  }
+  if (to != steer) { steer = to; save("steer", steer); playSound("click", 0.6, 1.2); }
   if (shake > 0) title("Win races to earn more", W - 60, 124, 22, PINK, "right");
   int keep = pick;
   pick = 200;

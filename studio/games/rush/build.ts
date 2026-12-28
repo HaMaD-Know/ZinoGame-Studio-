@@ -20,11 +20,14 @@ function outline(t: (typeof TRACKS)[number]) {
 const pickOne = (name: string, type: string, values: string[]) => `${type} ${name}(int i) { ${values.slice(0, -1).map((v, i) => `if (i == ${i}) return ${v};`).join(' ')} return ${values[values.length - 1]}; }\n`
 const quote = (list: string[]) => list.map((s) => JSON.stringify(s))
 const facts = () => '\n// ---- the tracks\n' + pickOne('trackId', 'string', quote(TRACKS.map((t) => t.id))) + pickOne('trackName', 'string', quote(TRACKS.map((t) => t.name))) + pickOne('trackBlurb', 'string', quote(TRACKS.map((t) => t.blurb)))
+const cars = () => '\n// ---- the cars\n' + pickOne('carName', 'string', quote(CARS.map((c) => c.name))) + pickOne('carShape', 'string', quote(CARS.map((c) => 'model:' + c.id))) + pickOne('carLength', 'float', CARS.map((c) => String(c.life))) + pickOne('carRide', 'float', CARS.map((c) => String(c.ride)))
 const maps = () => pickOne('trackSky', 'string', quote(TRACKS.map((t) => t.card[0]))) + pickOne('trackLand', 'string', quote(TRACKS.map((t) => t.card[1]))) + pickOne('trackLine', 'vector<vec3>', TRACKS.map((t) => `{${outline(t).map(([x, y]) => `vec3(${x}, ${y}, 0)`).join(', ')}}`))
-const cpp = (file: string) => '#include "zino.h"\n' + read('ui') + facts() + (file === 'garage' ? maps() : '') + '\n' + read(file)
-const LIFE = 3.39, RIDE = 0.72  // the model is one unit long; its middle is this far above the ground
-const PAINTS = ['#1f5fd0', '#f2f0e8', '#e8b21e', '#2f9e57', '#8a2be2', '#ef6c1a', '#17b3b8']
-const car = (color: string, more: object) => ({ shape: 'model:maruti', scale: [LIFE, LIFE, LIFE] as V3, mat: { color }, ...more })
+const cpp = (file: string) => '#include "zino.h"\n' + read('ui') + facts() + cars() + (file === 'garage' ? maps() : '') + '\n' + read(file)
+// a model is one unit long: how long the real car is, and how far its middle is above the ground
+const CARS = [{ id: 'maruti', name: 'Maruti 800', file: 'maruti-800', life: 3.39, ride: 0.72 }, { id: 'alto', name: 'Maruti Alto', file: 'maruti-alto', life: 3.48, ride: 0.745 }]
+const RIDE = CARS[0].ride
+const PAINTS = ['#1f5fd0', '#f2f0e8', '#e8b21e', '#2f9e57', '#8a2be2', '#ef6c1a', '#6fa8d6']
+const car = (color: string, more: object, c = CARS[0]) => ({ shape: 'model:' + c.id, scale: [c.life, c.life, c.life] as V3, mat: { color }, ...more })
 
 export function rush(): Project {
   const scripts: Script[] = []
@@ -40,7 +43,7 @@ export function rush(): Project {
     // the grid: eight cars in two staggered columns, the player at the back
     for (let i = 0; i < 8; i++) {
       const back = 5.6 + i * 4, side = (i % 2 ? 1 : -1) * (t.road.width as number) * 0.22, me = i === 7
-      add(me ? 'Player' : `Rival ${i + 1}`, car(me ? '#c3121a' : PAINTS[i], { tag: me ? 'me' : 'rival', car: { style: 'arcade', drivable: me, topSpeed: 158, accel: 11.5, ...(demo && { pilot: me ? 1 : 0.95 - i * 0.05 }) }, onRoad: { distance: start - back, side, height: RIDE, tilt: true } }))
+      add(me ? 'Player' : `Rival ${i + 1}`, car(me ? '#c3121a' : PAINTS[i], { tag: me ? 'me' : 'rival', car: { style: 'arcade', drivable: me, topSpeed: 158, accel: 11.5, ...(demo && { pilot: me ? 1 : 0.95 - i * 0.05 }) }, onRoad: { distance: start - back, side, height: CARS[me ? 0 : i % 2].ride, tilt: true } }, CARS[me ? 0 : i % 2]))
     }
     t.objects(add)
     add('Ghost', { ...car('#bfe9ff', { visible: false, shadow: false }) }, [0, -50, 0])
@@ -51,7 +54,7 @@ export function rush(): Project {
     return { id: t.id, name: t.name, env: t.env, objects }
   })
   if (!demo) scenes.unshift(garage())
-  return { name: '800 Rush', startScene: demo || 'menu', scenes, scripts, assets: [{ id: 'maruti', name: 'Maruti 800', type: 'model', data: 'data:model/gltf-binary;base64,' + readFileSync(join(here, '../assets/maruti-800.glb')).toString('base64') }], shaders: [], settings: { orientation: 'landscape' } } as Project
+  return { name: '800 Rush', startScene: demo || 'menu', scenes, scripts, assets: CARS.map((c) => ({ id: c.id, name: c.name, type: 'model', data: 'data:model/gltf-binary;base64,' + readFileSync(join(here, `../assets/${c.file}.glb`)).toString('base64') })), shaders: [], settings: { orientation: 'landscape' } } as Project
 }
 
 /** The garage, where everything starts. */

@@ -37,7 +37,6 @@ vector<int> prize = {1500, 1100, 850, 650, 500, 400, 300, 200};
 vector<int> cupPoints = {10, 8, 6, 5, 4, 3, 2, 1};
 vector<string> suffix = {"st", "nd", "rd", "th", "th", "th", "th", "th"};
 vector<string> songs = {"bhangra", "desert", "neon"};
-vector<string> paints = {"#c3121a", "#1f5fd0", "#f4efe2", "#f2a900", "#2f9e4f", "#15161b", "#10a7a0", "#ea2f86", "#5b2a9d", "#a8512a"};
 
 void note(string text, string color) {
   for (int i = 0; i < notes.size(); i++) if (notes[i].text == text && notes[i].age < 1.4) { notes[i].age = 0.15; return; }
@@ -65,7 +64,7 @@ void start_race() {
   record = load("lap_" + id);
   bestLap = record;
   vector<string> names = {"Bunty", "Guddu", "Pinky", "Rocky", "Chintu", "Sweety", "Lucky"};
-  int paint = int(load("paint", 0)), motor = int(load("tune0")), tyres = int(load("tune1")), tank = int(load("tune2"));
+  int kind = int(load("car", 0)), paint = paintOf(kind), motor = int(load("tune0")), tyres = int(load("tune1")), tank = int(load("tune2"));
   power = 0.4 + tank * 0.1;
   for (int i = 0; i < 8; i++) {
     Racer r;
@@ -74,12 +73,17 @@ void start_race() {
     if (i == me) {
       r.name = "You";
       r.color = paints[paint];
-      r.car.setCar(158 + motor * 4, 11.5 + motor * 0.6, 1.6 + tyres * 0.07);
+      r.car.setSize(carLength(kind));
+      r.car.setShape(carShape(kind));
+      // the 800 is light and loves to slide, the Alto is faster and holds the road better
+      if (kind == 0) { r.car.setCar(158 + motor * 4, 11.8 + motor * 0.6, 1.6 + tyres * 0.07); r.car.setCarStyle("drift", 1.2); }
+      else r.car.setCar(163 + motor * 4, 11 + motor * 0.6, 1.66 + tyres * 0.07);
+      r.car.setCarStyle("steering", steers[clamp(int(load("steer", 1)), 0, 2)]);
       r.car.setNitro(power);
     } else {
       r.name = names[i];
-      int c = (i * 3 + 1 + track) % 10;
-      if (c == paint) c = (c + 5) % 10;
+      int c = (i * 5 + 1 + track) % 12;
+      if (c == paint) c = (36 + track) % 12;
       r.color = paints[c];
       r.skill = 0.66 + level * 0.15 + (3 - i) * 0.015;
       r.car.setCar(148 + level * 9, 10.6 + level * 0.9, 1.6);
@@ -99,6 +103,9 @@ void start_race() {
     racers[0].dist = around(racers[0].last - startAt);
   } else racers[me].points = int(load("cup" + to_string(me)));
   ghost = find("Ghost");
+  int driven = int(load("ghost_" + id + "_car"));
+  ghost.setSize(carLength(driven));
+  ghost.setShape(carShape(driven));
   ghost.hide();
   int n = int(load("ghost_" + id + "_n"));
   if (mode == 2) for (int i = 0; i < n; i++) best.push_back(load("ghost_" + id + "_" + to_string(i)));
@@ -129,6 +136,10 @@ void places() {
 
 void keepGhost() {
   string id = "ghost_" + trackId(track) + "_";
+  int kind = int(load("car", 0));
+  save(id + "car", kind);
+  ghost.setSize(carLength(kind));
+  ghost.setShape(carShape(kind));
   best.clear();
   for (int i = 0; i < trail.size(); i++) best.push_back(trail[i]);
   for (int i = 0; i < best.size(); i++) { save(id + to_string(i), best[i]); if (i % 40 == 39) nextFrame(); }
