@@ -395,6 +395,7 @@ parts.challenge = async (p, t, browser) => {
   a.on('pageerror', (e) => t('no script errors for the admin', false, e.stack))
   await p.goto('about:blank')
   await a.goto(page.url + '#admin')
+  await a.locator('#zino-key').waitFor({ timeout: 60000 })
   await a.locator('#zino-key').fill('nope'); await a.keyboard.press('Enter')
   await a.getByText('This is not the right key').waitFor()
   await a.locator('#zino-key').fill('a good long key'); await a.keyboard.press('Enter')
