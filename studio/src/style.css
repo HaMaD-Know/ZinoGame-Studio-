@@ -246,3 +246,4 @@ dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 
   .file > header button { font-size: 0; gap: 0; } .file > header .link { font-size: inherit; }
 }
 @media (prefers-reduced-motion: no-preference) { .toast, .menu [role=menu] { animation: up 0.14s ease-out; } @keyframes up { from { opacity: 0; transform: translateY(6px); } } }
+.blocklyToolboxDelete, .blocklyToolboxDelete .blocklyToolboxCategoryLabel { cursor: grabbing !important; }

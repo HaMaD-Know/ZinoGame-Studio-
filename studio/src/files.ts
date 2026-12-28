@@ -18,7 +18,7 @@ export async function importFiles(files: File[]) {
   for (const f of files) {
     const ext = f.name.split('.').pop()!.toLowerCase(), name = f.name.replace(/\.[^.]+$/, ''), id = uid()
     try {
-      if (ext === 'zino') { openProject(checkProject(JSON.parse(await f.text()))); return }
+      if (ext === 'zino' || ext === 'json') { openProject(checkProject(JSON.parse(await f.text()))); return }
       if (ext === 'glb') {
         host!.addAsset(id, 'model', new Uint8Array(await f.arrayBuffer()))
         const m = host!.command<{ size?: [number, number, number]; anims?: string[] }>('model', { id })
@@ -41,13 +41,16 @@ export function checkProject(p: Partial<Project>): Project {
 }
 
 interface Claude { use(name: string): Promise<{ save(o: { filename: string; data: Blob }): Promise<unknown> } | null> }
+const claude = (globalThis as { claude?: Claude }).claude
+const saver = claude?.use('downloads').catch(() => null)  // asked for early, because the answer can take a moment
 /** Inside Claude, files are saved through the page's own download service; elsewhere with an ordinary link. */
 export async function download(filename: string, data: Blob) {
-  const claude = (window as unknown as { claude?: Claude }).claude
-  if (claude) {
-    const d = await Promise.race([claude.use('downloads'), new Promise<null>((r) => setTimeout(() => r(null), 5000))])
+  if (saver) {
+    const d = await Promise.race([saver, new Promise<null>((r) => setTimeout(() => r(null), 5000))])
     if (!d) return toast('Downloads are not available in this view')
-    try { await d.save({ filename, data }) } catch { toast('The file was not saved') }
+    // Claude only saves well-known kinds of file, and a project is JSON inside
+    try { await d.save({ filename: filename.replace(/\.zino$/, '.zino.json'), data }) }
+    catch (e) { if ((e as { code?: string }).code !== 'declined') toast('The file could not be saved') }
     return
   }
   const a = document.createElement('a')
@@ -67,7 +70,7 @@ export async function exportWeb() {
   try {
     const [js, wasm, player, page] = await Promise.all([get('engine/zino.js'), get('engine/zino.wasm'), get('player/player.js'), get('player/index.html')])
     const html = new TextDecoder().decode(page).replaceAll('%NAME%', p.name.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`))
-    const zip = zipSync({ 'index.html': strToU8(html), 'player.js': player, 'engine/zino.js': js, 'engine/zino.wasm': wasm, 'game.zino': strToU8(JSON.stringify({ ...p, scripts: p.scripts.map(({ blocks: _, ...s }) => s) })) }, { level: 6 })
+    const zip = zipSync({ 'index.html': strToU8(html), 'player.js': player, 'engine/zino.js': js, 'engine/zino.wasm': wasm, 'game.json': strToU8(JSON.stringify({ ...p, scripts: p.scripts.map(({ blocks: _, ...s }) => s) })) }, { level: 6 })
     await download(fileName(p) + '.zip', new Blob([zip as BlobPart], { type: 'application/zip' }))
   } catch { toast('The engine files could not be loaded. Try again.') }
 }

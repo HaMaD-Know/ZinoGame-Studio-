@@ -102,7 +102,7 @@ const parts = {
     await p.locator('.menu > button').click()
     const [file] = await Promise.all([p.waitForEvent('download'), p.locator('[role=menu] button', { hasText: 'website' }).click()])
     const zip = unzipSync(readFileSync(await file.path()))
-    t('the zip holds page, engine and game', ['index.html', 'game.zino', 'engine/zino.wasm', 'engine/zino.js'].every((f) => zip[f]), Object.keys(zip))
+    t('the zip holds page, engine and game', ['index.html', 'game.json', 'engine/zino.wasm', 'engine/zino.js'].every((f) => zip[f]), Object.keys(zip))
     const site = await serve((f) => zip[f] && Buffer.from(zip[f])), q = await browser.newPage({ viewport: { width: 480, height: 300 } }), errors = []
     q.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
     q.on('pageerror', (e) => errors.push(e.message))

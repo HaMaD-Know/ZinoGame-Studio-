@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "player": "vite build --mode player && mkdir -p public/games && cp ../games/*.zino ../games/*.jpg public/games/",
+    "player": "vite build --mode player && mkdir -p public/games && cp ../games/*.jpg public/games/ && for f in ../games/*.zino; do cp $f public/games/$(basename $f .zino).json; done",
     "dev": "npm run player && vite",
     "build": "tsc --noEmit && npm run player && vite build",
     "preview": "vite preview",

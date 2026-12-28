@@ -87,7 +87,7 @@ export function Add() {
           <button onClick={() => file.current!.click()}><Icon name="import" size={26} /><span>Import…</span></button>
         </div>
         <p className="hint">Import 3D models (.glb), pictures and sounds. Pictures appear under Look, sounds in every sound list.</p>
-        <input ref={file} id="import-files" type="file" multiple hidden accept=".glb,.png,.jpg,.jpeg,.webp,.mp3,.wav,.ogg,.m4a,.zino" onChange={(e) => { void importFiles([...e.target.files!]); e.target.value = '' }} />
+        <input ref={file} id="import-files" type="file" multiple hidden accept=".glb,.png,.jpg,.jpeg,.webp,.mp3,.wav,.ogg,.m4a,.zino,.json" onChange={(e) => { void importFiles([...e.target.files!]); e.target.value = '' }} />
       </div>
     </section>
   )

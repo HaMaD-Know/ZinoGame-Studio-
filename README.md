@@ -19,7 +19,7 @@ These four games come with the Studio. Every picture is the engine's own output.
 
 **C++.** Scripts are C++ with 165 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
 
-**Studio.** Place, move, turn, size and sculpt objects, import models (`.glb`), pictures and sounds, undo anything, and play inside the editor. It works with a mouse, on a tablet and on a phone. Games save in the browser, export as one `.zino` file, or export as a small website you can put on any host.
+**Studio.** Place, move, turn, size and sculpt objects, import models (`.glb`), pictures and sounds, undo anything, and play inside the editor. It works with a mouse, on a tablet and on a phone. Games save in the browser, save as one `.zino` file, or export as a small website you can put on any host.
 
 ## Start the Studio
 

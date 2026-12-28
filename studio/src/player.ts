@@ -1,11 +1,11 @@
-/** The page around an exported game: loads game.zino and plays it. Built into player/player.js. */
+/** The page around an exported game: loads game.json and plays it. Built into player/player.js. */
 import { dataBytes, guessQuality, Host } from './host'
 import type { Project } from './types'
 
 const say = (t: string) => { document.getElementById('state')!.textContent = t }
 async function main() {
   const canvas = document.querySelector('canvas')!, start = document.getElementById('start') as HTMLButtonElement
-  const game: Project = await (await fetch('game.zino')).json()
+  const game: Project = await (await fetch('game.json')).json()
   say('Starting the engine…')
   const h = await Host.create(canvas, guessQuality())
   const key = 'zino.game.' + game.name
