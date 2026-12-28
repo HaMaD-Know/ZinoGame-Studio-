@@ -284,7 +284,7 @@ void Editor::view(const std::string& side) {
   pitchT_ = side == "top" ? -89.f : side == "home" ? -26.f : 0.f;
   if (side == "home") {  // look at the player, or at the middle of the scene
     Obj* hero = nullptr;
-    for (auto& o : w_.objects()) if (o->e.player && !hero) hero = o.get();
+    for (auto& o : w_.objects()) if (!hero && (o->e.player || (o->e.car && o->e.car->drivable))) hero = o.get();
     targetT_ = hero ? w_.worldTrs(*hero).p + Vec3(0, 1, 0) : Vec3(0, 1, 0);
     distT_ = 15;
   }
