@@ -30,7 +30,9 @@ void main() {
 #include "lighting.glsl"
 out vec4 oColor;
 uniform sampler2D uSceneColor, uSceneDepth;
-uniform sampler2DArray uMatB;
+#ifdef RAYS
+#include "rays.glsl"
+#endif
 vec2 slope(vec2 xz, vec2 d, float len, float amp, float t) {
   float k = 2.0 * PI / len;
   return d * k * amp * cos(k * dot(d, xz) - sqrt(9.8 * k) * t);
@@ -87,6 +89,13 @@ void main() {
     if (sd < 1.0 && diff > 0.0 && diff < st * 2.5 + 0.4) { hit = 1.0; break; }
     len += st; st *= 1.13;
   }
+#ifdef RAYS
+  RayHit rh;
+  if (!under && rayTrace(ro, rd, 500.0, RAY_NEAREST, rh)) {
+    Surf rs = raySurface(rh, ro, rd);
+    refl = min(rs.emissive + rayDirect(rs, -rd, vec4(ign(gl_FragCoord.xy + 3.0)), 0.0, false) + rs.albedo * skyLight(rs) * 0.7 * uGround.w, vec3(40.0));
+  }
+#endif
   if (hit > 0.0) { vec2 e = smoothstep(vec2(0.0), vec2(0.12), huv) * smoothstep(vec2(0.0), vec2(0.12), 1.0 - huv); refl = mix(refl, textureLod(uSceneColor, huv, 0.0).rgb, e.x * e.y); }
 #endif
   float nv = saturate(dot(N, V)), F = under ? mix(0.02, 1.0, smoothstep(0.75, 0.6, nv)) : 0.02 + 0.98 * pow(1.0 - nv, 5.0);

@@ -24,6 +24,7 @@ struct Material {
   Vec4 user;         ///< free parameters for custom shaders
   int shader = -1;   ///< from Renderer::customShader
   int textures = -1; ///< from Renderer::textureSet
+  Vec3 average{1, 1, 1};  ///< mean colour of the base texture, for traced rays
   bool transparent() const { return opacity < 0.995f || glass; }
 };
 /// Names accepted by materials ("brick", "wood", ...). Index = baked layer.
@@ -79,12 +80,14 @@ struct Environment {
   float softness = 0.6f, dof = 0, focus = 10, motionBlur = 0;
   int tone = 0;
   float shadowDistance = 110;
+  float rays = 0;          ///< ray tracing: traced reflections and bounced light
 };
 
 struct Quality {
   int level = 2;  ///< 0 low, 1 medium, 2 high, 3 ultra
   float scale = 1;
   int shadowSize = 2048, cascades = 4, shadowTaps = 10, gtaoSlices = 2, gtaoSteps = 5, fogSteps = 20, ssrSteps = 36, bakeSize = 1024, cloudSize = 1024, localSize = 512, localLayers = 8;
+  int rays = 1;   ///< ray tracing when the scene asks for it: 0 never, 1 yes, 2 with shadows of lamps in what rays hit
   bool soft = true, contact = true, ssr = true, volumetric = true, localFog = true, waterSSR = true;
   static Quality preset(int level);
 };
@@ -113,7 +116,7 @@ struct FrameInput {
   void clear() { draws.clear(); lights.clear(); water.clear(); grass.clear(); particles.clear(); joints.clear(); lines.clear(); tris.clear(); ui.clear(); cameraCut = false; gridStep = 0; }
 };
 
-struct FrameStats { int draws = 0, instances = 0, triangles = 0, lights = 0; };
+struct FrameStats { int draws = 0, instances = 0, triangles = 0, lights = 0, rayTriangles = 0; };
 
 class Font;
 
@@ -130,6 +133,10 @@ class Renderer {
   int height() const;
   void render(FrameInput& in);
   FrameStats stats() const;
+  /// Photo mode: every frame adds one path-traced sample per pixel for as long as nothing moves.
+  void setPhoto(bool on);
+  void restartPhoto();
+  int photoSamples() const;
 
   int addMesh(MeshData m);     ///< keeps the CPU copy for picking and collision
   int meshByName(const std::string& name);

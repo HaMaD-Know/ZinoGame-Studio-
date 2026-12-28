@@ -99,10 +99,12 @@ vec3 envSpecular(Surf s, vec3 V, vec3 radiance) {
   return radiance * fss * (1.0 + ems * (f0 + (1.0 - f0) / 21.0));
 }
 vec3 envRadiance(vec3 R, float rough) { return textureLod(uEnv, R, sqrt(rough) * 1.1 * 5.0).rgb; }
-vec3 ambientLight(Surf s, vec3 V, float ao, vec3 radiance) {
+vec3 skyLight(Surf s) {
   vec3 irr = textureLod(uIrr, s.N, 0.0).rgb;
+  return s.model == MODEL_FOLIAGE ? mix(irr, textureLod(uIrr, -s.N, 0.0).rgb, 0.35) : irr;
+}
+vec3 ambientLight(Surf s, vec3 V, float ao, vec3 radiance, vec3 irr, vec3 coat) {
   vec3 kd = s.albedo * (1.0 - s.metallic);
-  if (s.model == MODEL_FOLIAGE) irr = mix(irr, textureLod(uIrr, -s.N, 0.0).rgb, 0.35);
   vec3 multi = max(vec3(ao), ((ao * (2.0404 * s.albedo - 0.3324) + (-4.7951 * s.albedo + 0.6417)) * ao + (2.7552 * s.albedo + 0.6903)) * ao);
   float nv = saturate(dot(s.N, V));
   float so = saturate(pow(nv + ao, exp2(-16.0 * s.rough - 1.0)) - 1.0 + ao);
@@ -113,9 +115,12 @@ vec3 ambientLight(Surf s, vec3 V, float ao, vec3 radiance) {
   vec3 c = kd * irr * multi + envSpecular(s, V, radiance) * so;
   if (s.model == MODEL_CLEARCOAT) {
     float fc = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
-    c = c * (1.0 - fc) + envRadiance(reflect(-V, s.N), 0.08) * fc * so;
+    c = c * (1.0 - fc) + coat * fc * so;
   }
   return c * uGround.w;
+}
+vec3 ambientLight(Surf s, vec3 V, float ao, vec3 radiance) {
+  return ambientLight(s, V, ao, radiance, skyLight(s), s.model == MODEL_CLEARCOAT ? envRadiance(reflect(-V, s.N), 0.08) : vec3(0.0));
 }
 // Fog without a ray march: exponential in height, coloured by the sky behind it and the sun
 vec4 heightFog(vec3 p, float shadow) {

@@ -130,6 +130,7 @@ int main(int argc, char** argv) {
   if (!a.has("--edit")) app.play();
 
   if (a.has("--no-hud")) app.hud = false;
+  if (a.has("--rays")) app.world.env.rays = float(atof(a.get("--rays", "1").c_str()));
   std::istringstream keys(a.get("--keys", "")), cam(a.get("--camera", ""));
   for (std::string k; keys >> k;) app.key(k, true);
   for (int i = int(atof(a.get("--after", "0").c_str()) * 60); i > 0; i--) app.world.update(1 / 60.f);
@@ -177,6 +178,7 @@ int main(int argc, char** argv) {
   glfwSetScrollCallback(win, [](GLFWwindow*, double, double y) { app.wheel(0, float(-y) * 60, true); });
   glfwSetWindowFocusCallback(win, [](GLFWwindow*, int on) { if (!on) app.blur(); });
 
+  if (a.has("--photo")) app.photo(true, atoi(a.get("--photo", "64").c_str()));
   int frames = atoi(a.get("--frames", shot.empty() ? "0" : "30").c_str()), rendered = 0;
   double last = glfwGetTime();
   while (!glfwWindowShouldClose(win)) {

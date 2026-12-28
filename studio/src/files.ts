@@ -59,6 +59,19 @@ export async function download(filename: string, data: Blob) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }
+/** What the engine shows right now, at full size. */
+export async function savePicture() {
+  const h = host!
+  h.command('photo')
+  h.m._zino_frame(0.0005)  // the drawing is only readable in the same task
+  const c = document.createElement('canvas')
+  c.width = h.canvas.width
+  c.height = h.canvas.height
+  c.getContext('2d')!.drawImage(h.canvas, 0, 0)
+  const data = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'))
+  if (!data) throw new Error('empty')
+  await download(fileName(useStudio.getState().project) + '.png', data)
+}
 const fileName = (p: Project) => p.name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'game'
 export function exportProject() { const p = useStudio.getState().project; return download(fileName(p) + '.zino', new Blob([JSON.stringify(p)], { type: 'application/json' })) }
 /** A folder with the engine, the game and one page. Any web host can serve it. */

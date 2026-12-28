@@ -55,6 +55,7 @@ export const WORLD: { name: string; fields: Field[] }[] = [
   { name: 'Physics', fields: [n('gravity', 'Gravity', 20, -5, 50, 0.5)] },
   {
     name: 'Picture', fields: [
+      y('rays', 'Ray tracing', false),
       n('exposure', 'Brightness', 0, -3, 3), { k: 'tone', label: 'Film look', t: 'pick', d: '0', of: [['0', 'Rich'], ['1', 'Soft']] }, n('contrast', 'Contrast', 1.05, 0.5, 1.6), n('saturation', 'Colourfulness', 1.05, 0, 2), n('warmth', 'Warmth', 0, -1, 1), n('bloom', 'Glow around lights', 0.07, 0, 0.5), n('vignette', 'Dark corners', 0.35, 0, 1), n('grain', 'Film grain', 0.15, 0, 1), n('sharpen', 'Sharpness', 0.5, 0, 1), n('aberration', 'Lens colour fringes', 0, 0, 1),
       n('dof', 'Background blur', 0, 0, 1), n('focus', 'Focus distance', 10, 0.5, 100, 0.5), n('motionBlur', 'Motion blur', 0, 0, 1), n('softness', 'Shadow softness', 0.6, 0, 3), n('shadowDistance', 'Shadow distance', 110, 20, 400, 5),
     ],

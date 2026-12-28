@@ -1,7 +1,7 @@
 /** Uses the built Studio in a real browser. Run `npm run build` first, then `npm run test:browser` (needs Playwright with Chromium).
  *  Parts run side by side, each in its own browser context, on a small window because test machines rarely have a GPU. */
 import { createServer } from 'node:http'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -143,6 +143,27 @@ const parts = {
     t('limbs of a bot get keys', (await bot()) === 1 && (await state(p, '(s) => s.tool')) === 'rotate', await bot())
     await p.keyboard.press('Control+z')
     t('undo takes the key away again', (await bot()) === 0)
+  },
+  async photo(p, t) {
+    await p.locator('.cards button', { hasText: 'Crash Lab' }).click()
+    await until(p, PAUSED)
+    await state(p, '(s, z) => z.store.setState({ selected: [], quality: 2 })')
+    await p.locator('.inspector summary, .inspector h3, .inspector button', { hasText: /^Picture$/ }).first().click()
+    if (!(await p.locator('#env-rays').isVisible())) await p.locator('.inspector summary, .inspector h3, .inspector button', { hasText: /^Picture$/ }).first().click()
+    await p.locator('#env-rays').click()
+    t('ray tracing is a setting of the scene', (await state(p, 's => s.project.scenes[0].env.rays')) === true)
+    const r = await state(p, "(s, z) => { for (let i = 0; i < 3; i++) z.host.m._zino_frame(0.02); return z.host.command('state').rays }")
+    t('rays see the scene', r > 100, r)
+    await p.getByRole('button', { name: 'Photo mode' }).click()
+    await p.locator('.photo').getByRole('button', { name: 'Quick' }).click()
+    await state(p, "(s, z) => { for (let i = 0; i < 3; i++) z.host.m._zino_frame(0.02) }")
+    const [file] = await Promise.all([p.waitForEvent('download'), p.locator('.photo button', { hasText: 'Save picture' }).click()])
+    const png = readFileSync(await file.path())
+    t('the photo is saved as a picture', /\.png$/.test(file.suggestedFilename()) && png.length > 30000, png.length)
+    if (process.env.PHOTO) writeFileSync(process.env.PHOTO, png)
+    await p.locator('.photo').getByRole('button', { name: 'Close' }).click()
+    t('closing goes back to editing', (await state(p, "(s, z) => z.host.command('state').photoOf")) === 0 && (await p.locator('.tools').count()) === 1)
+    t('nothing went wrong', !(await bad(p)).length, await bad(p))
   },
   async exporting(p, t, browser) {
     await p.locator('.cards button', { hasText: 'Crash Lab' }).click()

@@ -36,11 +36,19 @@ class App {
   Controls controls;
   float fps = 60;
   bool autoScale = true, hud = true;
+  /// Photo mode: the world stands still while the renderer gathers light, up to `samples` per pixel.
+  void photo(bool on, int samples = 256);
+  bool photo() const { return photoMax_ > 0; }
 
  private:
   void push(const Json& j);
   std::vector<std::string> events_;
   bool pad_ = false;
+  int photoMax_ = 0;
+  bool photoDraw_ = false;  ///< draw once more although all samples are there
+  float photoScale_ = 1;
+  Vec3 photoPos_;
+  Quat photoRot_;
   float dpr_ = 1, slow_ = 0, fast_ = 0, baseScale_ = 1, scaleCap_ = 2;
   std::vector<uint32_t> ids(const Json& j) const;
 };

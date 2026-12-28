@@ -36,13 +36,14 @@ export interface State {
   toast: { text: string; n: number } | null
   panel: Panel
   jump: { file: string; line: number; n: number } | null
+  photo: boolean
 }
 export const uid = () => Math.random().toString(36).slice(2, 9)
 export const emptyProject = (): Project => ({ name: 'My game', startScene: 'main', scenes: [{ id: 'main', name: 'Main', env: {}, objects: [] }], scripts: [], assets: [], shaders: [], settings: {} })
 
 export const useStudio = create<State>(() => ({
   project: emptyProject(), projectId: '', sceneId: 'main', selected: [], past: [], future: [], live: {}, view: 'world', file: '', tool: 'move', snap: recall('snap', false), grid: true,
-  brush: { mode: 0, size: 8, power: 0.5 }, playing: false, paused: false, logs: [], problems: {}, api: [], names: {}, quality: 1, ready: false, failure: '', saved: 'saved', toast: null, panel: null, jump: null,
+  brush: { mode: 0, size: 8, power: 0.5 }, playing: false, paused: false, logs: [], problems: {}, api: [], names: {}, quality: 1, ready: false, failure: '', saved: 'saved', toast: null, panel: null, jump: null, photo: false,
 }))
 const get = useStudio.getState, set = useStudio.setState
 export const sceneOf = (s: { project: Project; sceneId: string }): Scene => s.project.scenes.find((c) => c.id === s.sceneId) ?? s.project.scenes[0]
@@ -290,4 +291,4 @@ export function openProject(p: Project, id = uid(), picture?: string) {
   touch()
   setTimeout(() => host?.command('view', { side: 'home' }), 0)
 }
-export function closeProject() { void saveNow(true); if (get().playing) stop(); set({ projectId: '' }) }
+export function closeProject() { void saveNow(true); if (get().playing) stop(); set({ projectId: '', photo: false }) }

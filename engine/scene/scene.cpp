@@ -134,7 +134,7 @@ void readEnvironment(const Json& j, Environment& e) {
       {"fogBase", &Environment::fogBase}, {"shafts", &Environment::shafts}, {"windDir", &Environment::windDir}, {"wind", &Environment::wind}, {"exposure", &Environment::exposure}, {"bloom", &Environment::bloom},
       {"saturation", &Environment::saturation}, {"contrast", &Environment::contrast}, {"warmth", &Environment::warmth}, {"vignette", &Environment::vignette}, {"grain", &Environment::grain},
       {"aberration", &Environment::aberration}, {"sharpen", &Environment::sharpen}, {"softness", &Environment::softness}, {"dof", &Environment::dof}, {"focus", &Environment::focus}, {"motionBlur", &Environment::motionBlur},
-      {"shadowDistance", &Environment::shadowDistance}};
+      {"shadowDistance", &Environment::shadowDistance}, {"rays", &Environment::rays}};
   for (auto& [k, m] : f) rd(j, k, e.*m);
   rd(j, "tone", e.tone);
   rc(j, "fogColor", e.fogColor);

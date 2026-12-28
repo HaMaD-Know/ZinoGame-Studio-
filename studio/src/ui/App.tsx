@@ -10,6 +10,7 @@ import { fileHistory } from './history'
 import { Icon } from './Icon'
 import { Inspector } from './Inspector'
 import { Add, clipboardKeys, Console, Objects } from './Panels'
+import { closePhoto, openPhoto, Photo } from './Photo'
 import { Start } from './Start'
 import { Timeline } from './Timeline'
 import { close as closeTimeline, useTimeline } from '../timeline'
@@ -18,7 +19,7 @@ const TOOLS: [Tool, string, string][] = [['select', 'Select', 'Q'], ['move', 'Mo
 const typing = () => { const e = document.activeElement; return !!e && (e.matches('input:not([type=range]):not([type=checkbox]), textarea, select, [contenteditable=true], .cm-content') || !!e.closest('.blocks, dialog')) }
 
 export function App() {
-  const { projectId, view, playing, panel, ready, toast } = useStudio()
+  const { projectId, view, playing, panel, ready, toast, photo } = useStudio()
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null)
   const [left, setLeft] = useState<'objects' | 'add'>('objects')
   useEffect(() => {
@@ -46,6 +47,7 @@ export function App() {
       const k = keyName(e), cmd = e.ctrlKey || e.metaKey
       if (cmd && k === 's') { e.preventDefault(); void saveNow(true).then(() => useStudio.setState({ toast: { text: 'Saved', n: -1 } })); setTimeout(() => useStudio.setState((t) => (t.toast?.n === -1 ? { toast: null } : t)), 1500); return }
       if (cmd && k === 'enter') { e.preventDefault(); s.playing ? stop() : play(); return }
+      if (s.photo) { if (k === 'escape') closePhoto(); return }
       if (s.playing) { if (k === 'escape' && !document.pointerLockElement) stop(); return }
       if (typing() || s.view !== 'world') return
       if (cmd) {
@@ -76,8 +78,9 @@ export function App() {
       {projectId && view === 'code' && <><aside className="left"><Files /></aside><main className="editor"><CodeEditorGate><FileEditor /></CodeEditorGate></main></>}
       <div className="viewport" ref={box}>
         <canvas ref={canvas} id="zino-view" aria-label="Scene" />
-        {projectId && ready && !playing && view === 'world' && <Tools />}
-        {playing && <div className="playbar"><button onClick={stop}><Icon name="stop" size={18} />Stop</button><button aria-label="Pause" title="Pause" onClick={pause}><PauseIcon /></button><button aria-label="Full screen" title="Full screen" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : box.current!.requestFullscreen?.())?.catch(() => {})}><Icon name="full" size={18} /></button></div>}
+        {projectId && ready && !playing && view === 'world' && !photo && <Tools />}
+        {projectId && ready && photo && <Photo />}
+        {playing && !photo && <div className="playbar"><button onClick={stop}><Icon name="stop" size={18} />Stop</button><button aria-label="Pause" title="Pause" onClick={pause}><PauseIcon /></button><button aria-label="Full screen" title="Full screen" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : box.current!.requestFullscreen?.())?.catch(() => {})}><Icon name="full" size={18} /></button><button aria-label="Photo" title="Take a photo" onClick={openPhoto}><Icon name="photo" size={18} /></button></div>}
       </div>
       {projectId && <aside className="right">{view === 'world' ? <Inspector /> : <Side />}</aside>}
       {projectId && <Bottom errors={errors} />}
@@ -131,6 +134,7 @@ function Tools() {
       <button aria-pressed={grid} aria-label="Grid" title="Grid" onClick={() => useStudio.setState({ grid: !grid })}><Icon name="grid" /></button>
       <button aria-label="Look from above" title="Look from above" onClick={() => host?.command('view', { side: 'top' })}><Icon name="top" /></button>
       <button aria-label="Normal view" title="Normal view" onClick={() => host?.command('view', { side: 'home' })}><Icon name="home" /></button>
+      <button aria-label="Photo mode" title="Photo mode" onClick={openPhoto}><Icon name="photo" /></button>
     </div>
   )
 }

@@ -5,6 +5,22 @@
 #include "lighting.glsl"
 uniform sampler2D uG0, uG1, uG2, uDepth, uAO, uSSR;
 out vec4 oColor;
+#ifdef RAYS
+uniform sampler2D uRayLight, uRayMeta;  // traced at half resolution; uSSR holds the reflections
+void traced(vec2 uv, float z, vec3 N, out vec4 light, out vec4 mirror) {
+  vec2 sz = vec2(textureSize(uRayMeta, 0)), p = uv * sz - 0.5, f = fract(p);
+  ivec2 b = ivec2(floor(p));
+  float w = 0.0;
+  light = mirror = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    ivec2 o = ivec2(i & 1, i >> 1), t = clamp(b + o, ivec2(0), ivec2(sz) - 1);
+    vec4 g = texelFetch(uRayMeta, t, 0);
+    float k = ((o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y) + 0.01) * (pow(saturate(dot(octDecode(g.yz), N)), 16.0) + 0.01) / (0.02 + abs(g.x - z) / z);
+    light += texelFetch(uRayLight, t, 0) * k; mirror += texelFetch(uSSR, t, 0) * k; w += k;
+  }
+  light /= w; mirror /= w;
+}
+#endif
 float contactShadow(vec3 p, vec3 N, float z, vec2 px) {  // short ray towards the sun, catches tiny gaps
   vec3 o = p + N * (0.01 + z * 0.0015);
   float len = 0.25 + z * 0.012, st = len / 10.0, t = st * (0.3 + ign(px));
@@ -60,7 +76,15 @@ void main() {
   vec4 r = textureLod(uSSR, vUV, 0.0);
   rad = mix(rad, r.rgb, r.a);
 #endif
+#ifdef RAYS
+  vec4 bounce, mirror;
+  traced(vUV, z, s.N, bounce, mirror);
+  float far = s.model == MODEL_CLEARCOAT ? 0.0 : smoothstep(0.45, 0.6, s.rough);
+  rad = mirror.a > 0.0 ? mix(mirror.rgb, bounce.rgb, far) : bounce.rgb;
+  c += ambientLight(s, V, min(s.ao, 1.0) * mix(1.0, ssao, 0.6), rad, bounce.rgb, mirror.rgb) + s.emissive;
+#else
   c += ambientLight(s, V, ao, rad) + s.emissive;
+#endif
   oColor = vec4(min(c, vec3(500.0)), 1.0);
 }
 #endif

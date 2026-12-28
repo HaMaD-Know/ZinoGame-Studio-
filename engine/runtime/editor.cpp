@@ -384,6 +384,7 @@ void Editor::update(float dt) {
   pitch += (pitchT_ - pitch) * k;
   dist += (distT_ - dist) * k;
   target += (targetT_ - target) * k;
+  if (std::fabs(yawT_ - yaw) + std::fabs(pitchT_ - pitch) + std::fabs(distT_ - dist) < 0.001f && length(targetT_ - target) < 0.001f) { yaw = yawT_; pitch = pitchT_; dist = distT_; target = targetT_; }
   Quat q = Quat::euler({pitch, yaw, 0});
   w_.camera.rot = q;
   w_.camera.pos = target + q * Vec3(0, 0, dist);

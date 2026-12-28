@@ -3,6 +3,7 @@
 #include <cstring>
 #include <map>
 #include "core/log.h"
+#include "render/rays.h"
 
 namespace zino {
 using namespace gfx;
@@ -13,9 +14,9 @@ const std::vector<std::string> kPatternNames = {"none", "grid", "bricks", "plank
 Quality Quality::preset(int l) {
   Quality q;
   q.level = l;
-  if (l <= 0) { q.scale = 0.7f; q.shadowSize = 1024; q.cascades = 3; q.shadowTaps = 5; q.gtaoSlices = 1; q.gtaoSteps = 4; q.bakeSize = 256; q.cloudSize = 384; q.localLayers = 2; q.localSize = 256; q.soft = q.contact = q.ssr = q.volumetric = q.localFog = q.waterSSR = false; }
-  else if (l == 1) { q.scale = 0.85f; q.shadowSize = 1536; q.cascades = 3; q.shadowTaps = 6; q.gtaoSlices = 1; q.gtaoSteps = 5; q.fogSteps = 12; q.ssrSteps = 22; q.bakeSize = 512; q.cloudSize = 640; q.localLayers = 6; q.soft = q.localFog = false; }
-  else if (l >= 3) { q.shadowSize = 3072; q.shadowTaps = 18; q.gtaoSlices = 3; q.gtaoSteps = 7; q.fogSteps = 36; q.ssrSteps = 60; q.cloudSize = 1536; q.localSize = 1024; }
+  if (l <= 0) { q.rays = 0; q.scale = 0.7f; q.shadowSize = 1024; q.cascades = 3; q.shadowTaps = 5; q.gtaoSlices = 1; q.gtaoSteps = 4; q.bakeSize = 256; q.cloudSize = 384; q.localLayers = 2; q.localSize = 256; q.soft = q.contact = q.ssr = q.volumetric = q.localFog = q.waterSSR = false; }
+  else if (l == 1) { q.rays = 0; q.scale = 0.85f; q.shadowSize = 1536; q.cascades = 3; q.shadowTaps = 6; q.gtaoSlices = 1; q.gtaoSteps = 5; q.fogSteps = 12; q.ssrSteps = 22; q.bakeSize = 512; q.cloudSize = 640; q.localLayers = 6; q.soft = q.localFog = false; }
+  else if (l >= 3) { q.rays = 2; q.shadowSize = 3072; q.shadowTaps = 18; q.gtaoSlices = 3; q.gtaoSteps = 7; q.fogSteps = 36; q.ssrSteps = 60; q.cloudSize = 1536; q.localSize = 1024; }
   return q;
 }
 
@@ -49,6 +50,7 @@ struct Renderer::Impl {
   // shaders
   std::map<uint64_t, Shader> meshPrograms;
   Shader sDeferred, sSky, sAO, sAOBlur, sSSR, sSSRBlur, sCloud, sCloudNoise, sEnvSky, sIrr, sPrefilter, sTrans, sMulti, sSkyView, sFogMarch, sFog, sTAA, sDown, sUp, sLum, sExpo, sDof, sMB, sCopy, sFinal, sGrid, sLines, sUI, sGrass, sWater, sParticle, sBake;
+  Shader sTrace, sGather, sSmooth, sRayLight, sRayWater, sPath, sAverage;  // built when first needed
 
   // frame resources
   Texture g0, g1, g2, g3, depth, depth2, hdr, scene, ao, aoTmp, ssr, ssrTmp, fog, hist[2], post[2], mask, bloom[7], lum, expo[2];
@@ -70,6 +72,19 @@ struct Renderer::Impl {
   Mat4 prevVP;
   bool haveHistory = false;
   FrameUBO u;
+
+  // ray tracing
+  RayScene rays;
+  Texture rayTex[5][3], photo[2];  // traced and smoothed (2 + 2 swapped), history (2 swapped): light, mirror, meta
+  Target tRay[5], tPhoto[2];
+  int rayIdx = 0, photoIdx = 0, photoCount = 0;
+  bool rayHistory = false, rayReady = false, photoOn = false, rayUsed = false;
+  uint64_t photoKey = 0;
+  void buildRayShaders();
+  void initRaySize();
+  void traceRays();
+  void tracePhoto();
+
   float cascadeRadius[4] = {};
   std::vector<Batch> main, forward, casters, maskBatches;
 
@@ -80,7 +95,7 @@ struct Renderer::Impl {
     return s;
   }
   void buildShaders() {
-    for (Shader* s : {&sDeferred, &sSky, &sAO, &sAOBlur, &sSSR, &sSSRBlur, &sCloud, &sCloudNoise, &sEnvSky, &sIrr, &sPrefilter, &sTrans, &sMulti, &sSkyView, &sFogMarch, &sFog, &sTAA, &sDown, &sUp, &sLum, &sExpo, &sDof, &sMB, &sCopy, &sFinal, &sGrid, &sLines, &sUI, &sGrass, &sWater, &sParticle, &sBake}) destroy(*s);
+    for (Shader* s : {&sDeferred, &sSky, &sAO, &sAOBlur, &sSSR, &sSSRBlur, &sCloud, &sCloudNoise, &sEnvSky, &sIrr, &sPrefilter, &sTrace, &sGather, &sSmooth, &sRayLight, &sRayWater, &sPath, &sAverage, &sTrans, &sMulti, &sSkyView, &sFogMarch, &sFog, &sTAA, &sDown, &sUp, &sLum, &sExpo, &sDof, &sMB, &sCopy, &sFinal, &sGrid, &sLines, &sUI, &sGrass, &sWater, &sParticle, &sBake}) destroy(*s);
     for (auto& p : meshPrograms) destroy(p.second);
     meshPrograms.clear();
     std::string lit = litDefs();
@@ -113,7 +128,7 @@ struct Renderer::Impl {
     sGrass = loadShader("grass.glsl");
     sWater = loadShader("water.glsl", lit + (q.waterSSR ? " WATER_SSR" : ""));
     sParticle = loadShader("particle.glsl", "SHADOW_TAPS=3");
-    shadersDirty = false;
+    shadersDirty = rayReady = false;
   }
   Shader& program(uint32_t variant, Pass p) {
     uint64_t key = uint64_t(variant) << 4 | uint64_t(p);
@@ -222,6 +237,12 @@ struct Renderer::Impl {
     destroy(sBake);
   }
   void initSize() {
+    for (auto& set : rayTex) for (auto& t : set) destroy(t);
+    for (auto& t : tRay) destroy(t);
+    for (auto& t : photo) destroy(t);
+    for (auto& t : tPhoto) destroy(t);
+    rayHistory = false;
+    photoCount = 0;
     w = std::max(16, int(outW * q.scale));
     h = std::max(16, int(outH * q.scale));
     for (Texture* t : {&g0, &g1, &g2, &g3, &depth, &depth2, &hdr, &scene, &ao, &aoTmp, &ssr, &ssrTmp, &fog, &hist[0], &hist[1], &post[0], &post[1], &mask}) destroy(*t);
@@ -604,6 +625,90 @@ struct Renderer::Impl {
   void drawOverlays(FrameInput& in, const Mat4& vp);
 };
 
+void Renderer::Impl::buildRayShaders() {
+  if (rayReady) return;
+  rayReady = true;
+  for (Shader* s : {&sTrace, &sGather, &sSmooth, &sRayLight, &sRayWater, &sPath, &sAverage}) destroy(*s);
+  std::string lit = litDefs();
+  sTrace = loadShader("raytrace.glsl", "PASS=0 SHADOW_TAPS=1 RAY_LAMPS=" + std::to_string(q.rays > 1 ? 1 : 0));
+  sGather = loadShader("raytrace.glsl", "PASS=1");
+  sSmooth = loadShader("raytrace.glsl", "PASS=2");
+  sRayLight = loadShader("deferred.glsl", lit + (q.contact ? " CONTACT" : "") + " RAYS");
+  sRayWater = loadShader("water.glsl", lit + " WATER_SSR RAYS");
+}
+void Renderer::Impl::initRaySize() {
+  if (tRay[0].fbo) return;
+  int hw = (w + 1) / 2, hh = (h + 1) / 2;
+  for (int i = 0; i < 5; i++) {  // 0 traced, 1-2 smoothing, 3-4 history
+    rayTex[i][0] = texture2D(hw, hh, Fmt::RGBA16F, Nearest);
+    rayTex[i][1] = texture2D(hw, hh, Fmt::RGBA16F, Nearest);
+    if (i != 1 && i != 2) rayTex[i][2] = texture2D(hw, hh, Fmt::RGBA16F, Nearest);
+    tRay[i] = i == 1 || i == 2 ? target({{&rayTex[i][0]}, {&rayTex[i][1]}}) : target({{&rayTex[i][0]}, {&rayTex[i][1]}, {&rayTex[i][2]}});
+  }
+}
+/// Leaves smoothed light and reflections in rayTex[1].
+void Renderer::Impl::traceRays() {
+  initRaySize();
+  tRay[0].bind();
+  sTrace.use();
+  bindLighting(sTrace);
+  sTrace.tex("uDepth", 0, depth);
+  sTrace.tex("uG1", 1, g1);
+  sTrace.tex("uPrevColor", 2, hist[histIdx]);
+  sTrace.set("uHasPrev", haveHistory ? 1.f : 0.f);
+  sTrace.tex("uMatA", 12, matA);
+  rays.bind(sTrace, 13);
+  fullscreen();
+  int old = 3 + rayIdx, now = 4 - rayIdx;
+  tRay[now].bind();
+  sGather.use();
+  sGather.tex("uLight", 0, rayTex[0][0]);
+  sGather.tex("uMirror", 1, rayTex[0][1]);
+  sGather.tex("uMeta", 2, rayTex[0][2]);
+  sGather.tex("uLightOld", 3, rayTex[old][0]);
+  sGather.tex("uMirrorOld", 4, rayTex[old][1]);
+  sGather.tex("uMetaOld", 5, rayTex[old][2]);
+  sGather.tex("uVelocity", 6, g3);
+  sGather.tex("uDepth", 7, depth);
+  sGather.set("uReset", rayHistory && haveHistory ? 0.f : 1.f);
+  fullscreen();
+  rayIdx = 1 - rayIdx;
+  rayHistory = true;
+  sSmooth.use();
+  static const int steps[5] = {1, 2, 4, 8, 14};
+  int src = now;
+  for (int i = 0; i < 5; i++) {
+    int dst = i % 2 ? 2 : 1;
+    tRay[dst].bind();
+    sSmooth.tex("uLight", 0, rayTex[src][0]);
+    sSmooth.tex("uMirror", 1, rayTex[src][1]);
+    sSmooth.tex("uMeta", 2, rayTex[now][2]);
+    sSmooth.set("uStep", steps[i]);
+    fullscreen();
+    src = dst;
+  }
+}
+/// Lights every pixel of `hdr` with one more random path.
+void Renderer::Impl::tracePhoto() {
+  if (!sPath) sPath = loadShader("path.glsl", "PASS=0 SHADOW_TAPS=1 BOUNCES=5");
+  if (!sAverage) sAverage = loadShader("path.glsl", "PASS=1");
+  if (!photo[0].id) for (int i = 0; i < 2; i++) { photo[i] = texture2D(w, h, Fmt::RGBA32F, Nearest); tPhoto[i] = target({{&photo[i]}}); }
+  tHdr.bind();
+  glClear(GL_COLOR_BUFFER_BIT);
+  sPath.use();
+  bindLighting(sPath);
+  sPath.tex("uG0", 0, g0);
+  sPath.tex("uG1", 1, g1);
+  sPath.tex("uG2", 2, g2);
+  sPath.tex("uDepth", 3, depth);
+  sPath.tex("uMatA", 12, matA);
+  sPath.set("uSample", float(photoCount));
+  rays.bind(sPath, 13);
+  glEnable(GL_SCISSOR_TEST);  // in strips, so that no single draw keeps a slow graphics card busy for too long
+  for (int i = 0, n = 12; i < n; i++) { glScissor(0, h * i / n, w, h * (i + 1) / n - h * i / n); fullscreen(); glFlush(); }
+  glDisable(GL_SCISSOR_TEST);
+}
+
 static float halton(int i, int b) { float f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i /= b; } return r; }
 
 void Renderer::Impl::drawGrass(const std::vector<GrassItem>& gs) {
@@ -638,10 +743,12 @@ void Renderer::Impl::drawForward(FrameInput& in) {
   blendState(Blend::Premul);
   depthState(true, true);
   if (!in.water.empty() && sWater) {
+    Shader& sWater = rayUsed && sRayWater ? sRayWater : this->sWater;
     sWater.use();
     bindLighting(sWater);
     sWater.tex("uSceneColor", 0, scene);
     sWater.tex("uSceneDepth", 1, depth2);
+    if (rayUsed) { sWater.tex("uMatA", 12, matA); rays.bind(sWater, 13); }
     cullState(0);
     for (auto& w : in.water) {
       sWater.set("uWaterBox", Vec4(w.center.x, w.center.z, w.half.x, w.half.y));
@@ -728,7 +835,18 @@ void Renderer::Impl::render(FrameInput& in) {
   // ---- camera and frame constants
   float aspect = float(outW) / outH;
   Mat4 view = cam.view(), proj = Mat4::perspective(radians(cam.fov), aspect, cam.near, cam.far), vpNJ = proj * view;
-  int ji = int(frame % 16) + 1;
+  if (photoOn) {  // start over when anything about the picture changes
+    uint64_t k = 14695981039346656037ull;
+    auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) k = (k ^ static_cast<const uint8_t*>(p)[i]) * 1099511628211ull; };
+    mix(&view, sizeof view);
+    mix(&proj, sizeof proj);
+    mix(&e.time, sizeof e.time);
+    size_t n = in.draws.size();
+    mix(&n, sizeof n);
+    if (k != photoKey) photoCount = 0;
+    photoKey = k;
+  }
+  int ji = photoOn ? photoCount + 1 : int(frame % 16) + 1;
   Vec2 jit{(halton(ji, 2) - 0.5f) * 2 / w, (halton(ji, 3) - 0.5f) * 2 / h};
   Mat4 pj = proj;
   pj.m[8] += -jit.x;
@@ -799,6 +917,15 @@ void Renderer::Impl::render(FrameInput& in) {
     upload(joints, 0, 0, 1024, int(rows), jd.data());
   }
 
+  // ---- what rays can hit
+  rayUsed = photoOn || (q.rays > 0 && e.rays > 0.5f);
+  if (rayUsed) {
+    buildRayShaders();
+    rays.build(in, [this](int id) { return id >= 0 && id < int(meshes.size()) && meshes[size_t(id)].used ? &meshes[size_t(id)].cpu : nullptr; });
+    rays.upload();
+    st.rayTriangles = rays.triangles();
+  } else if (rayHistory) rayHistory = false;
+
   // ---- shadow maps
   blendState(Blend::Off);
   depthState(true, true);
@@ -829,7 +956,9 @@ void Renderer::Impl::render(FrameInput& in) {
   fullscreen();
 
   // ---- reflections
-  if (q.ssr) {
+  bool traced = rayUsed && !photoOn && sTrace && sGather && sSmooth && sRayLight;
+  if (traced) traceRays();
+  else if (q.ssr && !photoOn) {
     tSsrTmp.bind();
     if (haveHistory) {
       sSSR.use();
@@ -847,17 +976,22 @@ void Renderer::Impl::render(FrameInput& in) {
   }
 
   // ---- lighting and sky
-  tHdr.bind();
-  glClear(GL_COLOR_BUFFER_BIT);
-  sDeferred.use();
-  bindLighting(sDeferred);
-  sDeferred.tex("uG0", 0, g0);
-  sDeferred.tex("uG1", 1, g1);
-  sDeferred.tex("uG2", 2, g2);
-  sDeferred.tex("uDepth", 3, depth);
-  sDeferred.tex("uAO", 12, ao);
-  if (q.ssr) sDeferred.tex("uSSR", 13, ssr);
-  fullscreen();
+  if (photoOn) tracePhoto();
+  else {
+    Shader& s = traced ? sRayLight : sDeferred;
+    tHdr.bind();
+    glClear(GL_COLOR_BUFFER_BIT);
+    s.use();
+    bindLighting(s);
+    s.tex("uG0", 0, g0);
+    s.tex("uG1", 1, g1);
+    s.tex("uG2", 2, g2);
+    s.tex("uDepth", 3, depth);
+    s.tex("uAO", 12, ao);
+    if (traced) { s.tex("uSSR", 13, rayTex[1][1]); s.tex("uRayLight", 14, rayTex[1][0]); s.tex("uRayMeta", 15, rayTex[3 + rayIdx][2]); }
+    else if (q.ssr) s.tex("uSSR", 13, ssr);
+    fullscreen();
+  }
   tHdrDepth.bind();
   depthState(true, false);
   sSky.use();
@@ -900,6 +1034,19 @@ void Renderer::Impl::render(FrameInput& in) {
     cullState(0);
   }
 
+  // ---- photo mode: average all samples so far
+  if (photoOn) {
+    int to = 1 - photoIdx;
+    tPhoto[to].bind();
+    sAverage.use();
+    sAverage.tex("uColor", 0, hdr);
+    sAverage.tex("uOld", 1, photo[photoIdx]);
+    sAverage.set("uCount", float(photoCount));
+    fullscreen();
+    photoIdx = to;
+    photoCount++;
+  }
+
   // ---- temporal anti-aliasing
   int next = 1 - histIdx;
   tHist[next].bind();
@@ -912,7 +1059,7 @@ void Renderer::Impl::render(FrameInput& in) {
   fullscreen();
   histIdx = next;
   prevVP = vpNJ;
-  const Texture* img = &hist[histIdx];
+  const Texture* img = photoOn ? &photo[photoIdx] : &hist[histIdx];
 
   // ---- depth of field, motion blur
   int pi = 0;
@@ -1013,6 +1160,9 @@ int Renderer::width() const { return d->outW; }
 int Renderer::height() const { return d->outH; }
 void Renderer::render(FrameInput& in) { d->render(in); }
 FrameStats Renderer::stats() const { return d->st; }
+void Renderer::setPhoto(bool on) { if (on != d->photoOn) { d->photoOn = on; d->photoCount = 0; d->haveHistory = false; } }
+void Renderer::restartPhoto() { d->photoCount = 0; }
+int Renderer::photoSamples() const { return d->photoOn ? d->photoCount : 0; }
 Font& Renderer::font() { return d->font; }
 
 int Renderer::addMesh(MeshData m) {
@@ -1034,7 +1184,7 @@ int Renderer::meshByName(const std::string& n) {
   return d->named[n] = addMesh(std::move(m));
 }
 const MeshData* Renderer::mesh(int id) const { return id >= 0 && id < int(d->meshes.size()) && d->meshes[id].used ? &d->meshes[id].cpu : nullptr; }
-void Renderer::removeMesh(int id) { if (!mesh(id)) return; auto& s = d->meshes[id]; gfx::destroy(s.gpu); s.cpu = {}; s.used = false; }
+void Renderer::removeMesh(int id) { if (!mesh(id)) return; auto& s = d->meshes[id]; gfx::destroy(s.gpu); s.cpu = {}; s.used = false; d->rays.forget(id); }
 int Renderer::customShader(const std::string& code, std::string* error) {
   for (size_t i = 0; i < d->customs.size(); i++) if (d->customs[i] == code) return int(i);
   if (d->ready) {

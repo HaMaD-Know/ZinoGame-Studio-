@@ -44,6 +44,7 @@ void App::setQuality(int level) {
 void App::resize(int w, int h, float dpr) { dpr_ = std::max(0.5f, dpr); renderer.resize(w, h); }
 
 void App::load(const std::string& text) {
+  photo(false);
   world.loadProject(Json::parse(text));
   view.forgetShaders();
   for (auto& [id, d] : world.scriptErrors) {
@@ -56,12 +57,23 @@ void App::load(const std::string& text) {
     push(j);
   }
 }
+void App::photo(bool on, int samples) {
+  if (on == photo()) { if (on) photoMax_ = std::max(1, samples); return; }
+  photoMax_ = on ? std::max(1, samples) : 0;
+  photoDraw_ = true;
+  float most = std::sqrt(3.2e6f / std::max(1.f, float(renderer.width()) * float(renderer.height())));
+  if (on) { photoScale_ = renderer.quality().scale; renderer.setScale(std::min(1.f, most)); }
+  else renderer.setScale(photoScale_);
+  renderer.setPhoto(on);
+}
 void App::play() {
+  photo(false);
   editor.cancel();
   controls.cancel(world);
   world.play();
 }
 void App::stop() {
+  photo(false);
   controls.cancel(world);
   std::string s = world.sceneId();
   world.stop();
@@ -71,6 +83,24 @@ void App::stop() {
 void App::frame(float dt) {
   dt = clamp(dt, 0.0005f, 0.25f);
   fps = lerp(fps, 1 / dt, 0.05f);
+  if (photoMax_) {
+    if (!world.playing) editor.update(dt);
+    const Camera& c = world.camera;
+    if (length(c.pos - photoPos_) > 1e-4f || length(c.rot * Vec3(0.3f, 0.5f, 1) - photoRot_ * Vec3(0.3f, 0.5f, 1)) > 1e-4f) { photoPos_ = c.pos; photoRot_ = c.rot; photoDraw_ = true; renderer.restartPhoto(); }
+    if (renderer.photoSamples() >= photoMax_ && !photoDraw_) return;
+    photoDraw_ = false;
+    view.build(0, false);
+    view.in.dt = 0.1f;  // only the exposure still moves
+    view.in.cam.pos = photoPos_;
+    view.in.cam.rot = photoRot_;
+    view.in.selected.clear();
+    view.in.lines.clear();
+    view.in.tris.clear();
+    view.in.ui.clear();
+    view.in.gridStep = 0;
+    renderer.render(view.in);
+    return;
+  }
   if (autoScale) {  // trade a little sharpness for smooth motion on slower devices
     float s = renderer.quality().scale;
     slow_ = dt > 1 / 43.f ? slow_ + dt : std::max(0.f, slow_ - dt * 2);
@@ -99,6 +129,7 @@ void App::frame(float dt) {
 
 bool App::wantsMouse() const { return !world.ended && world.firstPerson(); }
 void App::pointer(Pointer t, int id, float x, float y, int button, bool touch, bool add) {
+  if (photoMax_ && world.playing) return;
   if (world.playing) {
     if (t == Down) controls.down(world, id, x, y, touch, dpr_, renderer.width(), renderer.height());
     else if (t == Move) controls.move(world, id, x, y, dpr_);
@@ -132,7 +163,9 @@ std::vector<uint32_t> App::ids(const Json& j) const { std::vector<uint32_t> r; f
 std::string App::command(const std::string& text) {
   Json j = Json::parse(text);
   const std::string& c = j["cmd"].str();
-  if (c == "objects") { world.holdPreview(); for (auto& o : j["items"].items()) world.applyJson(o); world.showPreview(); }
+  if (photoMax_ && (c == "objects" || c == "remove" || c == "env" || c == "scene" || c == "preview" || c == "shader")) { renderer.restartPhoto(); photoDraw_ = true; }
+  if (c == "photo") { if (j.has("on")) photo(j["on"].boolean(), int(j["samples"].num(256))); photoDraw_ = true; }  // without "on": draw it again, to save it
+  else if (c == "objects") { world.holdPreview(); for (auto& o : j["items"].items()) world.applyJson(o); world.showPreview(); }
   else if (c == "remove") { world.holdPreview(); for (uint32_t id : ids(j["ids"])) world.remove(id); world.showPreview(); }
   else if (c == "preview") {  // one moment of an animation clip; no id ends it
     uint32_t id = uint32_t(j["id"].num());
@@ -227,6 +260,9 @@ std::string App::command(const std::string& text) {
     r.set("instances", s.instances);
     r.set("triangles", s.triangles);
     r.set("lights", s.lights);
+    r.set("rays", s.rayTriangles);
+    r.set("photo", renderer.photoSamples());
+    r.set("photoOf", photoMax_);
     r.set("scene", world.sceneId());
     r.set("camera", world.camera.pos);
     if (Obj* p = world.get(world.playerId)) r.set("player", world.worldTrs(*p).p);

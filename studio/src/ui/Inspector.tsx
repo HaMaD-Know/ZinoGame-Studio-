@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { LOOK, PARTS, WORLD, type Field } from '../fields'
 import { CHOICES } from '../blocks/defs.ts'
-import { addScript, edit, editScene, editSelected, host, openFile, sceneOf, useStudio } from '../store'
+import { addScript, edit, editScene, editSelected, host, openFile, sceneOf, toast, useStudio } from '../store'
 import type { Obj, Part, V3 } from '../types'
 import { READY, READY_BOT } from '../clips'
 import { addClip, open as openClip, removeClip } from '../timeline'
@@ -173,7 +173,7 @@ function World() {
     <div className="inspector scroll">
       <div className="title"><h2>World: {c.name}</h2></div>
       <div className="moods">{MOODS.map(([n, env]) => <button key={n} onClick={() => editScene('', (s) => ({ ...s, env: { ...(s.env.gravity !== undefined && { gravity: s.env.gravity }), ...(s.env.azimuth !== undefined && { azimuth: s.env.azimuth }), ...env } }))}>{n}</button>)}</div>
-      {WORLD.map((g) => <Group key={g.name} name={g.name}>{g.fields.map((f) => <Row key={f.k} id={'env-' + f.k} field={f} value={c.env[f.k]} onChange={(v) => editScene('env' + f.k, (s) => ({ ...s, env: put(s.env, f, f.k === 'tone' ? Number(v) : v) }))} />)}</Group>)}
+      {WORLD.map((g) => <Group key={g.name} name={g.name}>{g.fields.map((f) => <Row key={f.k} id={'env-' + f.k} field={f} value={c.env[f.k]} onChange={(v) => { if (f.k === 'rays' && v && useStudio.getState().quality < 2) toast('Ray tracing shows with High or Ultra graphics. Choose that in the menu at the top left.'); editScene('env' + f.k, (s) => ({ ...s, env: put(s.env, f, f.k === 'tone' ? Number(v) : v) })) }} />)}</Group>)}
       <Group name="Game">
         <Row id="music" field={{ k: 'music', label: 'Music', t: 'pick', d: '', of: 'music' }} value={settings.music} onChange={(v) => { music({ music: v || undefined }); host?.command('music', { name: v, volume: settings.musicVolume ?? 0.5 }) }} />
         <Row id="music-volume" field={{ k: 'musicVolume', label: 'Music volume', t: 'num', d: 0.5, min: 0, max: 1, step: 0.01, slider: true }} value={settings.musicVolume} onChange={(v) => music({ musicVolume: v })} />

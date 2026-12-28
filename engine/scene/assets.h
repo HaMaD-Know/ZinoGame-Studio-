@@ -16,6 +16,7 @@ struct MeshAsset {
 struct ImageAsset {
   int w = 0, h = 0;
   std::vector<uint8_t> rgba;
+  Vec3 average{1, 1, 1};  ///< mean colour, linear
   gfx::Texture tex, linear;  ///< colour and data variants, uploaded on first use
 };
 struct ModelAsset {

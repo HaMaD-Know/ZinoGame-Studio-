@@ -69,6 +69,16 @@ std::shared_ptr<ImageAsset> decodeImage(const uint8_t* data, size_t size) {
     a->w = W;
     a->h = H;
   }
+  Vec3 sum;
+  float seen = 0;
+  for (size_t k = 0, step = std::max<size_t>(1, a->rgba.size() / 4 / 4096); k < a->rgba.size() / 4; k += step) {
+    const uint8_t* c = &a->rgba[k * 4];
+    if (c[3] < 128) continue;
+    auto lin = [](uint8_t v) { return std::pow(float(v) / 255, 2.2f); };
+    sum += Vec3(lin(c[0]), lin(c[1]), lin(c[2]));
+    seen++;
+  }
+  if (seen > 0) a->average = sum / seen;
   return a;
 }
 

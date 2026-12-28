@@ -29,6 +29,7 @@ void View::material(const Entity& e, Material& m) {
       it = textures_.emplace(e.texture, id).first;
     }
     m.textures = it->second;
+    if (auto img = w_.assets.image(e.texture)) m.average = img->average;
   }
   if (!e.shader.empty()) {
     auto it = shaders_.find(e.shader);
@@ -251,6 +252,7 @@ void View::model(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
           if (s.textures < 0) s.textures = -2;
         }
         mat.textures = std::max(-1, s.textures);
+        if (s.base >= 0 && md->images[size_t(s.base)]) mat.average = md->images[size_t(s.base)]->average;
       }
       mat.color = mat.color * (o.e.mat.color == Vec3(0.8f, 0.8f, 0.8f) ? Vec3(1) : o.e.mat.color);
       mat.opacity *= o.e.mat.opacity;

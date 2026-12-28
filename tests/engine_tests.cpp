@@ -4,6 +4,7 @@
 #include <cstring>
 #include <iostream>
 #include "platform/args.h"
+#include "render/rays.h"
 #include "runtime/app.h"
 
 using namespace zino;
@@ -281,6 +282,57 @@ void start() { Object d = spawn("Door", vec3(-5, 1, 4)); d.play("Bob"); for (int
     CHECK(o->act.bones.empty());
   }
 }
+static void testRays() {  // the search trees must find what a check of every triangle finds
+  std::vector<MeshData> meshes = {shapes::box(), shapes::sphere(), shapes::torus(), shapes::rock(3)};
+  MeshData leaves, bent = shapes::cylinder(12);
+  for (auto& v : bent.v) bent.skin.push_back(v.pos.y > 0 ? gfx::SkinVertex{{1, 0, 0, 0}, {255, 0, 0, 0}} : gfx::SkinVertex{{0, 0, 0, 0}, {255, 0, 0, 0}});
+  meshes.push_back(bent);
+  FrameInput in;
+  in.joints = {Mat4(), Mat4::translate({0.8f, 0.5f, 0})};
+  uint32_t seed = 7;
+  auto rnd = [&] { seed = seed * 1664525u + 1013904223u; return float(seed >> 8) / 16777216.f; };
+  auto spot = [&](float s) { return Vec3(rnd() - 0.5f, rnd() - 0.5f, rnd() - 0.5f) * s; };
+  for (int i = 0; i < 90; i++) {
+    DrawItem d;
+    d.mesh = i % 5;
+    d.model = d.prev = Mat4::trs(spot(16), Quat::euler(spot(360)), Vec3(0.6f) + Vec3(rnd(), rnd(), rnd()) * 2.f);
+    if (d.mesh == 4) d.joints = 0;
+    d.box = AABB();
+    d.box.add(Vec3(-2.f));
+    d.box.add(Vec3(2.f));
+    d.box = d.box.transformed(d.model);
+    in.draws.push_back(d);
+  }
+  RayScene rs;
+  auto get = [&](int id) -> const MeshData* { return id >= 0 && id < int(meshes.size()) ? &meshes[size_t(id)] : nullptr; };
+  MeshData posed = bent;
+  for (size_t i = 0; i < posed.v.size(); i++) posed.v[i].pos = in.joints[posed.skin[i].joints[0]].point(posed.v[i].pos);
+  for (auto& m : meshes) m.computeBox();
+  posed.computeBox();
+  for (int round = 0; round < 2; round++) {  // the second time with one mesh gone and back, as when a level changes
+    if (round) { rs.forget(2); in.draws.erase(in.draws.begin(), in.draws.begin() + 30); }
+    CHECK(rs.build(in, get) == int(in.draws.size()));
+    int hits = 0, wrong = 0;
+    for (int i = 0; i < 1500; i++) {
+      Vec3 o = spot(30), d = normalize(spot(16) - o);
+      float best = 1e30f;
+      for (auto& it : in.draws) {
+        Mat4 inv = inverse(it.model);
+        float t = best;
+        const MeshData& m = it.mesh == 4 ? posed : meshes[size_t(it.mesh)];
+        if (m.raycast({inv.point(o), inv.dir(d)}, t)) best = std::min(best, t);
+      }
+      RayHitCpu h = rs.trace(o, d);
+      bool any = best < 1e29f;
+      hits += any;
+      wrong += any != (h.draw >= 0) || (any && std::fabs(h.t - best) > 1e-3f * std::max(1.f, best));
+    }
+    CHECK(hits > 300);
+    if (wrong > 2) printf("  %d of %d rays differ\n", wrong, hits);
+    CHECK(wrong <= 2);  // rays that graze an edge may go either way
+  }
+}
+
 static void testAudio() {
   Audio a(48000);
   std::vector<float> buf(4800 * 2);
@@ -369,7 +421,7 @@ int main(int argc, char** argv) {
     return problems.empty() ? 0 : 1;
   }
   std::string only = a.get("--only", "");
-  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"audio", testAudio}, {"samples", testSamples}};
+  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"rays", testRays}, {"audio", testAudio}, {"samples", testSamples}};
   for (auto& t : tests) {
     if (!only.empty() && only != t.name) continue;
     current = t.name;

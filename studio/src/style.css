@@ -147,6 +147,9 @@ em { font-style: normal; color: var(--bad); font-weight: 500; }
 .playbar { position: absolute; top: 10px; left: 50%; translate: -50%; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #1d1622b3; }
 .playbar button { background: none; min-height: 38px; }
 .playbar button:hover { background: #ffffff1f; }
+.photo { position: absolute; bottom: 12px; left: 50%; translate: -50%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 20px); padding: 8px; border-radius: 12px; background: #1d1622d9; }
+.photo span { min-width: 124px; padding-left: 4px; font-variant-numeric: tabular-nums; }
+.photo .progress { position: absolute; inset: 0 12px auto; height: 3px; border-radius: 2px; overflow: hidden; background: #ffffff26; } .photo .progress i { display: block; height: 100%; background: var(--accent, #ff6a2b); }
 .app.world .playbar button:first-child { display: none; }
 .app.code .playbar button:first-child { display: none; }
 
