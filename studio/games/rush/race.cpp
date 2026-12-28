@@ -577,6 +577,7 @@ bool iconPause() {
 
 void leave(string to) {
   if (mode == 3 && phase < 3 && attempt != "") { onlineAddText("attempt", attempt); onlineAdd("gaveUp", 1); online("finish"); attempt = ""; }
+  if (mode == 3 && to == "menu") save("back", 1);
   leaving = to; freeze(false); paused = false; playSound("whoosh", 0.5); }
 
 void pauseMenu() {

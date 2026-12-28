@@ -289,6 +289,12 @@ dialog { border: 0; border-radius: 16px; padding: 22px; width: min(400px, 90vw);
 dialog::backdrop { background: #1209168c; }
 dialog h2 { font-size: 19px; font-weight: 600; } dialog p { color: var(--soft); margin-top: 6px; } dialog input { margin-top: 14px; min-height: 42px !important; font-size: 16px; }
 .appform { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px 12px; } .appform > :is(h2, p, .icon, footer) { grid-column: 1 / -1; } .appform :is(h2, p, input, footer) { margin-top: 0; }
+.appform .kinds { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.appform .kinds label { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; margin: 0; padding: 12px 4px 10px; border-radius: 12px; background: var(--raised); text-align: center; cursor: pointer; grid-column: auto; font-size: 13px; line-height: 1.25; }
+.appform .kinds input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; } .appform .kinds .on { box-shadow: 0 0 0 2px var(--accent); } .appform .kinds label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; }
+.appform .signing { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; } .appform .signing small { flex: 1 1 100%; color: var(--soft); } .appform .signing button { background: var(--raised); }
+dialog:has(.appform) { width: min(520px, 94vw); max-height: 94vh; overflow: auto; }
+@media (max-width: 460px) { .appform .kinds { grid-template-columns: repeat(3, 1fr); } }
 .appform label { align-self: center; } .appform label small { display: block; grid-column: 1 / -1; color: var(--soft); } .appform label:has(small) { grid-column: 1 / -1; margin-bottom: -6px; } .appform label:has(small) + input { grid-column: 1 / -1; }
 .appform [aria-invalid=true] { outline: 2px solid var(--bad); } .appform .icon { display: flex; align-items: center; gap: 8px; } .appform .icon button { background: var(--raised); } .appform .icon img { border-radius: 16px; object-fit: cover; background: var(--raised); }
 dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; } dialog footer button { min-height: 42px; padding-inline: 18px; }

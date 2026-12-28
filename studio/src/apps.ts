@@ -10,7 +10,7 @@ export type FileSet = Record<string, Uint8Array>
 export interface Icons { app: Uint8Array; front: Uint8Array }  // 1024 pixels without see-through parts, and 432 pixels
 
 const COLOR = '#1d1622'
-const xml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+export const xml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const quoted = (s: string) => `"${s.replace(/[\\"]/g, '\\$&').replace(/[\r\n\t]/g, ' ')}"`
 
 /** A name like com.maya.coinisland, which both stores accept. */

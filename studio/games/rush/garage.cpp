@@ -56,7 +56,8 @@ void start() {
   showCar();
   if (load("mute") < 0.5) playMusic("garage", 0.5);
   if (mode == 4) mode = 3;
-  if (mode == 3) { go(3); online("challenge"); }
+  if (mode == 3 && load("back") > 0.5) { go(3); online("challenge"); }  // back from a race, not a fresh start
+  save("back", 0);
   if (mode == 1 && load("stage") >= 3) { save("stage", 0); save("mode", 0); mode = 0; }
 }
 

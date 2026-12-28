@@ -13,4 +13,4 @@ if (what === 'windows') {
 }
 mkdirSync('studio/public/shells', { recursive: true })
 writeFileSync(`studio/public/shells/${what}.json`, JSON.stringify(out))
-console.log(what, (data.length / 1e6).toFixed(1), 'MB program,', (out.data.length / 1e6).toFixed(1), 'MB packed')
+console.log(what, Math.round(data.length / 1000), 'KB program,', Math.round(out.data.length / 1000), 'KB packed')

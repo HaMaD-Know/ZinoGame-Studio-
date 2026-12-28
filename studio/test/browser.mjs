@@ -274,7 +274,9 @@ const parts = {
     await p.locator('.cards button', { hasText: 'Crash Lab' }).click()
     await until(p, PAUSED)
     await p.locator('.menu > button').click()
-    const [file] = await Promise.all([p.waitForEvent('download'), p.locator('[role=menu] button', { hasText: 'website' }).click()])
+    await p.locator('[role=menu] button', { hasText: 'Export game' }).click()
+    await p.locator('.kinds input[value=web]').check()
+    const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export .zip' }).click()])
     const zip = unzipSync(readFileSync(await file.path()))
     t('the zip holds page, engine and game', ['index.html', 'game.json', 'engine/zino.wasm', 'engine/zino.js'].every((f) => zip[f]), Object.keys(zip))
     const site = await serve((f) => zip[f] && Buffer.from(zip[f])), q = await browser.newPage({ viewport: { width: 480, height: 300 } }), errors = []
@@ -291,15 +293,39 @@ const parts = {
     t('it starts again without internet', kept > 6 && !errors.length, [kept, errors])
     await q.close()
   },
+  async programs(p, t) {  // the files themselves are checked closely in apps-made.test.ts
+    await p.locator('.cards button', { hasText: 'Crash Lab' }).click()
+    await until(p, PAUSED)
+    const get = async (kind, end) => {
+      await p.locator('.menu > button').click()
+      await p.locator('[role=menu] button', { hasText: 'Export game' }).click()
+      await p.locator(`.kinds input[value=${kind}]`).check()
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}-${kind}.png` })
+      const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export ' + end }).click()]), data = readFileSync(await file.path())
+      await p.locator('dialog').waitFor({ state: 'detached' })
+      if (process.env.APP) writeFileSync(process.env.APP + end, data)
+      return [file.suggestedFilename(), data]
+    }
+    const [exe, program] = await get('windows', '.exe')
+    t('a Windows program with the game inside', exe === 'Crash Lab.exe' && program.subarray(0, 2).toString() === 'MZ' && program.subarray(-16, -8).toString() === 'ZINOGAME', exe)
+    const [apk, app] = await get('android', '.apk'), a = unzipSync(app)
+    t('a signed Android app', apk === 'Crash Lab.apk' && app.includes('APK Sig Block 42') && !!a['classes.dex'] && !!a['assets/engine/zino.wasm'], Object.keys(a))
+    const key = await state(p, "() => localStorage.getItem('zino.sign.com.mygames.crashlab')")
+    await get('android', '.apk')
+    t('updates keep the same key', !!key && key === await state(p, "() => localStorage.getItem('zino.sign.com.mygames.crashlab')"))
+    const [ipa, ios] = await get('ios', '.ipa'), i = unzipSync(ios), info = new TextDecoder().decode(i['Payload/Game.app/Info.plist'])
+    t('an iPhone app', ipa === 'Crash Lab.ipa' && info.includes('com.mygames.crashlab') && !!i['Payload/Game.app/game/index.html'] && !!i['Payload/Game.app/AppIcon60x60@2x.png'], Object.keys(i))
+  },
   async apps(p, t, browser) {
     await p.locator('.cards button', { hasText: 'Crash Lab' }).click()
     await until(p, PAUSED)
     await p.locator('.menu > button').click()
-    await p.locator('[role=menu] button', { hasText: 'app' }).click()
+    await p.locator('[role=menu] button', { hasText: 'Export game' }).click()
+    await p.locator('.kinds input[value=stores]').check()
     await p.locator('#app-id').fill('Crash Lab')
-    t('a wrong app ID is pointed out', await p.getByRole('button', { name: 'Save app projects' }).isDisabled())
+    t('a wrong app ID is pointed out', await p.getByRole('button', { name: 'Export .zip' }).isDisabled())
     await p.locator('#app-id').fill('com.testing.crashlab')
-    const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save app projects' }).click()])
+    const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export .zip' }).click()])
     const zip = unzipSync(readFileSync(await file.path())), text = (f) => new TextDecoder().decode(zip[f] ?? new Uint8Array())
     if (process.env.APP) writeFileSync(process.env.APP, readFileSync(await file.path()))
     t('the zip holds both projects and the game', ['README.md', '.github/workflows/apps.yml', 'android/app/build.gradle', 'ios/Game.xcodeproj/project.pbxproj', 'ios/Game/Game.swift', 'game/index.html', 'game/engine/zino.wasm', 'game/game.json'].every((f) => zip[f]), Object.keys(zip))
