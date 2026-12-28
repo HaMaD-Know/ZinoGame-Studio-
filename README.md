@@ -11,11 +11,11 @@ These four games come with the Studio. Every picture is the engine's own output.
 
 ## What is in it
 
-**Graphics.** The renderer and all shaders are written for this engine. It uses deferred physically based shading, cascaded sun shadows and shadowed lamps, many small lights, a scattering sky with volumetric clouds, light shafts and fog, screen-space reflections and ambient occlusion, temporal anti-aliasing, bloom, depth of field, water, wind-blown grass, particles and 22 procedural materials. You can write your own surface shaders in the Studio.
+**Graphics.** The renderer and all shaders are written for this engine. It uses deferred physically based shading, cascaded sun shadows and shadowed lamps, many small lights, a scattering sky with volumetric clouds, light shafts and fog, screen-space reflections and ambient occlusion, temporal anti-aliasing, bloom, depth of field, water, wind-blown grass, particles and 21 procedural materials. You can write your own surface shaders in the Studio.
 
 **Physics.** [Jolt](https://github.com/jrouwe/JoltPhysics) drives rigid bodies, walking characters, cars and trigger zones.
 
-**Block coding.** About 150 blocks snap together. They write real C++, which you can read next to the blocks and take over by hand at any time.
+**Block coding.** 146 blocks snap together. They write real C++, which you can read next to the blocks and take over by hand at any time.
 
 **C++.** Scripts are C++ with 165 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
 

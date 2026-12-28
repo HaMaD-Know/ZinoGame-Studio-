@@ -2,7 +2,7 @@
 
 The renderer lives in `engine/render/renderer.cpp`. Its shaders are in `engine/shaders` and use one GLSL source for WebGL 2 and OpenGL 4.1.
 
-1. **Materials.** At startup `bake.glsl` paints 22 procedural materials into texture arrays. Meshes look them up from three sides and blend, so nothing stretches.
+1. **Materials.** At startup `bake.glsl` paints 21 procedural materials into texture arrays. Meshes look them up from three sides and blend, so nothing stretches.
 2. **Sky.** `atmosphere.glsl` works out light scattering for the time of day. `clouds.glsl` marches through a cloud layer. The result also lights the scene and appears in reflections.
 3. **Shadows.** The sun uses cascaded shadow maps that follow the camera. Up to eight more shadow maps go to nearby lamps.
 4. **Geometry.** Opaque objects, terrain and grass go into a G-buffer. Copies of the same mesh are drawn together.
