@@ -6,6 +6,7 @@ import type { NewObj, Item } from './catalog'
 import { blockScript } from './catalog'
 import { dataBytes, type EngineEvent, type Host } from './host'
 import { recall, remember, saveProject } from './db'
+import { Online } from './online'
 
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'sculpt'
 export type Panel = 'objects' | 'add' | 'inspect' | 'code' | 'console' | 'timeline' | null
@@ -83,6 +84,7 @@ export function syncAll() {
 }
 export function connect(h: Host) {
   host = h
+  online = new Online(h, () => get().project, h.canvas.parentElement!)
   h.onEvents = onEvents
   const names = h.command<Record<string, string[]>>('names') ?? {}
   set({ api: JSON.parse(h.api()), names })
@@ -127,8 +129,10 @@ export function log(kind: LogLine['kind'], text: string, script?: string, line?:
   if (!pendingLogs.length) setTimeout(() => { const add = pendingLogs.splice(0); set((s) => ({ logs: [...s.logs, ...add].slice(-300) })) }, 60)
   if (pendingLogs.length < 400) pendingLogs.push({ kind, text, script, line, n: ++logN })
 }
+let online: Online | undefined
 function onEvents(list: EngineEvent[]) {
   for (const e of list) {
+    if (online?.handle(e)) continue
     switch (e.type) {
       case 'log': log(e.kind === 'print' ? 'info' : e.kind, e.text, e.script, e.line); break
       case 'scriptError': set((s) => ({ problems: { ...s.problems, [e.script]: [...(s.problems[e.script] ?? []), { line: e.line, col: e.col, text: e.text }] } })); break
@@ -262,6 +266,7 @@ export function play() {
 export function stop() {
   if (!host || !get().playing) return
   host.stop()
+  online?.reset()
   set({ playing: false, paused: false })
   syncAll()
 }

@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && npm run player && vite build",
     "preview": "vite preview",
     "games": "node games/build.ts",
+    "service": "vite build --mode service",
     "app": "npm run build && node app.ts",
     "test:browser": "node test/browser.mjs",
     "test": "vitest run"

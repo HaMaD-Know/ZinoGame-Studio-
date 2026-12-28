@@ -5,6 +5,7 @@
 #include <set>
 #include <unordered_map>
 #include "audio/audio.h"
+#include "runtime/recording.h"
 #include "runtime/runner.h"
 #include "runtime/screens.h"
 #include "scene/scene.h"
@@ -46,7 +47,7 @@ struct Ride {
   float s = -1, side = 0, wall = 0, lost = 0, stuck = 0, safe = 0, jam = 0, crawl = 0;  // place along the road
   // engine
   float rpm = 900, shift = 0;
-  int gear = 1;
+  int gear = 1, crashes = 0;        // crashes: hard knocks so far
   bool braking = false;
   // looks
   float travel[4]{}, spin[4]{}, roll = 0, pitch = 0, bob = 0, bobV = 0;
@@ -76,6 +77,7 @@ struct Obj {
   float wheelSpin[4]{}, steer = 0, gas = 0;
   bool scriptDriven = false;
   std::unique_ptr<Ride> ride;
+  std::unique_ptr<Tape> tape;       // recorded, or playing a recording
   std::shared_ptr<Road> road;
   // --- glide
   bool gliding = false;
@@ -267,6 +269,19 @@ class World {
   void applyVolume();
   float speedOf(const Obj& o) const;              ///< metres per second
 
+  // ---- the game's online service. The host sends what scripts ask, and its answers land here
+  Json online = Json::object(), asking = Json::object();
+  void ask(const std::string& what);              ///< sends `asking`
+  void answer(const Json& fields);                ///< takes over the fields and tells every object "online"
+  const Json& answered(const std::string& path) const;  ///< "rows.2.name"
+  struct Typing { bool on = false; std::string title, text; int most = 16; } typing;
+  bool drawTyping = false;                        ///< the host has no text field, so scripts show what is typed
+  void typed(const std::string& text, bool done);
+
+  // ---- recordings
+  Tape& tape(Obj& o) { if (!o.tape) o.tape = std::make_unique<Tape>(); return *o.tape; }
+  void playTape(Obj& o, float from, float speed);
+
   // ---- roads and arcade cars
   Road* road() const { for (auto& o : objs_) if (o->road && !o->dead) return o->road.get(); return nullptr; }
   void layRoads();                                ///< builds changed roads and lets the ground meet them
@@ -289,6 +304,7 @@ class World {
   void stepCar(Obj& o, float h);
   void makeRide(Obj& o);
   void stepRide(Obj& o, float h);
+  void stepTape(Obj& o, float h);
   void steerRide(Obj& o, float h);
   void rideSound(Obj& o, float h);
   bool rideCamera(Obj& o, float dt);

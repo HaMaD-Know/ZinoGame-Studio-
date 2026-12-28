@@ -113,6 +113,7 @@ void World::play() {
   score = 0;
   shared.clear();
   hud = Hud();
+  typing.on = false;
   rig = Rig();
   env = sceneEnv;
   for (size_t i = 0; i < objs_.size(); i++) {
@@ -808,6 +809,7 @@ void World::step() {
     if (o.character >= 0) stepPlayer(o, h);
     if (o.vehicle >= 0) stepCar(o, h);
     if (o.ride) stepRide(o, h);
+    if (o.tape) stepTape(o, h);
     if (o.soundId && audio && o.e.sound) audio->update(o.soundId, o.e.sound->volume, o.e.sound->pitch, worldTrs(o).p);
   }
   syncBodies(h);

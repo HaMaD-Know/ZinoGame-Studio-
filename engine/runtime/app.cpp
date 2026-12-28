@@ -158,6 +158,7 @@ void App::look(float dx, float dy) { if (world.playing) world.input.look += {dx 
 void App::wheel(float dx, float dy, bool zoom) { if (world.playing) world.input.zoom += dy * 0.01f; else editor.wheel(dx, dy, zoom); }
 void App::key(const std::string& n, bool down) {
   if (world.playing) {
+    if (world.typing.on && down) return;
     if (controls.editing) { if (down && (n == "escape" || n == "enter")) controls.close(world); return; }
     if (down) controls.touch = false;
     if (world.ui.key(world, n, down)) return;
@@ -266,7 +267,13 @@ std::string App::command(const std::string& text) {
   else if (c == "music") audio.music(j["name"].str(), j["volume"].num(0.5f));
   else if (c == "pause") world.paused = j["on"].boolean();
   else if (c == "saved") { for (auto& [k, v] : j["values"].fields()) world.saved[k] = v.num(); }
-  else if (c == "forget") { world.assets.remove(j["id"].str()); view.forgetAsset(j["id"].str()); }
+  else if (c == "online") world.answer(j["data"]);
+  else if (c == "typed") world.typed(j["text"].str(), j["done"].boolean());
+  else if (c == "drawn") {  // the texts scripts draw right now, for tests
+    Json r = Json::array();
+    for (auto& d : world.drawing) if (d.kind == Draw::Text) r.push(d.text);
+    return r.dump();
+  } else if (c == "forget") { world.assets.remove(j["id"].str()); view.forgetAsset(j["id"].str()); }
   else if (c == "key") key(j["key"].str(), j["down"].boolean());
   else if (c == "model") {
     Json r = Json::object();

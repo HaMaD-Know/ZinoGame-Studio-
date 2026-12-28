@@ -70,7 +70,7 @@ export interface Project {
   assets: Asset[]
   shaders: ShaderDoc[]
   screens?: UiScreen[]
-  settings: { uiStyle?: string; music?: string; musicVolume?: number; orientation?: string; app?: { id: string; version: string; build: number; orientation: 'any' | 'landscape' | 'portrait'; icon?: string } }
+  settings: { online?: string; challenge?: import('./challenge').ChallengeCfg; uiStyle?: string; music?: string; musicVolume?: number; orientation?: string; app?: { id: string; version: string; build: number; orientation: 'any' | 'landscape' | 'portrait'; icon?: string } }
 }
 export interface LogLine { kind: 'info' | 'warn' | 'error'; text: string; script?: string; line?: number; n: number }
 export interface Problem { line: number; col: number; text: string }

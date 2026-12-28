@@ -161,7 +161,14 @@ void World::stepRide(Obj& o, float h) {
   const CarCfg& c = *o.e.car;
   if (o.body < 0) return;
   bool mine = o.e.id == playerId && !ended && c.drivable && !o.scriptDriven && r.pilot <= 0, near = length(o.e.pos - camera.pos) < 90;
-  if (r.pilot > 0) steerRide(o, h);
+  const bool taped = o.tape && o.tape->playing;
+  Moment now = taped ? o.tape->play.at(o.tape->at) : Moment();
+  if (taped) {
+    r.gas = now.braking ? -0.8f : now.speed > 0.5f ? 1.f : 0.f;
+    r.steerIn = now.steer;
+    r.hand = now.drift != 0;
+    r.nitroKey = now.nitroOn;
+  } else if (r.pilot > 0) steerRide(o, h);
   else if (mine) {
     Vec2 v = input.stick;
     auto key = [&](const char* a, const char* b) { return input.key(a) || input.key(b) ? 1.f : 0.f; };
@@ -351,7 +358,8 @@ void World::stepRide(Obj& o, float h) {
 
   // ---- walls
   r.wall = std::max(0.f, r.wall - h);
-  if (rd && !rd->at.empty()) {
+  if (taped) r.lost = r.stuck = 0;
+  else if (rd && !rd->at.empty()) {
     float sd = spot.side < 0 ? -1.f : 1.f, reach = std::fabs(dot(f, spot.at.right)) * r.size.z * 0.5f + std::fabs(dot(f, spot.at.dir)) * r.size.x * 0.5f, lim = rd->railAt(spot.at) - 0.22f - reach;
     bool rail = spot.at.flags & (sd < 0 ? Road::RailLeft : Road::RailRight) || spot.at.flags & (Road::Bridge | Road::Tunnel);
     if (rail && std::fabs(spot.side) > lim && spot.height > -2 && spot.height < 3.5f) {
@@ -371,6 +379,7 @@ void World::stepRide(Obj& o, float h) {
           Vec3 at = p + out * reach + f * (r.size.z * 0.3f);
           burst("scrape", at, clamp(into / 9, 0.12f, 1.f));
           if (into > 2.5f && r.wall <= 0) {
+            r.crashes++;
             if (audio) audio->playAt("thud", at, 70, saturate(into / 13), rng.range(0.9f, 1.15f));
             if (mine) { rig.shake = clamp(into / 30, 0.05f, 0.4f); rig.shakeTime = 0.3f; send(o, "wall"); }
           }
@@ -383,11 +392,28 @@ void World::stepRide(Obj& o, float h) {
     r.lost = gone ? r.lost + h : 0;
     if (r.lost > 0.9f) { rescue(o); return; }
   } else if (p.y < -60) { rescue(o); return; }
-  r.stuck = std::fabs(r.gas) > 0.4f && !r.held && length(v) < 1.2f ? r.stuck + h : 0;
+  r.stuck = std::fabs(r.gas) > 0.4f && !r.held && !taped && length(v) < 1.2f ? r.stuck + h : 0;
   if (r.stuck > 2.6f) { rescue(o); return; }
   r.safe = std::max(0.f, r.safe - h);
   if (r.held) { v.x *= 0.7f; v.z *= 0.7f; w = w * 0.6f; }
 
+  if (taped) {  // the recording decides where the car is; everything above only made the sounds, smoke and wheels right
+    float go = o.tape->speed * h;
+    Moment next = o.tape->play.at(o.tape->at + go);
+    v = (next.pos - now.pos) / h;
+    w = {};
+    if (length(v) > 200) v = {};
+    phys_->setTransform(o.body, now.pos, now.rot);
+    o.e.pos = o.sync.p = now.pos;
+    o.e.rot = o.sync.r = now.rot;
+    r.drift = now.drift;
+    r.level = now.level;
+    r.nitro = now.nitro;
+    r.nitroOn = now.nitroOn;
+    r.boost = now.boost ? std::max(r.boost, 0.1f) : 0;
+    r.held = false;
+    sp = now.speed * std::min(1.f, std::fabs(o.tape->speed));
+  }
   phys_->setVelocity(o.body, v);
   phys_->setSpin(o.body, w);
   r.speed = sp;

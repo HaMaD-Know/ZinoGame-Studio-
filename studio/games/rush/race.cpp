@@ -33,6 +33,17 @@ int lap = 1, style = 0, lastBeep = 9, resultPage = 0, reward = 0, cash = 0;
 float power = 0.4, wrong = 0, driftTime = 0, airBest = 0, flash = 0, shown = 0, fade = 1, orbit = 0, draftTime = 0, rocket = 0;
 bool paused = false, bonnet = false, newRecord = false;
 string leaving = "";
+// the three-day challenge: other drivers as ghosts, and what counts for the score
+vector<Object> riders;
+vector<string> riderNames;
+string attempt = "";
+bool asked = false, sent = false, riding = false;
+float slideTime = 0, offTime = 0;
+int slideStyle = 0;
+// watching a drive
+bool still = false;
+float rate = 1;
+string splits = "";
 vector<int> prize = {1500, 1100, 850, 650, 500, 400, 300, 200};
 vector<int> cupPoints = {10, 8, 6, 5, 4, 3, 2, 1};
 vector<string> suffix = {"st", "nd", "rd", "th", "th", "th", "th", "th"};
@@ -53,6 +64,132 @@ float around(float d) {  // the short way round the lap
 }
 void music() { if (load("mute") < 0.5) playMusic(songs[track], 0.42); else stopMusic(); }
 
+/// The others of the challenge drive along as ghosts, each the way they really drove.
+void onMessage(string what) {
+  if (what == "ghost") { keepGhost(); return; }
+  if (what != "online" || !asked || onlineText("answer") != "begin") return;
+  asked = false;
+  attempt = onlineText("attempt");
+  for (int i = 0; i < onlineCount("ghosts") && i < 3; i++) {
+    string at = "ghosts." + to_string(i) + ".";
+    Object o = ghost.clone();
+    int kind = carNumber(onlineText(at + "car"));
+    if (!o.loadRecording(onlineText(at + "run"))) { o.destroy(); continue; }
+    o.setSize(carLength(kind));
+    o.setShape(carShape(kind));
+    o.setColor(onlineText(at + "color", "#bfe9ff"));
+    o.hide();
+    riders.push_back(o);
+    riderNames.push_back(onlineText(at + "name"));
+  }
+}
+void rideAlong() {
+  for (int i = 0; i < riders.size(); i++) {
+    Object o = riders[i];
+    if (!riding) { o.playRecording(0, 1); }
+    float d = distance(o.position(), racers[me].car.position());
+    if (o.recordingTime() >= o.recordingLength() - 0.05) { o.hide(); continue; }
+    o.setOpacity(clamp(d / 16, 0.06, 0.5));
+    o.show();
+    if (d > 80 || d < 4) continue;
+    vec3 p = onScreen(o.position() + vec3(0, 1.5, 0));
+    if (p.z < 3) continue;
+    drawOpacity(clamp((80 - d) / 25, 0.0, 1.0));
+    words(riderNames[i], p.x, p.y, clamp(200 / p.z, 14.0, 24.0), "#bfe9ff", "center", 0.6);
+    drawOpacity(1);
+  }
+  riding = true;
+}
+void sendDrive() {
+  Object car = racers[me].car;
+  car.record(false);
+  if (attempt == "") return;
+  sent = true;
+  onlineAddText("attempt", attempt);
+  onlineAdd("time", raceTime);
+  onlineAdd("drift", slideTime);
+  onlineAdd("tricks", style - slideStyle);
+  onlineAdd("hits", car.crashes());
+  onlineAdd("off", offTime);
+  onlineAddText("laps", splits);
+  onlineAddText("run", car.recording());
+  online("finish");
+}
+
+// ---------------------------------------------------------------- the admin watches a drive
+void watchStart() {
+  Object car = racers[me].car;
+  int kind = carNumber(onlineText("watch.car"));
+  car.setSize(carLength(kind));
+  car.setShape(carShape(kind));
+  car.setColor(onlineText("watch.color", "#c3121a"));
+  racers[me].color = onlineText("watch.color", "#c3121a");
+  racers[me].name = onlineText("watch.name");
+  if (!car.loadRecording(onlineText("watch.run"))) { note("This recording can't be played", PINK); return; }
+  phase = 4;
+  cameraView("third");
+}
+void watching(float dt) {
+  Object car = racers[me].car;
+  if (!riding) { car.playRecording(0, 1); riding = true; }
+  float at = car.recordingTime(), all = car.recordingLength(), jump = 0;
+  board4(at);
+  dial();
+  driftMeter();
+  map();
+  // the bar at the bottom: play, back, forward, speed, and where in the drive we are
+  float y = 636, x = 66, bw = W - 132;
+  bool compact = W < 1000;
+  panel(x - 20, y - 24, bw + 40, 92, "#120b1cd8");
+  float tx = x + 250, tw = bw - 250 - 210;
+  bool flip = keyPressed("space") || keyPressed("enter") || tapped(x - 14, y - 6, 60, 56);
+  if (still) { for (int i = 0; i < 9; i++) drawBox(x + 6 + i * 2, y + 6 + i * 1.6, 2, 32 - i * 3.2, CREAM); }
+  else { drawBox(x + 4, y + 6, 8, 32, CREAM, 2); drawBox(x + 18, y + 6, 8, 32, CREAM, 2); }
+  title("-5", x + 80, y + 33, 28, CREAM, "center");
+  title("+5", x + 140, y + 33, 28, CREAM, "center");
+  title(to_string(int(rate)) + "x", x + 200, y + 33, 28, rate > 1 ? GOLD : CREAM, "center");
+  if (keyPressed("left") || keyPressed("a") || tapped(x + 50, y - 6, 60, 56)) jump = -5;
+  if (keyPressed("right") || keyPressed("d") || tapped(x + 110, y - 6, 60, 56)) jump = 5;
+  if (keyPressed("up") || tapped(x + 170, y - 6, 60, 56)) { rate = rate >= 4 ? 1 : rate * 2; car.playRecording(at, still ? 0 : rate); }
+  drawBox(tx, y + 18, tw, 8, "#ffffff38", 4);
+  float f = all > 0 ? at / all : 0;
+  if (f > 0.005) drawBox(tx, y + 18, tw * f, 8, GOLD, 4);
+  drawBox(tx + tw * f - 8, y + 14, 16, 16, CREAM, 8);
+  words(clockText(max(0.01, at)), tx + tw + 14, y + 29, 19, CREAM);
+  if (pointerDown() && pointerIn(tx - 10, y - 4, tw + 20, 52)) jump = clamp((pointerX() - tx) / tw, 0.0, 1.0) * all - at;
+  if (flip) { still = !still; if (!still && at >= all - 0.1) at = 0; car.playRecording(at, still ? 0 : rate); }
+  if (abs(jump) > 0.3) car.playRecording(clamp(at + jump, 0.0, all), still ? 0 : rate);
+  okKey = false;
+  if (button(0, compact ? "Back" : "Done", W - 66 - 118, y - 8, 118, 60, 26) || keyPressed("escape")) { online("watched"); leave("menu"); }
+}
+/// Name, score and time of the drive that is watched.
+void board4(float at) {
+  drawFade(0, 0, 620, 280, "#120b1ce8", "#120b1c00");
+  title(racers[me].name, 40, 78, 48, CREAM);
+  words(trackName(track) + ",  " + onlineText("watch.car"), 44, 110, 21, GOLD);
+  words(points(int(onlineNumber("watch.score"))) + " points  =  " + points(int(onlineNumber("watch.timePoints"))) + " time  +  " + points(int(onlineNumber("watch.skillPoints"))) + " skill", 44, 140, 20, CREAM);
+  int l = 1;
+  float before = 0, now = 0;
+  string s = onlineText("watch.laps");
+  float sum = 0;
+  for (int i = 0; i < 3; i++) {
+    float one = toNumber(part(s, i));
+    if (one <= 0) break;
+    words("Lap " + to_string(i + 1) + "  " + clockText(one), 44, 172 + i * 26, 19, at >= sum && at < sum + one ? GOLD : "#e6d8ea");
+    sum += one;
+  }
+}
+string part(string list, int n) {
+  string out = "";
+  int k = 0;
+  for (int i = 0; i < list.size(); i++) {
+    string c = list.substr(i, 1);
+    if (c == " ") { k++; continue; }
+    if (k == n) out = out + c;
+  }
+  return out;
+}
+
 void start_race() {
   string id = self.tag();
   track = id == "fort" ? 1 : id == "neon" ? 2 : 0;
@@ -69,13 +206,14 @@ void start_race() {
   for (int i = 0; i < 8; i++) {
     Racer r;
     r.car = i == me ? find("Player") : find("Rival " + to_string(i + 1));
-    if (i < me && mode == 2) { r.car.destroy(); continue; }
+    if (i < me && mode >= 2) { r.car.destroy(); continue; }
     if (i == me) {
       r.name = "You";
       r.color = paints[paint];
       r.car.setSize(carLength(kind));
       r.car.setShape(carShape(kind));
       // the 800 is light and loves to slide, the Alto is faster and holds the road better
+      if (mode >= 3) { motor = 2; tyres = 2; tank = 2; power = 0.6; }  // the same for everyone
       if (kind == 0) { r.car.setCar(158 + motor * 4, 11.8 + motor * 0.6, 1.6 + tyres * 0.07); r.car.setCarStyle("drift", 1.2); }
       else r.car.setCar(163 + motor * 4, 11 + motor * 0.6, 1.66 + tyres * 0.07);
       r.car.setCarStyle("steering", steers[clamp(int(load("steer", 1)), 0, 2)]);
@@ -96,7 +234,7 @@ void start_race() {
     r.dist = around(r.last - startAt);
     racers.push_back(r);
   }
-  if (mode == 2) {
+  if (mode >= 2) {
     me = 0;
     racers[0].car.putOnRoad(startAt - 6);
     racers[0].last = racers[0].car.roadDistance();
@@ -114,6 +252,13 @@ void start_race() {
   for (int i = 0; i < countTag("loose"); i++) loose.push_back(tagged("loose", i));
   bonnet = load("bonnet") > 0.5;
   music();
+  if (mode == 3) {
+    onlineAddText("level", id);
+    onlineAddText("car", carName(kind));
+    onlineAddText("color", paints[paint]);
+    online("begin");
+    asked = true;
+  } else if (mode == 4) watchStart();
 }
 
 // ---------------------------------------------------------------- the race itself
@@ -148,6 +293,7 @@ void keepGhost() {
 
 void lapDone() {
   float took = lapTime;
+  splits = splits + (splits != "" ? " " : "") + to_string(took);
     if (raceBest <= 0 || took < raceBest) raceBest = took;
     if (record <= 0 || took < record) {
       record = took;
@@ -163,7 +309,6 @@ void lapDone() {
     if (lap == laps) note("Last lap!", PINK);
   }
 }
-void onMessage(string what) { if (what == "ghost") { keepGhost(); } }
 
 void progress(float dt) {
   for (int i = 0; i < racers.size(); i++) {
@@ -242,11 +387,12 @@ void things(float dt) {
 
 void tricks(float dt) {
   Object car = racers[me].car;
-  if (car.isDrifting()) driftTime += dt;
+  if (car.isDrifting()) { driftTime += dt; slideTime += dt; }
   else {
     if (driftTime > 1.1) {
       int points = int(driftTime * 40);
       style += points;
+      slideStyle += points;
       note((driftTime > 3 ? "Super drift  +" : "Drift  +") + to_string(points), driftTime > 3 ? PINK : TEAL);
     }
     driftTime = 0;
@@ -257,6 +403,7 @@ void tricks(float dt) {
     if (airBest > 0.55) { int points = int(airBest * 120); style += points; note("Big air  +" + to_string(points), GOLD); }
     airBest = 0;
   }
+  if (car.isOffRoad()) offTime += dt;
   if (t > 8 && car.slipstream() > 0.6) draftTime += dt; else draftTime = 0;
   if (draftTime > 1.2) { draftTime = -4; style += 40; note("Slipstream  +40", TEAL); }
   vec3 way = roadDirection(racers[me].last);
@@ -300,7 +447,8 @@ void finish() {
   playSound(p <= 3 ? "win" : "lose", 0.8);
   if (p <= 3) playSound("cheer", 0.5);
   stopMusic();
-  if (mode == 2) reward = newRecord ? 600 : 200;
+  if (mode == 3) sendDrive();
+  if (mode >= 2) reward = newRecord ? 600 : 200;
   else reward = int(prize[p - 1] * (0.8 + level * 0.25));
   reward += style;
   save("cash", cash + reward);
@@ -318,7 +466,7 @@ void dial() {
   Object car = racers[me].car;
   float speed = car.carSpeed(), n = car.nitro();
   bool touch = usingTouch();
-  float x = touch ? W / 2 : W - 128, y = touch ? 648 : 586, r = touch ? 58 : 92;
+  float x = touch ? W / 2 : W - 128, y = mode == 4 ? 480 : touch ? 648 : 586, r = touch ? 58 : 92;
   if (touch) { drawStyle(0, 0, 0); drawBox(x - 70, y - 66, 140, 132, "#120b1c70", 66); }
   else { drawBox(x - r - 14, y - r - 14, (r + 14) * 2, (r + 14) * 2, "#120b1c90", r + 14); }
   drawRing(x, y, r, 10, "#ffffff2c", -130, 130);
@@ -364,7 +512,7 @@ void map() {
 
 void board() {
   float x = 38;
-  if (mode != 2) {
+  if (mode < 2) {
     int p = racers[me].place;
     drawStyle(0.2, 0.7, 0.9);
     drawText(to_string(p), x, 118, 116, p == 1 ? GOLD : CREAM);
@@ -427,7 +575,9 @@ bool iconPause() {
   return tapped(x - 10, y - 14, 80, 70) || keyPressed("escape") || keyPressed("p");
 }
 
-void leave(string to) { leaving = to; freeze(false); paused = false; playSound("whoosh", 0.5); }
+void leave(string to) {
+  if (mode == 3 && phase < 3 && attempt != "") { onlineAddText("attempt", attempt); onlineAdd("gaveUp", 1); online("finish"); attempt = ""; }
+  leaving = to; freeze(false); paused = false; playSound("whoosh", 0.5); }
 
 void pauseMenu() {
   drawBox(0, 0, W, 720, "#120b1cb0");
@@ -446,6 +596,11 @@ void pauseMenu() {
 }
 
 // ---------------------------------------------------------------- fly-over, countdown, results
+string ghostNames() {
+  string s = "";
+  for (int i = 0; i < riderNames.size(); i++) s = s + (i == 0 ? "" : i == riderNames.size() - 1 ? " and " : ", ") + riderNames[i];
+  return s;
+}
 void flyOver(float dt) {
   int shot = int(t / 2.4);
   float f = t / 2.4 - shot, s = startAt;
@@ -459,11 +614,15 @@ void flyOver(float dt) {
   float in = min(1.0, t * 2), out = clamp((7.0 - t) * 3, 0.0, 1.0);
   drawOpacity(in * out);
   drawFade(0, 470, W, 250, "#120b1c00", "#120b1ce0", true);
-  string head = mode == 1 ? "Championship, race " + to_string(int(load("stage")) + 1) + " of 3" : mode == 2 ? "Time trial" : "Race";
+  string head = mode == 1 ? "Championship, race " + to_string(int(load("stage")) + 1) + " of 3" : mode == 2 ? "Time trial" : mode == 3 ? "3-day challenge" : "Race";
   words(head, 74 - (1 - in) * 60, 572, 24, GOLD, "left", 0.5);
   title(trackName(track), 70 - (1 - in) * 120, 640, 76, CREAM);
   words(trackBlurb(track), 74, 678, 22, CREAM);
   drawOpacity(1);
+  if (mode == 3) {
+    words(asked ? "Getting the other drivers" : attempt == "" ? onlineText("problem", "No connection") + ". This race is only practice" : riders.size() > 0 ? "You race the ghosts of " + ghostNames() : "This race counts", W / 2, 110, 22, attempt == "" && !asked ? PINK : CREAM, "center", 0.5);
+    if (asked && t < 14) return;  // the clock on the server has started, and the ghosts are on their way
+  }
   if (t > 7.1 || okKey || (t > 0.5 && tapped(0, 0, W, 720))) {
     phase = 1;
     t = 0;
@@ -495,10 +654,46 @@ void countdown(float dt) {
       racers[i].car.holdCar(false);
       if (i != me) racers[i].car.autoDrive(racers[i].skill);
     }
+    if (mode == 3) racers[me].car.record(true);
     if (rocket > 0) { racers[me].car.boost(0.5, 1.3); note("Flying start!", GOLD); style += 50; }
   }
 }
 
+void challengeResult(float x, float y, float w) {
+  bool in = sent && onlineText("answer") == "finish";
+  int score = int(onlineNumber("done.score")), record = int(onlineNumber("done.record")), before = int(onlineNumber("done.before")), now = int(onlineNumber("me.rank"));
+  string problem = onlineText("problem");
+  title("3-day challenge", x, 96, 52, CREAM);
+  if (!sent || !in || problem != "") {
+    panel(x, y, w, 130);
+    words("Your time", x + 34, y + 52, 26, CREAM);
+    title(clockText(raceTime), x + w - 34, y + 54, 36, GOLD, "right");
+    words(!sent ? "Only practice: there was no connection at the start" : !in ? "Sending your drive" : problem, x + 34, y + 100, 19, sent && !in ? CREAM : PINK);
+    return;
+  }
+  float f = min(1.0, shown * 1.4);
+  panel(x, y, w, 196);
+  words("Time  " + clockText(raceTime), x + 28, y + 44, 24, CREAM);
+  words(points(int(onlineNumber("done.time") * f)), x + w - 28, y + 44, 26, CREAM, "right", 0.5);
+  words("Skill:  slides, tricks and a clean drive", x + 28, y + 84, w < 560 ? 19 : 24, CREAM);
+  words("+ " + points(int(onlineNumber("done.skill") * f)), x + w - 28, y + 84, 26, CREAM, "right", 0.5);
+  drawBox(x + 28, y + 102, w - 56, 2, "#ffffff40");
+  title(record ? "Your best here!" : "Score", x + 28, y + 152, 34, record ? GOLD : CREAM);
+  title(points(int(score * f)), x + w - 28, y + 156, 50, GOLD, "right");
+  words(before == 0 || before == now ? "Rank " + to_string(now) + " of " + to_string(int(onlineNumber("players"))) + ",  " + onlineText("me.title") : "From rank " + to_string(before) + " to rank " + to_string(now) + ",  " + onlineText("me.title"), x + 28, y + 184, 19, TEAL);
+  int at = 0;
+  for (int i = 0; i < onlineCount("rows"); i++) if (onlineNumber("rows." + to_string(i) + ".me") > 0) at = i;
+  int from = clamp(at - 1, 0, max(0, onlineCount("rows") - 4));
+  for (int k = 0; k < 4 && from + k < onlineCount("rows"); k++) {
+    string r = "rows." + to_string(from + k) + ".";
+    bool mine = onlineNumber(r + "me") > 0;
+    float yy = y + 208 + k * 46;
+    panel(x, yy, w, 41, mine ? "#ff2e6ed8" : "#120b1cd0");
+    title(to_string(int(onlineNumber(r + "rank"))), x + 36, yy + 30, 24, CREAM, "center");
+    words(onlineText(r + "name"), x + 74, yy + 29, 22, CREAM, "left", 0.5);
+    words(points(int(onlineNumber(r + "score"))), x + w - 24, yy + 29, 22, CREAM, "right", 0.5);
+  }
+}
 void results(float dt) {
   Object car = racers[me].car;
   orbit += dt * 14;
@@ -509,7 +704,7 @@ vec3 eye = p + d * (cos(a) * -6.5) + r * (sin(a) * 6.5) + vec3(0, 1.7, 0), side 
   cameraFrom(eye, p + vec3(0, 0.3, 0) - side * room);
   if (t < 1.4) {
     int q = racers[me].place;
-    string s = mode == 2 ? (newRecord ? "New record!" : "Finished") : to_string(q) + suffix[q - 1] + (q == 1 ? "  Winner!" : "");
+    string s = mode >= 2 ? (newRecord && mode == 2 ? "New record!" : "Finished") : to_string(q) + suffix[q - 1] + (q == 1 ? "  Winner!" : "");
     float in = min(1.0, t * 5);
     title(s, W / 2, 300, 60 + 60 * in, q == 1 ? GOLD : CREAM, "center");
     return;
@@ -517,7 +712,8 @@ vec3 eye = p + d * (cos(a) * -6.5) + r * (sin(a) * 6.5) + vec3(0, 1.7, 0), side 
   shown += dt;
   bool cup = mode == 1, last = cup && int(load("stage")) >= 3;
   float w = min(620.0, W - 120), x = 60, y = 128;
-  if (mode == 2) {
+  if (mode == 3) challengeResult(x, y, w);
+  else if (mode == 2) {
     title("Time trial", x, 96, 56, CREAM);
     panel(x, y, w, 200);
     words("Best lap today", x + 34, y + 58, 26, CREAM);
@@ -551,7 +747,7 @@ vec3 eye = p + d * (cos(a) * -6.5) + r * (sin(a) * 6.5) + vec3(0, 1.7, 0), side 
       drawOpacity(1);
     }
   }
-  float gy = mode == 2 ? 350 : 544;
+  float gy = mode == 2 ? 350 : mode == 3 ? 552 : 544;
   if (resultPage == 0) {
     words("Prize  " + money(reward - style) + "    Style  " + money(style), x + 14, gy + 20, 23, GOLD, "left", 0.5);
     words("In the bank  " + money(cash + reward), x + 14, gy + 50, 20, CREAM);
@@ -564,14 +760,15 @@ vec3 eye = p + d * (cos(a) * -6.5) + r * (sin(a) * 6.5) + vec3(0, 1.7, 0), side 
     else leave(trackId(track));
     return;
   }
-  if (!(cup && last && resultPage == 1) && button(1, "Garage", x + 284, 622, 220, 60, 30)) leave("menu");
+  if (!(cup && last && resultPage == 1) && button(1, mode == 3 ? "Ranks" : "Garage", x + 284, 622, 220, 60, 30)) leave("menu");
 }
 
 void start() { showTouchSettings(false); start_race(); }
 
 void update(float dt) {
   readKeys();
-  if (paused) { pauseMenu(); if (!paused || leaving != "") okKey = false; }
+  if (phase == 4) watching(dt);
+  else if (paused) { pauseMenu(); if (!paused || leaving != "") okKey = false; }
   else {
     t += dt;
     if (rocket > 0) rocket -= dt;
@@ -587,6 +784,7 @@ void update(float dt) {
       things(dt);
       tricks(dt);
       ghosts(dt);
+      if (mode == 3) rideAlong();
       if (keyPressed("r")) racers[me].car.resetCar();
       if (keyPressed("v")) { bonnet = !bonnet; save("bonnet", bonnet ? 1 : 0); cameraView(bonnet ? "bonnet" : "third"); }
       if (t < 1) title("Go!", W / 2, 260, 120 + t * 50, GOLD, "center");

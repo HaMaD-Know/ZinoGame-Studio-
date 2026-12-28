@@ -38,6 +38,14 @@ string clockText(float t) {
   int c = int(t * 100 + 0.5);
   return to_string(c / 6000) + ":" + two(c / 100 % 60) + "." + two(c % 100);
 }
+/// "2 d 04:12:09", for how long something still takes.
+string longTime(float left) {
+  int s = int(max(0.0, left)), d = s / 86400;
+  return (d > 0 ? to_string(d) + " d " : "") + two(s / 3600 % 24) + ":" + two(s / 60 % 60) + ":" + two(s % 60);
+}
+string points(int n) { return n >= 1000 ? to_string(n / 1000) + "," + two(n % 1000 / 10) + to_string(n % 10) : to_string(n); }
+string titleColor(string t) { return t == "Champion" || t == "Gold" ? GOLD : t == "Podium" ? TEAL : t == "Silver" ? "#cfd6e6" : "#e0a070"; }
+int carNumber(string name) { return name == "Maruti Alto" ? 1 : 0; }
 string money(int n) {
   string s = to_string(n);
   if (n >= 100000) s = to_string(n / 100000) + "," + two(n / 1000 % 100) + "," + two(n % 1000 / 10) + to_string(n % 10);

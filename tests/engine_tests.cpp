@@ -683,6 +683,123 @@ static void testRushKeys() {
     CHECK(me->ride->speed > 5);
   }
 }
+/// A drive that is recorded, turned into text and played again has to look the same.
+static void testRecording() {
+  Json project = Json::parse(readFile("games/rush.zino"));
+  std::vector<Vec3> way;
+  std::string text;
+  for (int pass = 0; pass < 2; pass++) {
+    World w;
+    w.loadProject(project);
+    w.openScene("fort");
+    std::vector<uint32_t> others;
+    for (auto& o : w.objects()) if (!o->e.scripts.empty() || (o->e.car && o->e.name != "Player")) others.push_back(o->e.id);
+    for (uint32_t id : others) w.remove(id);
+    w.play();
+    Obj* me = w.get(w.playerId);
+    CHECK(me && me->ride);
+    if (!me || !me->ride) return;
+    for (int i = 0; i < 30; i++) w.step();
+    if (!pass) { me->ride->pilot = 1; w.tape(*me).on = true; }
+    else { CHECK(w.tape(*me).play.read(text)); w.playTape(*me, 0, 1); }
+    float worst = 0, slides = 0;
+    for (int i = 0; i < 60 * 40; i++) {
+      w.step();
+      if (!pass) way.push_back(me->e.pos);
+      else { if (i < 60 * 39) worst = std::max(worst, length(me->e.pos - way[size_t(i)])); slides += me->ride->drift != 0; }
+    }
+    if (!pass) text = w.tape(*me).rec.text();
+    else {
+      printf("  %zu letters for 40 s, at most %.2f m off, %.1f s of slides\n", text.size(), worst, slides / 60);
+      CHECK(worst < 0.6f);
+      CHECK(slides > 0 && text.size() < 12000);
+      w.playTape(*me, 10, 0);  // seeking, and standing still there
+      for (int i = 0; i < 60; i++) w.step();
+      CHECK(length(me->e.pos - way[600]) < 1.2f);
+    }
+  }
+  Recording bad;
+  CHECK(!bad.read("hello") && !bad.read("z1:AAAA") && bad.seconds() == 0);
+  // the online service: what a script asks reaches the host, and answers can be read by path
+  World w;
+  std::vector<Json> out;
+  w.onEvent = [&](const Json& j) { out.push_back(j); };
+  w.asking.set("day", 2);
+  w.ask("begin");
+  CHECK(out.size() == 1 && out[0]["do"].str() == "begin" && out[0]["day"].integer() == 2 && out[0]["type"].str() == "online");
+  w.answer(Json::parse(R"({"rows":[{"name":"A"},{"name":"B","score":12}],"left":9})"));
+  w.answer(Json::parse(R"({"left":8})"));
+  CHECK(w.answered("rows.1.name").str() == "B" && w.answered("rows.1.score").num() == 12 && w.answered("left").num() == 8 && w.answered("rows.7.name").isNull() && w.answered("rows.x").isNull() && w.answered("").isNull());
+}
+/// The three-day challenge from the game's side: the race is recorded, sent, and can be watched again.
+static void testChallenge() {
+  Json project = Json::parse(readFile("games/rush.zino"));
+  std::string run, laps;
+  float time = 0;
+  for (int pass = 0; pass < 2; pass++) {  // the second race has the first one as a ghost
+    World w;
+    std::vector<Json> asks;
+    std::string errors;
+    w.onEvent = [&](const Json& j) { if (j["type"].str() == "online") asks.push_back(j); else if (j["kind"].str() == "error" || j["type"].str() == "scriptError") errors += j["text"].str() + "\n"; };
+    w.loadProject(project);
+    w.openScene("neon");
+    w.saved["mode"] = 3;
+    w.saved["car"] = 1;
+    w.play();
+    w.update(kStep + 1e-6f);
+    CHECK(asks.size() == 1 && asks[0]["do"].str() == "begin" && asks[0]["level"].str() == "neon" && asks[0]["car"].str() == "Maruti Alto");
+    Json a = Json::object(), ghosts = Json::array(), g = Json::object();
+    a.set("answer", "begin"); a.set("attempt", "abc-def"); a.set("problem", "");
+    if (pass) { g.set("name", "Asha"); g.set("car", "Maruti 800"); g.set("color", "#ff0000"); g.set("run", run); ghosts.push(g); }
+    a.set("ghosts", ghosts);
+    for (int i = 0; i < 60; i++) w.update(kStep + 1e-6f);
+    w.answer(a);
+    asks.clear();
+    Obj* me = w.get(w.playerId);
+    if (!me || !me->ride) { CHECK(false); return; }
+    float seen = 0;
+    for (int i = 0; i < 60 * 260 && asks.empty(); i++) {
+      if (!me->ride->held) me->ride->pilot = pass ? 0.8f : 1;
+      w.update(kStep + 1e-6f);
+      for (auto& o : w.objects()) if (o->e.name.rfind("Ghost", 0) == 0 && o->e.visible) seen++;
+    }
+    if (!errors.empty()) printf("%s", errors.c_str());
+    CHECK(errors.empty());
+    CHECK(!asks.empty());
+    if (asks.empty()) return;
+    const Json& f = asks[0];
+    CHECK(f["do"].str() == "finish" && f["attempt"].str() == "abc-def" && f["gaveUp"].isNull());
+    time = f["time"].num();
+    Recording rec;
+    CHECK(rec.read(f["run"].str()) && std::fabs(rec.seconds() - time) < 0.5f);
+    CHECK(f["drift"].num() >= 0 && f["hits"].num() < 30 && f["off"].num() < time && time > 120 && time < 220);
+    CHECK(pass ? seen > 60 * 60 : seen == 0);
+    printf("  time %.2f, slides %.1f s, tricks %.0f, knocks %.0f, off %.1f s, laps %s, %zu letters\n", time, f["drift"].num(), f["tricks"].num(), f["hits"].num(), f["off"].num(), f["laps"].str().c_str(), f["run"].str().size());
+    if (!pass) { run = f["run"].str(); laps = f["laps"].str(); if (const char* to = std::getenv("RUN_OUT")) { Json all = f; std::ofstream(to) << all.dump(); } }
+  }
+  // the admin watches the first race
+  World w;
+  std::string asked;
+  w.onEvent = [&](const Json& j) { if (j["type"].str() == "online") asked += j["do"].str() + " "; };
+  w.loadProject(project);
+  w.openScene("menu");
+  w.play();
+  for (int i = 0; i < 30; i++) w.update(kStep + 1e-6f);
+  Json watch = Json::object(), data = Json::object();
+  watch.set("run", run); watch.set("level", "neon"); watch.set("name", "Asha"); watch.set("car", "Maruti Alto"); watch.set("laps", laps); watch.set("score", 12000);
+  data.set("watch", watch);
+  w.answer(data);
+  for (int i = 0; i < 60 * 12; i++) w.update(kStep + 1e-6f);
+  CHECK(w.sceneId() == "neon");
+  Obj* me = w.get(w.playerId);
+  CHECK(me && me->ride && me->tape && me->tape->playing && me->tape->at > 5 && me->ride->speed > 15);
+  bool named = false;
+  for (auto& d : w.drawing) named = named || d.text == "Asha";
+  CHECK(named);
+  w.input.pressed.insert("escape");
+  for (int i = 0; i < 120; i++) w.update(kStep + 1e-6f);
+  CHECK(asked.find("watched") != std::string::npos);
+}
 static void testRush() {  // a whole race of the racing game with the computer at the wheel, then back to the garage
   std::string text = readFile("games/rush.zino");
   CHECK(!text.empty());
@@ -766,7 +883,7 @@ int main(int argc, char** argv) {
     return problems.empty() ? 0 : 1;
   }
   std::string only = a.get("--only", "");
-  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"rays", testRays}, {"audio", testAudio}, {"samples", testSamples}, {"roads", testRoads}, {"rush", testRush}, {"feel", testFeel}, {"rush_keys", testRushKeys}, {"touch", testTouch}, {"screens", testScreens}};
+  struct { const char* name; void (*fn)(); } tests[] = {{"math", testMath}, {"json", testJson}, {"shapes", testShapes}, {"messages", testMessages}, {"scripts", testScripts}, {"physics", testPhysics}, {"player", testPlayer}, {"car", testCar}, {"world", testWorld}, {"animation", testAnimation}, {"rays", testRays}, {"audio", testAudio}, {"samples", testSamples}, {"roads", testRoads}, {"rush", testRush}, {"feel", testFeel}, {"recording", testRecording}, {"challenge", testChallenge}, {"rush_keys", testRushKeys}, {"touch", testTouch}, {"screens", testScreens}};
   for (auto& t : tests) {
     if (!only.empty() && only != t.name) continue;
     current = t.name;

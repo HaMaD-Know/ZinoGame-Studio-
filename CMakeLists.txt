@@ -62,6 +62,14 @@ else()
   add_executable(zino_player engine/platform/native_main.cpp)
   target_include_directories(zino_player PRIVATE ${miniaudio_SOURCE_DIR} ${stb_SOURCE_DIR})
   target_link_libraries(zino_player PRIVATE zino glfw)
+  if(WIN32)  # the shell of exported .exe files: no console, no extra DLLs, an icon and a name the Studio fills in
+    set(ico ${CMAKE_BINARY_DIR}/shell.ico)
+    execute_process(COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/shell_icon.py ${ico} COMMAND_ERROR_IS_FATAL ANY)
+    configure_file(engine/platform/windows.rc.in ${CMAKE_BINARY_DIR}/windows.rc @ONLY)
+    target_sources(zino_player PRIVATE ${CMAKE_BINARY_DIR}/windows.rc)
+    target_link_libraries(zino_player PRIVATE winhttp)
+    target_link_options(zino_player PRIVATE -mwindows -static -s)
+  endif()
 
   # ---- scripts compiled to machine code ----
   # zino_native(target project.zino) turns a project's scripts into C++ and builds a player around them.
@@ -83,7 +91,7 @@ else()
   enable_testing()
   add_executable(zino_tests tests/engine_tests.cpp)
   target_link_libraries(zino_tests PRIVATE zino)
-  foreach(t math json shapes messages scripts physics player car world animation rays audio samples roads rush rush_keys feel touch screens)
+  foreach(t math json shapes messages scripts physics player car world animation rays audio samples roads rush rush_keys feel recording challenge touch screens)
     add_test(NAME ${t} COMMAND zino_tests --only ${t} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endforeach()
   # the same script, interpreted and compiled by this C++ compiler, has to print the same text

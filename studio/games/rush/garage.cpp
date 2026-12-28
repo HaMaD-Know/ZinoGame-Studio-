@@ -1,9 +1,11 @@
 // 800 Rush: the garage. Choose a race, paint the car, make it faster.
-int screen = 0;  // 0 home, 1 choose a track, 2 paint and tune
-int mode = 0;    // 0 race, 1 championship, 2 time trial
+int screen = 0;  // 0 home, 1 choose a track, 2 paint and tune, 3 the three-day challenge
+int mode = 0;    // 0 race, 1 championship, 2 time trial, 3 challenge, 4 watching a drive
 int track = 0, level = 1, cash = 0, kind = 0, paint = 0, steer = 1;
 float shown = 0, turnSpeed = 14, camSide = 0, fade = 1, shake = 0;
-string leaving = "";
+string leaving = "", saidName = "";
+float asked = 0;  // seconds since the service was asked last
+bool naming = false, invited = false;
 Object car;
 vector<string> paintNames = {"Cherry red", "Marina blue", "Malai white", "Marigold", "Parrot green", "Sky blue", "Kala black", "Teal", "Rani pink", "Jamun purple", "Copper", "Silver"};
 vector<int> paintCost = {0, 0, 0, 0, 500, 0, 800, 800, 1200, 1200, 2000, 800};
@@ -53,6 +55,8 @@ void start() {
   kind = clamp(int(load("car", 0)), 0, 1);
   showCar();
   if (load("mute") < 0.5) playMusic("garage", 0.5);
+  if (mode == 4) mode = 3;
+  if (mode == 3) { go(3); online("challenge"); }
   if (mode == 1 && load("stage") >= 3) { save("stage", 0); save("mode", 0); mode = 0; }
 }
 
@@ -83,17 +87,18 @@ void home() {
   drawStyle(0.2);
   drawBox(x + 262, 66, 8, 166 * s, PINK, 3);
   drawStyle();
-  vector<string> names = {"Race", "Championship", "Time trial", "Garage"};
-  vector<string> tips = {"Seven rivals, two little legends", "Three tracks, one cup", "You against the clock and your own ghost", "Choose your car, paint it, make it faster"};
-  for (int i = 0; i < 4; i++) {
+  vector<string> names = {"Race", "3-day challenge", "Championship", "Time trial", "Garage"};
+  vector<string> tips = {"Seven rivals, two little legends", "A new road each day. Race everyone, climb the ranks", "Three tracks, one cup", "You against the clock and your own ghost", "Choose your car, paint it, make it faster"};
+  for (int i = 0; i < 5; i++) {
     float slide = max(0.0, 1 - shown * 3 + i * 0.25);
-    if (button(i, names[i], x - 420 * slide * slide, y + 24 + i * 76, 360, 62, 34)) {
-      if (i < 3) { mode = i; go(1); pick = track; return; }
+    if (button(i, names[i], x - 420 * slide * slide, y + 10 + i * 68, 360, 58, 32)) {
+      if (i == 1) { mode = 3; go(3); asked = 0; online("challenge"); return; }
+      if (i < 4) { mode = i == 0 ? 0 : i - 1; go(1); pick = track; return; }
       go(2);
       return;
     }
   }
-  words(tips[clamp(pick, 0, 3)], x + 8, y + 24 + 4 * 76 + 26, 22, CREAM);
+  words(tips[clamp(pick, 0, 4)], x + 8, y + 10 + 5 * 68 + 28, 21, CREAM);
   // the car, with arrows to change it
   float mid = max(W * 0.70, 640.0), cw = min(400.0, (W - mid) * 2 - 40);
   panel(mid - cw / 2, 588, cw, 92);
@@ -257,20 +262,144 @@ void tune() {
   pick = keep;
 }
 
+// ---------------------------------------------------------------- the three-day challenge
+void onMessage(string what) {
+  if (what != "online") return;
+  if (onlineText("answer") == "challenge" || onlineText("answer") == "name") asked = 0;
+}
+void askName() { naming = true; askText("Your racing name. Everyone sees it", onlineText("name"), 16); }
+
+void challenge(float dt) {
+  string state = onlineText("state");
+  bool ok = state == "ok", off = state == "offline";
+  asked += dt;
+  if (ok && asked > 45) { asked = 0; online("challenge"); }
+  float left = onlineNumber("left") - asked;
+  if (ok && left < 0 && asked > 3) { asked = 0; online("challenge"); }
+  title("3-day challenge", 66, 84, 50, CREAM);
+  if (ok) words("Challenge " + to_string(int(onlineNumber("number"))) + ", day " + to_string(int(onlineNumber("day"))) + " of 3.  Ends in " + longTime(left), 70, 116, 21, GOLD, "left", 0.5);
+  // a name first
+  if (state == "name" && !naming && !invited && shown > 0.3) { invited = true; askName(); }
+  if (naming) {
+    if (isTyping()) {
+      okKey = false;
+      if (!drawTyping()) return;  // the page around the game shows a text field
+      panel(W / 2 - 260, 250, 520, 130, "#120b1cf0");
+      words("Your racing name. Everyone sees it", W / 2 - 230, 296, 21, CREAM);
+      title(typedText() + (mod(time(), 0.9) < 0.5 ? "_" : ""), W / 2 - 230, 350, 38, TEAL);
+      return;
+    }
+    naming = false;
+    saidName = typedText();
+    shown = 0;
+    if (saidName.size() > 0 && saidName != onlineText("name")) { onlineAddText("name", saidName); online("name"); }
+    else if (state == "name") { go(0); return; }
+    okKey = false;
+  }
+  string problem = onlineText("problem");
+  if (state == "") {
+    if (shown > 0.4) title("Looking who is here" + string(mod(time(), 1.2) < 0.4 ? "." : mod(time(), 1.2) < 0.8 ? ".." : "..."), W / 2, 340, 34, CREAM, "center");
+  } else if (state == "name" && problem == "") {
+    if (shown > 0.6) title("One moment", W / 2, 340, 34, CREAM, "center");
+  } else if (!ok) {
+    panel(66, 190, W - 132, 190);
+    title(state == "blocked" ? "You can't take part" : state == "name" ? "Choose another name" : "No connection", 100, 250, 38, CREAM);
+    words(problem != "" ? problem : state == "blocked" ? "The organiser has stopped this player" : "The challenge needs the internet", 100, 292, 22, CREAM);
+    if (off) words("You can still practise in Time trial", 100, 332, 20, TEAL);
+  } else {
+    // the three roads
+    float w = min(560.0, W * 0.46), x = 66;
+    int day = int(onlineNumber("day"));
+    if (navY != 0) { track = clamp(track + navY, 0, 2); playSound("click", 0.4, 1.3); }
+    for (int i = 0; i < 3; i++) {
+      string at = "levels." + to_string(i) + ".";
+      bool open = i < day, on = track == i;
+      float y = 140 + i * 146, slide = max(0.0, 1 - shown * 3 + i * 0.25), xx = x - slide * slide * 300;
+      drawStyle(0, on ? 0.6 : 0.3);
+      if (on) drawBox(xx - 4, y - 4, w + 8, 140, open ? GOLD : "#8c7f98", 16);
+      drawStyle();
+      drawFade(xx, y, w, 132, open ? trackSky(i) : "#3a3346", open ? trackLand(i) : "#211a2c", false, 12);
+      drawFade(xx, y, w, 132, "#120b1cd8", "#120b1c50", false, 12);
+      vector<vec3> line = trackLine(i);
+      float size = 100, cx = xx + w - size - 18, cy = y + 16;
+      for (int k = 0; k < line.size(); k++) { vec3 a = line[k], b = line[(k + 1) % line.size()]; drawLine(cx + a.x * size, cy + a.y * size, cx + b.x * size, cy + b.y * size, 4, open ? CREAM : "#8c7f98"); }
+      words("Day " + to_string(i + 1), xx + 18, y + 28, 18, open ? GOLD : "#a89bb0", "left", 0.5);
+      title(trackName(i), xx + 18, y + 62, 30, open ? CREAM : "#b9adc4");
+      float score = onlineNumber(at + "score");
+      int tries = int(onlineNumber(at + "tries")), most = int(onlineNumber("limit"));
+      if (!open) words("Opens in " + longTime(onlineNumber(at + "opens") - asked), xx + 18, y + 94, 19, CREAM);
+      else {
+        words(score > 0 ? points(int(score)) + " points,  " + clockText(onlineNumber(at + "time")) : "Not raced yet", xx + 18, y + 92, 20, CREAM, "left", 0.5);
+        string t = most > 0 ? to_string(max(0, most - tries)) + " of " + to_string(most) + " tries left" : tries == 1 ? "1 try" : tries > 0 ? to_string(tries) + " tries" : "";
+        if (onlineNumber(at + "top") > 0) t = t + (t != "" ? ",  " : "") + "best of all " + points(int(onlineNumber(at + "top")));
+        words(t, xx + 18, y + 118, 16, "#e6d8ea");
+      }
+      if (tapped(xx, y, w, 132)) { track = i; playSound("click", 0.6); }
+    }
+    // the ranks
+    float bx = x + w + 34, bw = W - bx - 66;
+    int rows = onlineCount("rows");
+    words(rows > 0 ? "Ranks,  " + to_string(int(onlineNumber("players"))) + (onlineNumber("players") == 1 ? " driver" : " drivers") : "Ranks", bx, 160, 22, CREAM, "left", 0.5);
+    if (rows == 0) {
+      panel(bx, 176, bw, 96);
+      words("Nobody has a score yet.", bx + 22, 216, 21, CREAM);
+      words("Be the first!", bx + 22, 246, 21, GOLD);
+    }
+    for (int i = 0; i < rows; i++) {
+      string at = "rows." + to_string(i) + ".";
+      bool me = onlineNumber(at + "me") > 0;
+      float y = 176 + i * 48, slide = max(0.0, 1 - shown * 4 + i * 0.2);
+      if (y > 540) break;
+      drawOpacity(1 - min(1.0, slide));
+      panel(bx, y, bw, 43, me ? "#ff2e6ed8" : "#120b1cd0");
+      int rank = int(onlineNumber(at + "rank"));
+      title(to_string(rank), bx + 30, y + 31, 25, rank == 1 ? GOLD : CREAM, "center");
+      string color = onlineText(at + "color");
+      drawBox(bx + 56, y + 9, 12, 25, color != "" ? color : CREAM, 3);
+      words(onlineText(at + "name"), bx + 80, y + 30, 21, CREAM, "left", 0.5);
+      words(points(int(onlineNumber(at + "score"))), bx + bw - 16, y + 30, 21, CREAM, "right", 0.5);
+      if (bw > 430) words(onlineText(at + "title"), bx + bw - 100, y + 29, 17, me ? CREAM : titleColor(onlineText(at + "title")), "right");
+      drawOpacity(1);
+    }
+    if (onlineCount("last") > 0) words("Last challenge won by " + onlineText("last.0.name"), bx, 588, 18, GOLD);
+    if (onlineNumber("local") > 0) words("Only on this device: this copy has no challenge server", bx, 564, 17, "#e6d8ea");
+    words("Same engine and tyres for everyone. Time counts most, clean slides add points", x, 588, 17, "#e6d8ea");
+  }
+  bool go1 = okKey;
+  okKey = false;
+  pick = 100;
+  if (ok) {
+    bool open = track < int(onlineNumber("day"));
+    int most = int(onlineNumber("limit"));
+    bool spent = most > 0 && onlineNumber("levels." + to_string(track) + ".tries") >= most;
+    pick = open && !spent ? 100 : 0;
+    if (button(100, !open ? "Not open yet" : spent ? "No tries left" : "Race", W - 366, 612, 300, 74, open && !spent ? 38 : 26) || go1) {
+      if (open && !spent) { leave(); return; }
+      playSound("hurt", 0.4);
+    }
+    if (button(102, "Change name", 256, 626, 220, 58, 24)) { askName(); return; }
+  } else if (off && (button(100, "Try again", W - 366, 612, 300, 74, 34) || go1)) { shown = 0; online("challenge"); }
+  if (state == "name" && problem != "" && (button(100, "Type a name", W - 366, 612, 300, 74, 34) || go1)) { askName(); return; }
+  if (button(101, "Back", 66, 626, 170, 58, 28) || backKey) { mode = 0; go(0); }
+}
+
 void update(float dt) {
   readKeys();
+  string watch = onlineText("watch.level");  // the admin wants to see a drive
+  if (watch != "" && leaving == "") { save("mode", 4); leaving = watch; }
   shown += dt;
   shake = max(0.0, shake - dt);
   fade = max(0.0, fade - dt * 1.6);
   if (leaving == "") {
-    drawFade(0, 0, screen == 1 ? W : 640, 720, "#120b1ce0", screen == 1 ? "#120b1c90" : "#120b1c00");
-    if (screen == 0) { pick = clamp(pick, 0, 3); if (navY != 0) { pick = (pick + navY + 4) % 4; playSound("click", 0.25, 1.3); } home(); }
+    drawFade(0, 0, screen == 1 || screen == 3 ? W : 640, 720, "#120b1ce0", screen == 1 || screen == 3 ? "#120b1c90" : "#120b1c00");
+    if (screen == 0) { pick = clamp(pick, 0, 4); if (navY != 0) { pick = (pick + navY + 5) % 5; playSound("click", 0.25, 1.3); } home(); }
     else if (screen == 1) chooseTrack();
-    else tune();
+    else if (screen == 2) tune();
+    else challenge(dt);
   }
   // the car turns slowly; the camera leaves room for the menu
   car.turn(turnSpeed * dt);
-  float want = screen == 1 ? 0.0 : 1.0;
+  float want = screen == 1 || screen == 3 ? 0.0 : 1.0;
   camSide = lerp(camSide, want, min(1.0, dt * 3));
   vec3 at = vec3(-1.55 * camSide, 0.75 - 0.35 * (1 - camSide), 0);
   cameraFrom(vec3(-1.3 * camSide + sin(time() * 0.12) * 0.25, 1.35 + (1 - camSide) * 1.1, 6.3 + (1 - camSide) * 1.6), at);

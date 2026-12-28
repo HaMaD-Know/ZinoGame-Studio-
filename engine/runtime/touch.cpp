@@ -48,7 +48,7 @@ void Controls::layout(World& w, int W, int H, float s, float dt) {
     b.y = clamp(H_ - safe[3] - y, safe[1] + kTop * unit + b.r, std::max(safe[1] + kTop * unit + b.r, H_ - safe[3] - b.r));
     want.push_back(b);
   };
-  bool driven = p && p->ride && p->ride->pilot > 0, shown = editing || (touch && !w.frozen && !w.ui.modal() && !driven && !w.ended), pedals = car && !autoGas(w);
+  bool driven = p && p->ride && (p->ride->pilot > 0 || (p->tape && p->tape->playing)), shown = editing || (touch && !w.frozen && !w.ui.modal() && !driven && !w.ended), pedals = car && !autoGas(w);
   auto& more = w.hud.buttons;
   if (shown && car) {
     if (arrows(w)) { add("left", "", 60, 72, 46, true); add("right", "", 162, 72, 46, true); }

@@ -28,6 +28,7 @@
 #pragma GCC diagnostic pop
 #endif
 #include "platform/args.h"
+#include "platform/standalone.h"
 
 using namespace zino;
 
@@ -58,7 +59,10 @@ int main(int argc, char** argv) {
     std::cout << (a.has("--header") ? api.header() : api.json());
     return 0;
   }
-  std::string file = a.file.empty() ? "game.zino" : a.file, text = readFile(file);
+  // an exported game carries its project inside this program
+  std::string file = a.file.empty() ? "game.zino" : a.file, text = a.file.empty() ? standalone::ownGame() : "";
+  const bool own = !text.empty();
+  if (!own) text = readFile(file);
   if (text.empty()) { std::cerr << "Can't open " << file << "\nUsage: zino_player game.zino [--quality 0-3] [--scene NAME] [--screenshot out.png] [--frames N]\n"; return 1; }
   if (a.has("--native")) {
     script::Api api;
@@ -76,7 +80,7 @@ int main(int argc, char** argv) {
     return 0;
   }
 
-  if (!glfwInit()) { std::cerr << "No display available\n"; return 1; }
+  if (!glfwInit()) { standalone::fail("No display available"); return 1; }
   std::string shot = a.get("--screenshot", "");
   glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
   glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
@@ -86,18 +90,37 @@ int main(int argc, char** argv) {
   int W = atoi(a.get("--width", "1280").c_str()), H = atoi(a.get("--height", "720").c_str());
   Json project;
   try { project = Json::parse(text); }
-  catch (std::exception& e) { std::cerr << file << " isn't a valid project: " << e.what() << "\n"; return 1; }
+  catch (std::exception& e) { standalone::fail((own ? "The game" : file) + " isn't a valid project: " + e.what()); return 1; }
+  if (own && shot.empty()) glfwWindowHint(GLFW_MAXIMIZED, GLFW_TRUE);
   GLFWwindow* win = glfwCreateWindow(W, H, project["name"].str("Zino game").c_str(), nullptr, nullptr);
-  if (!win) { std::cerr << "This computer needs OpenGL 4.1 or newer\n"; return 1; }
+  if (!win) { standalone::fail("This game needs a graphics card with OpenGL 4.1 or newer. Updating the graphics driver often helps."); return 1; }
   glfwMakeContextCurrent(win);
   glfwSwapInterval(shot.empty() ? 1 : 0);
   gfx::loadGL(reinterpret_cast<void* (*)(const char*)>(glfwGetProcAddress));
 
   static App app;
-  std::string saveFile = file + ".save";
+  const std::filesystem::path saveFile = own ? standalone::saveFile(project["name"].str("Zino game")) : std::filesystem::path(file + ".save");
   Json saves = Json::object();
-  if (std::string s = readFile(saveFile); !s.empty()) try { saves = Json::parse(s); } catch (std::exception&) {}
+  if (std::string s = standalone::read(saveFile); !s.empty()) try { saves = Json::parse(s); } catch (std::exception&) {}
   int errors = 0;
+  standalone::Link link;
+  const std::string service = project["settings"]["online"].str();
+  auto online = [&](const Json& e) {
+    const std::string& what = e["do"].str();
+    if (what == "watched") return;
+    if (service.empty()) {
+      Json r = Json::object();
+      r.set("state", "offline"); r.set("problem", "This copy of the game has no challenge server"); r.set("answer", what);
+      app.world.answer(r);
+      return;
+    }
+    if (saves["zino.player"].str().size() != 32) { saves.set("zino.player", standalone::secret()); std::ofstream(saveFile) << saves.dump(); }
+    Json ask = Json::object();
+    for (auto& [k, v] : e.fields()) if (k != "type") ask.set(k, v);
+    ask.set("who", saves["zino.player"]);
+    ask.set("from", standalone::kSystem);
+    link.send(service, what, ask.dump());
+  };
   auto drain = [&] {
     std::string ev = app.takeEvents();
     if (ev.empty()) return;
@@ -105,13 +128,15 @@ int main(int argc, char** argv) {
     for (auto& e : list.items()) {
       const std::string& t = e["type"].str();
       if (t == "save") { saves.set(e["key"].str(), e["value"]); std::ofstream(saveFile) << saves.dump(); }
+      else if (t == "online") online(e);
       else if (t == "log") { (e["kind"].str() == "error" ? std::cerr : std::cout) << e["text"].str() << std::endl; errors += e["kind"].str() == "error"; }
       else if (t == "scriptError" || (t == "shader" && !e["error"].str().empty())) { std::cerr << t << " " << e["script"].str() << ":" << e["line"].integer() << " " << e["text"].str() << e["error"].str() << std::endl; errors++; }
     }
   };
   app.init(atoi(a.get("--quality", "2").c_str()));
   if (!shot.empty()) app.autoScale = false;
-  for (auto& [k, v] : saves.fields()) app.world.saved[k] = v.num();
+  app.world.drawTyping = true;
+  for (auto& [k, v] : saves.fields()) if (v.isNumber()) app.world.saved[k] = v.num();
   // project sounds are decoded here; the engine only sees samples
   for (auto& s : project["assets"].items())
     if (s["type"].str() == "sound") {
@@ -129,6 +154,11 @@ int main(int argc, char** argv) {
   app.load(text);
   if (a.has("--scene")) app.world.openScene(a.get("--scene", ""));
   if (!a.has("--edit")) app.play();
+  if (const Json& set = project["settings"]; !set["music"].str().empty()) {
+    Json m = Json::object();
+    m.set("cmd", "music"); m.set("name", set["music"]); m.set("volume", set["musicVolume"].num(0.5));
+    app.command(m.dump());
+  }
 
   if (a.has("--no-hud")) app.hud = false;
   if (a.has("--rays")) app.world.env.rays = float(atof(a.get("--rays", "1").c_str()));
@@ -186,27 +216,66 @@ int main(int argc, char** argv) {
     sound = ma_device_init(nullptr, &cfg, &dev) == MA_SUCCESS && ma_device_start(&dev) == MA_SUCCESS;
   }
 
-  static bool locked = false;
+  // positions on the window in pixels; only some systems count them differently
+  static auto pixel = [](GLFWwindow* w, double x, double y) {
+    int ww, wh, fw, fh;
+    glfwGetWindowSize(w, &ww, &wh);
+    glfwGetFramebufferSize(w, &fw, &fh);
+    return Vec2{float(x * fw / std::max(1, ww)), float(y * fh / std::max(1, wh))};
+  };
+  static bool locked = false, alone = own;
   static double lastX = 0, lastY = 0;
   glfwSetKeyCallback(win, [](GLFWwindow* w, int k, int, int act, int) {
+    if (app.world.typing.on) {
+      std::string s = app.world.typing.text;
+      if (act == GLFW_RELEASE) return;
+      if (k == GLFW_KEY_BACKSPACE && !s.empty()) {  // one letter can be several bytes
+        while (s.size() > 1 && (s.back() & 0xC0) == 0x80) s.pop_back();
+        s.pop_back();
+        app.world.typed(s, false);
+      }
+      if (k == GLFW_KEY_ENTER || k == GLFW_KEY_KP_ENTER) app.world.typed(s, true);
+      if (k == GLFW_KEY_ESCAPE) app.world.typed("", true);
+      return;
+    }
     if (act == GLFW_REPEAT) return;
-    if (k == GLFW_KEY_ESCAPE && act == GLFW_PRESS) { if (locked) { locked = false; glfwSetInputMode(w, GLFW_CURSOR, GLFW_CURSOR_NORMAL); } else glfwSetWindowShouldClose(w, 1); return; }
+    if (k == GLFW_KEY_F11 && act == GLFW_PRESS) {  // the whole screen and back
+      static int x, y, ww, wh;
+      if (glfwGetWindowMonitor(w)) glfwSetWindowMonitor(w, nullptr, x, y, ww, wh, 0);
+      else {
+        glfwGetWindowPos(w, &x, &y);
+        glfwGetWindowSize(w, &ww, &wh);
+        GLFWmonitor* m = glfwGetPrimaryMonitor();
+        if (const GLFWvidmode* v = m ? glfwGetVideoMode(m) : nullptr) glfwSetWindowMonitor(w, m, 0, 0, v->width, v->height, v->refreshRate);
+      }
+      return;
+    }
+    if (k == GLFW_KEY_ESCAPE && act == GLFW_PRESS && alone && locked) { locked = false; glfwSetInputMode(w, GLFW_CURSOR, GLFW_CURSOR_NORMAL); }
+    if (k == GLFW_KEY_ESCAPE && act == GLFW_PRESS && !alone) { if (locked) { locked = false; glfwSetInputMode(w, GLFW_CURSOR, GLFW_CURSOR_NORMAL); } else glfwSetWindowShouldClose(w, 1); return; }
     std::string n = keyName(k);
     if (!n.empty()) app.key(n, act == GLFW_PRESS);
+  });
+  glfwSetCharCallback(win, [](GLFWwindow*, unsigned c) {
+    auto& t = app.world.typing;
+    if (!t.on || c < 32) return;
+    std::string s = t.text, one;
+    if (c < 0x80) one += char(c);
+    else if (c < 0x800) { one += char(0xC0 | c >> 6); one += char(0x80 | (c & 63)); }
+    else if (c < 0x10000) { one += char(0xE0 | c >> 12); one += char(0x80 | (c >> 6 & 63)); one += char(0x80 | (c & 63)); }
+    else return;
+    if (std::count_if(s.begin(), s.end(), [](char x) { return (x & 0xC0) != 0x80; }) < t.most) app.world.typed(s + one, false);
   });
   glfwSetMouseButtonCallback(win, [](GLFWwindow* w, int b, int act, int mods) {
     double x, y;
     glfwGetCursorPos(w, &x, &y);
-    float sx, sy;
-    glfwGetWindowContentScale(w, &sx, &sy);
+    Vec2 p = pixel(w, x, y);
     if (act == GLFW_PRESS && app.wantsMouse() && !locked) { locked = true; glfwSetInputMode(w, GLFW_CURSOR, GLFW_CURSOR_DISABLED); glfwGetCursorPos(w, &lastX, &lastY); return; }
-    app.pointer(act == GLFW_PRESS ? App::Down : App::Up, 0, float(x * sx), float(y * sy), b == GLFW_MOUSE_BUTTON_RIGHT ? 2 : b == GLFW_MOUSE_BUTTON_MIDDLE ? 1 : 0, false, mods & GLFW_MOD_SHIFT);
+    app.pointer(act == GLFW_PRESS ? App::Down : App::Up, 0, p.x, p.y, b == GLFW_MOUSE_BUTTON_RIGHT ? 2 : b == GLFW_MOUSE_BUTTON_MIDDLE ? 1 : 0, false, mods & GLFW_MOD_SHIFT);
   });
   glfwSetCursorPosCallback(win, [](GLFWwindow* w, double x, double y) {
-    float sx, sy;
-    glfwGetWindowContentScale(w, &sx, &sy);
+    Vec2 p = pixel(w, x, y);
     if (locked) { app.look(float(x - lastX), float(y - lastY)); lastX = x; lastY = y; }
-    else app.pointer(App::Move, 0, float(x * sx), float(y * sy), 0, false, false);
+    else app.pointer(App::Move, 0, p.x, p.y, 0, false, false);
   });
   glfwSetScrollCallback(win, [](GLFWwindow*, double, double y) { app.wheel(0, float(-y) * 60, true); });
   glfwSetWindowFocusCallback(win, [](GLFWwindow*, int on) { if (!on) app.blur(); });
@@ -236,6 +305,17 @@ int main(int argc, char** argv) {
     app.frame(shot.empty() ? float(now - last) : 1 / 60.f);
     last = now;
     drain();
+    for (standalone::Link::Reply r; link.take(r);) {
+      Json j = Json::object();
+      try { j = Json::parse(r.text); } catch (std::exception&) {}
+      if (!j.isObject() || r.status != 200) {
+        std::string why = j.isObject() ? j["problem"].str() : "";
+        j = Json::object();
+        j.set("state", "offline"); j.set("attempt", ""); j.set("problem", !why.empty() ? why : "No connection to the challenge");
+      }
+      j.set("answer", r.what);
+      app.world.answer(j);
+    }
     rendered++;
     if (!shot.empty() && app.photo() ? app.photoDone() : frames && rendered >= frames) break;
     glfwSwapBuffers(win);

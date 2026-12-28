@@ -5,6 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { DatabaseSync } from 'node:sqlite'
 import { unzipSync } from 'fflate'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -316,6 +317,79 @@ const parts = {
     site.close()
   },
 }
+/** The exported 800 Rush against a real challenge server: joining, the ranks, starting a race, and the admin watching a drive. */
+parts.challenge = async (p, t, browser) => {
+  const { default: worker } = await import('../../service/worker.js'), drive = JSON.parse(readFileSync(new URL('drive.json', import.meta.url))), db = new DatabaseSync(':memory:'), now = Date.now()
+  const st = (sql, v = []) => ({ bind: (...m) => st(sql, m), first: async () => db.prepare(sql).get(...v) ?? null, all: async () => ({ results: db.prepare(sql).all(...v) }), run: async () => db.prepare(sql).run(...v) })
+  const env = { DB: { prepare: (s) => st(s) }, ADMIN_KEY: 'a good long key' }
+  await worker.fetch(new Request('http://x', { method: 'POST', body: JSON.stringify({ do: 'challenge', who: '0'.repeat(32) }) }), env)
+  const put = (parent, name, v) => db.prepare('INSERT INTO docs VALUES (?, ?, ?)').run(parent, name, JSON.stringify(v))
+  put('challenge', 'settings', { start: now - 2.5 * 86400000, first: 4, tries: 0, blocked: {} })
+  ;['Asha', 'Bunty', 'Chintu', 'Dev', 'Esha', 'Farah', 'Gopal', 'Hema', 'Ishan'].forEach((name, i) => {
+    const time = drive.time + i * 1.7, score = 11900 - i * 211, id = 'a' + i, car = i % 2 ? 'Maruti 800' : 'Maruti Alto', color = ['#6fa8d6', '#c3121a', '#f2a900', '#2f9e4f', '#ea2f86', '#f4efe2', '#5b2a9d', '#10a7a0', '#15161b'][i]
+    put('players', id, { name, number: 4, car, color, seen: now - i * 500000, best: { neon: { score, time, id: 'x-1', tries: i + 1 } } })
+    put(`players/${id}/attempts`, 'x-1', { number: 4, day: 3, level: 'neon', began: now - 9e5, ended: now - 7e5, time, score, timePoints: score - 1400, skillPoints: 1400, skill: { drift: 30 - i, tricks: 100, hits: i, off: 0 }, laps: drive.laps, car, color, from: i % 3 ? 'web' : 'android' })
+    put(`players/${id}/runs`, 'x-1', { run: drive.run })
+  })
+  const server = createServer(async (q, r) => {
+    const body = []
+    for await (const c of q) body.push(c)
+    const a = await worker.fetch(new Request('http://x' + q.url, { method: q.method, ...(q.method === 'POST' && { body: Buffer.concat(body) }) }), env)
+    r.writeHead(a.status, Object.fromEntries(a.headers)).end(await a.text())
+  })
+  await new Promise((done) => server.listen(0, done))
+  const game = JSON.parse(readFileSync(join(dist, 'games/rush.json'))), read = (f) => existsSync(join(dist, f)) && readFileSync(join(dist, f))
+  game.settings.online = `http://localhost:${server.address().port}/`
+  const page = await serve((f) => (f === 'game.json' ? JSON.stringify(game) : f === 'index.html' ? readFileSync(join(dist, 'player/index.html'), 'utf8').replaceAll('%NAME%', '800 Rush').replace(/<link rel="manifest".*/, '') : f === 'player.js' ? read('player/player.js') : read(f)))
+  const texts = (q = p) => q.evaluate(() => window.zinoGame.command('drawn').join('|')), sees = (what, q = p, ms = 45000) => q.waitForFunction((w) => window.zinoGame?.command('drawn')?.join('|').includes(w), what, { timeout: ms, polling: 150 })
+  const key = async (k, ms = 200) => { await p.keyboard.press(k, { delay: ms }); await p.waitForTimeout(250) }
+  await p.goto(page.url)
+  await p.locator('#start').click({ timeout: 60000 })
+  await sees('3-day challenge')
+  await p.waitForTimeout(600)
+  await key('ArrowDown'); await key('Enter')
+  await p.locator('#zino-typed').fill('Bunty')
+  await p.locator('#zino-type button').click()
+  await sees('already has this name')
+  await p.waitForTimeout(700)
+  await key('Enter')
+  await p.locator('#zino-typed').fill('Zoya'); await p.keyboard.press('Enter')
+  await sees('9 drivers')
+  const ranks = await texts()
+  t('shows the ranks and the roads', ranks.includes('Asha') && ranks.includes('11,900') && ranks.includes('Champion') && ranks.includes('Not raced yet') && ranks.includes('day 3 of 3'), ranks)
+  if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '-ranks.png' })
+  await p.waitForTimeout(400)
+  await key('ArrowDown'); await key('ArrowDown'); await key('Enter')
+  await sees('ghosts of')
+  const line = await texts()
+  t('the best drivers ride along', /Chintu.*Bunty and Asha/.test(line), line)
+  t('the server knows the race began', db.prepare("SELECT json FROM docs WHERE parent LIKE 'players/%/attempts' AND parent NOT LIKE 'players/a_/%'").all().length === 1)
+  // the admin, in another window
+  const c = await browser.newContext({ viewport: { width: 920, height: 520 } }), a = await c.newPage()
+  a.on('pageerror', (e) => t('no script errors for the admin', false, e.stack))
+  await p.goto('about:blank')
+  await a.goto(page.url + '#admin')
+  await a.locator('#zino-key').fill('nope'); await a.keyboard.press('Enter')
+  await a.getByText('This is not the right key').waitFor()
+  await a.locator('#zino-key').fill('a good long key'); await a.keyboard.press('Enter')
+  await a.locator('#zino-admin tbody tr').first().waitFor()
+  const all = await a.locator('#zino-admin tbody').innerText()
+  t('the admin sees every player', all.includes('Asha') && all.includes('Zoya') && all.includes('2:25.81'), all)
+  await a.getByRole('button', { name: 'Show attempts' }).nth(1).click()
+  await a.getByRole('button', { name: 'Watch' }).waitFor()
+  if (process.env.SHOTS) await a.screenshot({ path: process.env.SHOTS + '-admin.png' })
+  await a.getByRole('button', { name: 'Watch' }).click()
+  await sees('Lap 1', a)
+  await a.waitForTimeout(1500)
+  if (process.env.SHOTS) await a.screenshot({ path: process.env.SHOTS + '-watch.png' })
+  const w = await texts(a)
+  t('the admin watches a drive', w.includes('Bunty') && w.includes('Neon Nagar'), w)
+  await a.keyboard.press('Escape', { delay: 250 })
+  await a.locator('#zino-admin tbody tr').first().waitFor()
+  t('and comes back to the list', true)
+  await c.close()
+  page.close(); server.close()
+}
 for (const name of ['800 Rush', 'Coin Island', 'Dune Racer', 'Crash Lab', 'Neon Climb'])
   parts[name] = async (p, t) => {
     await p.locator('.cards button', { hasText: name }).click()
@@ -352,7 +426,7 @@ await Promise.all([0, 1, 2].map(async () => {
       await page.evaluate(() => localStorage.setItem('zino.quality', '0')).catch(() => {})
       await until(page, '(s) => s.ready')
       await parts[name](page, (what, ok, more) => check(name, what, ok, more), browser)
-    } catch (e) { check(name, 'finishes', false, e.message) }
+    } catch (e) { check(name, 'finishes', false, e.message); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '-fail.png' }).catch(() => {}) }
     await context.close()
   }
 }))

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Project, Script } from '../../src/types.ts'
+import { CHALLENGE } from './challenge.ts'
 import { TRACKS, type V3 } from './tracks.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -54,7 +55,7 @@ export function rush(): Project {
     return { id: t.id, name: t.name, env: t.env, objects }
   })
   if (!demo) scenes.unshift(garage())
-  return { name: '800 Rush', startScene: demo || 'menu', scenes, scripts, assets: CARS.map((c) => ({ id: c.id, name: c.name, type: 'model', data: 'data:model/gltf-binary;base64,' + readFileSync(join(here, `../assets/${c.file}.glb`)).toString('base64') })), shaders: [], settings: { orientation: 'landscape' } } as Project
+  return { name: '800 Rush', startScene: demo || 'menu', scenes, scripts, assets: CARS.map((c) => ({ id: c.id, name: c.name, type: 'model', data: 'data:model/gltf-binary;base64,' + readFileSync(join(here, `../assets/${c.file}.glb`)).toString('base64') })), shaders: [], settings: { orientation: 'landscape', challenge: CHALLENGE } } as Project
 }
 
 /** The garage, where everything starts. */

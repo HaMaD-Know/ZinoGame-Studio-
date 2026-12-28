@@ -242,6 +242,8 @@ void World::buildApi(script::Api& a) {
   a.add("Input", "bool keyPressed(string key)", "Was a key pressed just now?", FN { c.ret = flag(W.input.pressed.count(low(c.s(0))) > 0); });
   a.add("Input", "float axisX()", "Left/right from keys or joystick, -1 to 1", FN { c.ret = Value::Float(clamp(W.input.stick.x + (W.input.key("d") || W.input.key("right") ? 1.f : 0.f) - (W.input.key("a") || W.input.key("left") ? 1.f : 0.f), -1.f, 1.f)); });
   a.add("Input", "float axisY()", "Down/up from keys or joystick, -1 to 1", FN { c.ret = Value::Float(clamp(W.input.stick.y + (W.input.key("w") || W.input.key("up") ? 1.f : 0.f) - (W.input.key("s") || W.input.key("down") ? 1.f : 0.f), -1.f, 1.f)); });
+  a.add("Input", "float pointerX()", "Where the mouse or finger is, in drawing units from the left", FN { (void)c; c.ret = num(W.input.at.x); });
+  a.add("Input", "float pointerY()", "Where the mouse or finger is, in drawing units from the top", FN { (void)c; c.ret = num(W.input.at.y); });
   a.add("Input", "bool pointerDown()", "Is the screen touched or the mouse pressed?", FN { c.ret = flag(W.input.pointerDown); });
   a.add("Input", "vec3 pointer()", "The place in the world under the finger or mouse", FN { RayHit h; Ray r = W.input.pointer; c.ret = Value::V3(W.phys_->raycast(r.o, r.d, 500, h, c.self) ? h.pos : r.o + zino::normalize(r.d) * 20.f); });
   a.add("Input", "Object pointerObject()", "The object under the finger or mouse", FN { RayHit h; Ray r = W.input.pointer; if (W.phys_->raycast(r.o, r.d, 500, h, c.self)) c.ret = Value::Int(int(h.entity)); });
@@ -399,6 +401,32 @@ void World::buildApi(script::Api& a) {
     else if (k == "focus") e.focus = std::max(0.1f, v);
     else W.log("warn", "There is no picture setting called \"" + k + "\"");
   });
+
+  a.add("Cars", "int Object.crashes()", "How often a car has hit the side of the road hard", FN { RIDE; c.ret = Value::Int(r.crashes); });
+  a.add("Cars", "void Object.record(bool on = true)", "Records how a car or any object moves, or stops recording. Starting again begins a new recording", FN { OBJ; Tape& t = W.tape(*o); if (c.b(1) && !t.on) { t.rec = {}; t.step = 0; } t.on = c.b(1); });
+  a.add("Cars", "string Object.recording()", "What was recorded, as text that can be kept, sent and played", FN { c.ret = Value::Str(""); OBJ; if (o->tape) c.ret = Value::Str(o->tape->rec.text()); });
+  a.add("Cars", "bool Object.loadRecording(string text)", "Gives an object a recording to play. False when the text is not a recording", FN { OBJ; c.ret = flag(W.tape(*o).play.read(c.s(1))); });
+  a.add("Cars", "void Object.playRecording(float from = 0, float speed = 1)", "Moves an object the way it was recorded, starting at a second. Speed 0 stands still", FN { OBJ; W.playTape(*o, c.f(1), c.f(2)); });
+  a.add("Cars", "float Object.recordingTime()", "The second of the recording that is playing", FN { OBJ; c.ret = num(o->tape ? o->tape->at : 0); });
+  a.add("Cars", "float Object.recordingLength()", "How many seconds the loaded recording has", FN { OBJ; c.ret = num(o->tape ? o->tape->play.seconds() : 0); });
+
+  // ------------------------------------------------ online
+  a.add("Online", "void onlineAdd(string name, float value)", "Adds a number to the next message for the game's online service", FN { W.asking.set(c.s(0), c.f(1)); });
+  a.add("Online", "void onlineAddText(string name, string text)", "Adds text to the next message for the game's online service", FN { W.asking.set(c.s(0), std::string(c.s(1))); });
+  a.add("Online", "void online(string request)", "Sends a request with everything added. The answer arrives later, with the message \"online\"", FN { W.ask(c.s(0)); });
+  a.add("Online", "float onlineNumber(string path, float otherwise = 0)", "A number from the service's answers, for example \"rows.0.score\"", FN { c.ret = num(W.answered(c.s(0)).num(c.f(1))); });
+  a.add("Online", "string onlineText(string path, string otherwise = \"\")", "Text from the service's answers, for example \"rows.0.name\"", FN { const Json& j = W.answered(c.s(0)); c.ret = Value::Str(j.isString() ? j.str() : std::string(c.s(1))); });
+  a.add("Online", "int onlineCount(string path)", "How many entries a list in the service's answers has", FN { const Json& j = W.answered(c.s(0)); c.ret = Value::Int(j.isArray() ? int(j.size()) : 0); });
+  a.add("Online", "void askText(string title, string text = \"\", int longest = 16)", "Lets the player type something, like a name", FN {
+    W.typing = {true, std::string(c.s(0)), std::string(c.s(1)), clamp(c.i(2), 1, 200)};
+    W.input.down.clear();
+    Json j = Json::object();
+    j.set("type", "askText"); j.set("title", W.typing.title); j.set("text", W.typing.text); j.set("most", W.typing.most);
+    if (W.onEvent) W.onEvent(j);
+  });
+  a.add("Online", "bool isTyping()", "Is the player still typing after askText?", FN { (void)c; c.ret = flag(W.typing.on); });
+  a.add("Online", "bool drawTyping()", "True when the game itself has to show what is typed, as in the desktop app", FN { (void)c; c.ret = flag(W.drawTyping && W.typing.on); });
+  a.add("Online", "string typedText()", "What the player typed", FN { c.ret = Value::Str(W.typing.text); });
 
   // ------------------------------------------------ world
   a.add("World", "void setTimeOfDay(float hour)", "Moves the sun: 0 to 24", FN { W.env.time = c.f(0) - 24 * std::floor(c.f(0) / 24); });
