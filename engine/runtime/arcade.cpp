@@ -154,6 +154,7 @@ void World::stepRide(Obj& o, float h) {
     auto key = [&](const char* a, const char* b) { return input.key(a) || input.key(b) ? 1.f : 0.f; };
     v.x += key("d", "right") - key("a", "left");
     v.y += key("w", "up") - key("s", "down");
+    if (input.touch) v.y = key("down", "s") > 0 ? -1.f : 1.f;  // fingers only steer: the car goes by itself
     r.gas = clamp(v.y, -1.f, 1.f);
     r.steerIn = clamp(v.x, -1.f, 1.f);
     r.hand = input.key("space");

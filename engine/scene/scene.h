@@ -36,6 +36,8 @@ struct TerrainCfg {
   std::string low = "grass", slope = "rock", path = "sand", peak = "snow";
   float snow = 1000, shore = -1000, slopeLimit = 0.3f, scale = 0.25f;
   bool grass = true;
+  Vec3 tint{1, 1, 1};
+  float wet = 0;
   float grassHeight = 0.42f, grassDensity = 1;
   Vec3 grassA{0.13f, 0.225f, 0.045f}, grassB{0.33f, 0.42f, 0.12f};
 };

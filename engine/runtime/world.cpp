@@ -568,7 +568,7 @@ void World::makeScatter(Obj& o) {
     float sc = (k ? r.range(0.75f, 1.3f) : s.every > 0 ? 1.f : r.range(0.94f, 1.06f)) * s.size * (k ? k->size : 1.f), y = y0;
     for (auto* rd : roads) {
       Road::Spot q = rd->find({x, y0 > -1e8f ? y0 : ground ? groundHeight(x, z) : w.p.y, z});
-      if (std::fabs(q.side) < q.at.half + (s.road ? std::min(s.near, s.keep) : s.keep) - 0.01f && std::fabs(q.height) < 12) return false;
+      if (std::fabs(q.side) < q.at.half + (s.road ? std::min(s.near, s.keep) : s.keep) - 0.01f && q.height < 12 && q.height > -60) return false;  // nothing grows up through bridges
     }
     if (ground && y0 < -1e8f) {
       Vec3 gp = ground->e.pos;

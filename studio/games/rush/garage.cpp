@@ -1,0 +1,207 @@
+// 800 Rush: the garage. Choose a race, paint the car, make it faster.
+int screen = 0;  // 0 home, 1 choose a track, 2 paint and tune
+int mode = 0;    // 0 race, 1 championship, 2 time trial
+int track = 0, level = 1, cash = 0, paint = 0;
+float shown = 0, turnSpeed = 14, camSide = 0, fade = 1, shake = 0;
+string leaving = "";
+Object car;
+vector<string> paintNames = {"Cherry red", "Marina blue", "Malai white", "Marigold", "Parrot green", "Kala black", "Teal", "Rani pink", "Jamun purple", "Copper"};
+vector<string> paints = {"#c3121a", "#1f5fd0", "#f4efe2", "#f2a900", "#2f9e4f", "#15161b", "#10a7a0", "#ea2f86", "#5b2a9d", "#a8512a"};
+vector<int> paintCost = {0, 0, 0, 0, 500, 800, 800, 1200, 1200, 2000};
+vector<int> tuneCost = {500, 900, 1500, 2300, 3400};
+vector<string> tuneNames = {"Engine", "Tyres", "Nitro"};
+vector<string> levels = {"Sunday drive", "Rush hour", "Full throttle"};
+
+void start() {
+  car = find("Car");
+  mode = int(load("mode", 0));
+  track = int(load("track", 0));
+  level = int(load("level", 1));
+  cash = int(load("cash", 500));
+  paint = int(load("paint", 0));
+  car.setColor(paints[paint]);
+  if (load("mute") < 0.5) playMusic("garage", 0.5);
+  if (mode == 1 && load("stage") >= 3) { save("stage", 0); save("mode", 0); mode = 0; }
+}
+
+void go(int to) {
+  screen = to;
+  pick = 0;
+  shown = 0;
+  hover = -1;
+}
+
+void leave() {
+  save("mode", mode);
+  save("track", track);
+  save("level", level);
+  if (mode == 1) {
+    save("stage", 0);
+    for (int i = 0; i < 8; i++) save("cup" + to_string(i), 0);
+    leaving = trackId(0);
+  } else leaving = trackId(track);
+  playSound("nitro", 0.7);
+}
+
+void home() {
+  float x = 70, in = min(1.0, shown * 3), y = 268;
+  float s = 1 - pow(1 - in, 3);
+  title("800", x - 200 * (1 - s), 150, 150, CREAM);
+  title("RUSH", x + 10 - 320 * (1 - s), 232, 92, GOLD);
+  drawStyle(0.2);
+  drawBox(x + 262, 66, 8, 166 * s, PINK, 3);
+  drawStyle();
+  vector<string> names = {"Race", "Championship", "Time trial", "Garage"};
+  vector<string> tips = {"Seven rivals, one little car", "Three tracks, one cup", "You against the clock and your own ghost", "New paint, more power"};
+  for (int i = 0; i < 4; i++) {
+    float slide = max(0.0, 1 - shown * 3 + i * 0.25);
+    if (button(i, names[i], x - 420 * slide * slide, y + 24 + i * 76, 360, 62, 34)) {
+      if (i < 3) { mode = i; go(1); pick = track; return; }
+      go(2);
+      return;
+    }
+  }
+  words(tips[clamp(pick, 0, 3)], x + 8, y + 24 + 4 * 76 + 26, 22, CREAM);
+  bool mute = load("mute") > 0.5;
+  string m = mute ? "Music off" : "Music on";
+  float bw = textWidth(m, 20) + 40;
+  panel(W - bw - 36, 30, bw, 42);
+  words(m, W - 56, 58, 20, CREAM, "right");
+  if (tapped(W - bw - 36, 30, bw, 42) || keyPressed("m")) { save("mute", mute ? 0 : 1); if (mute) playMusic("garage", 0.5); else stopMusic(); }
+}
+
+void chooseTrack() {
+  vector<string> heads = {"Choose a road", "Championship", "Time trial"};
+  title(heads[mode], 66, 92, 54, CREAM);
+  float gap = 22, w = min(360.0, (W - 132 - gap * 2) / 3), x0 = 66, y = 126, h = 344;
+  if (mode != 1) pick = clamp(pick + navX, 0, 2);
+  for (int i = 0; i < 3; i++) {
+    float x = x0 + i * (w + gap), slide = max(0.0, 1 - shown * 3 + i * 0.25);
+    bool on = mode == 1 || track == i;
+    if (mode != 1 && navX != 0) track = pick;
+    float yy = y + slide * slide * 90;
+    drawOpacity(1 - min(1.0, slide));
+    drawStyle(0, on ? 0.6 : 0.3);
+    if (on) drawBox(x - 4, yy - 4, w + 8, h + 8, mode == 1 ? TEAL : GOLD, 18);
+    drawStyle();
+    drawFade(x, yy, w, h, trackSky(i), trackLand(i), true, 14);
+    vector<vec3> line = trackLine(i);
+    float size = min(w - 60, 180.0), cx = x + w / 2 - size / 2, cy = yy + 22;
+    for (int pass = 0; pass < 2; pass++)
+      for (int k = 0; k < line.size(); k++) {
+        vec3 a = line[k], b = line[(k + 1) % line.size()];
+        drawLine(cx + a.x * size, cy + a.y * size, cx + b.x * size, cy + b.y * size, pass == 0 ? 11 : 5, pass == 0 ? "#120b1cc0" : CREAM);
+      }
+    drawFade(x, yy + h - 136, w, 136, "#120b1c00", "#120b1ce6", true, 14);
+    title(trackName(i), x + 18, yy + h - 74, 30, CREAM);
+    float best = load("lap_" + trackId(i));
+    words(best > 0 ? "Best lap " + clockText(best) : "Not driven yet", x + 18, yy + h - 44, 19, GOLD);
+    words(trackBlurb(i), x + 18, yy + h - 18, w < 330 ? 14 : 16, CREAM);
+    drawOpacity(1);
+    if (mode != 1 && tapped(x, yy, w, h)) { if (track == i) { leave(); return; } track = i; playSound("click", 0.6); }
+  }
+  // how good the others are
+  float dy = 506;
+  if (mode != 2) {
+    if (navY != 0) { level = clamp(level + navY, 0, 2); playSound("click", 0.5, 1.2); }
+    words("Rivals", 70, dy + 32, 22, CREAM);
+    for (int i = 0; i < 3; i++) {
+      float x = 160 + i * 196;
+      drawStyle(0.2);
+      drawBox(x, dy, 184, 46, level == i ? TEAL : "#120b1cd0", 6);
+      drawStyle();
+      words(levels[i], x + 96, dy + 31, 21, level == i ? INK : CREAM, "center", 0.5);
+      if (tapped(x, dy, 184, 46)) { level = i; playSound("click", 0.6, 1.2); }
+    }
+  } else words("Beat your best lap and race your own ghost", 70, dy + 32, 22, CREAM);
+  bool go1 = okKey;
+  okKey = false;
+  int keep = pick;
+  pick = 100;
+  if (button(100, mode == 1 ? "Start the cup" : "Start", W - 366, 600, 300, 74, 38) || go1) { leave(); return; }
+  if (button(101, "Back", 66, 608, 170, 58, 28) || backKey) { go(0); return; }
+  pick = keep;
+}
+
+void tune() {
+  float x = 66;
+  title("Garage", x, 92, 54, CREAM);
+  title(money(cash), W - 60, 84, 40, GOLD, "right");
+  words("Paint", x + 4, 146, 22, CREAM);
+  int count = paints.size(), total = count + 3;
+  if (pick < total) {
+    if (pick < count) {
+      if (navX != 0) pick = clamp(pick + navX, 0, count - 1);
+      if (navY > 0) pick = pick < 5 ? pick + 5 : count;
+      else if (navY < 0 && pick >= 5) pick -= 5;
+    } else {
+      if (navY > 0) pick = min(pick + 1, total - 1);
+      else if (navY < 0) pick = pick == count ? 5 : pick - 1;
+    }
+  }
+  bool press = okKey;
+  okKey = false;
+  for (int i = 0; i < count; i++) {
+    float px = x + 38 + (i % 5) * 82, py = 200 + (i / 5) * 84;
+    bool have = paintCost[i] == 0 || load("paint" + to_string(i)) > 0.5;
+    if (tapped(px - 40, py - 40, 80, 80)) { pick = i; press = true; }
+    if (pick == i) drawRing(px, py, 36, 4, CREAM);
+    drawStyle(0, 0.5);
+    drawBox(px - 28, py - 28, 56, 56, paints[i], 28);
+    drawStyle();
+    if (paint == i) drawRing(px, py, 14, 6, i == 2 ? INK : CREAM);
+    if (!have) { drawBox(px - 30, py + 12, 60, 22, "#120b1ce0", 8); words(to_string(paintCost[i]), px, py + 29, 16, GOLD, "center"); }
+    if (pick == i && press) {
+      press = false;
+      if (!have && cash >= paintCost[i]) { cash -= paintCost[i]; save("cash", cash); save("paint" + to_string(i), 1); have = true; playSound("coin"); }
+      if (have) { paint = i; save("paint", i); playSound("whoosh", 0.7, 1.4); burst("sparkle", car.position() + vec3(0, 1, 0), 2); }
+      else { shake = 0.4; playSound("hurt", 0.4); }
+    }
+  }
+  car.setColor(paints[pick < count ? pick : paint]);
+  if (pick < count) words(paintNames[pick], x + 90, 146, 22, GOLD);
+  for (int i = 0; i < 3; i++) {
+    float y = 366 + i * 74;
+    int have = int(load("tune" + to_string(i))), id = count + i;
+    if (tapped(x, y, 416, 62)) { pick = id; press = true; }
+    bool on = pick == id;
+    panel(x, y, 416, 62, on ? "#3a1a4ae6" : "#120b1cc8");
+    title(tuneNames[i], x + 22, y + 40, 27, CREAM);
+    for (int k = 0; k < 5; k++) { drawStyle(0.2); drawBox(x + 142 + k * 28, y + 20, 22, 22, k < have ? GOLD : "#ffffff30", 3); drawStyle(); }
+    if (have < 5) words(money(tuneCost[have]), x + 400, y + 39, 20, cash >= tuneCost[have] ? TEAL : "#a89bb0", "right"); else words("Full", x + 400, y + 39, 20, TEAL, "right");
+    if (on && press) {
+      press = false;
+      if (have < 5 && cash >= tuneCost[have]) { cash -= tuneCost[have]; save("cash", cash); save("tune" + to_string(i), have + 1); playSound("powerup"); burst("sparks", car.position() + vec3(0, 0.6, 0), 2); }
+      else { shake = 0.4; playSound("hurt", 0.4); }
+    }
+  }
+  if (shake > 0) title("Win races to earn more", W - 60, 124, 22, PINK, "right");
+  int keep = pick;
+  pick = 200;
+  if (button(200, "Done", x, 608, 170, 58, 28) || backKey) { go(0); return; }
+  pick = keep;
+}
+
+void update(float dt) {
+  readKeys();
+  shown += dt;
+  shake = max(0.0, shake - dt);
+  fade = max(0.0, fade - dt * 1.6);
+  if (leaving == "") {
+    if (screen == 0) { pick = clamp(pick, 0, 3); if (navY != 0) { pick = (pick + navY + 4) % 4; playSound("click", 0.25, 1.3); } home(); }
+    else if (screen == 1) chooseTrack();
+    else tune();
+  }
+  // the car turns slowly; the camera leaves room for the menu
+  car.turn(turnSpeed * dt);
+  float want = screen == 1 ? 0.0 : 1.0;
+  camSide = lerp(camSide, want, min(1.0, dt * 3));
+  vec3 at = vec3(-1.55 * camSide, 0.75 - 0.35 * (1 - camSide), 0);
+  cameraFrom(vec3(-1.3 * camSide + sin(time() * 0.12) * 0.25, 1.35 + (1 - camSide) * 1.1, 6.3 + (1 - camSide) * 1.6), at);
+  if (leaving != "") {
+    fade += dt * 4;
+    if (fade > 1.15) loadScene(leaving);
+  }
+  if (fade > 0) { drawOpacity(min(1.0, fade)); drawBox(0, 0, W, 720, INK); drawOpacity(1); }
+  if (W < 760) words("Turn your device sideways", W / 2, 700, 24, GOLD, "center");
+}

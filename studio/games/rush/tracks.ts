@@ -5,6 +5,13 @@ export interface Track {
   env: Record<string, unknown>
   terrain: Record<string, unknown>
   road: Record<string, unknown>
+  /** Colours of its card in the menu: sky and land. */
+  card: [string, string]
+  /** Glasses of tea: distance, side, how many. */
+  chai: [number, number, number][]
+  /** Arrows that push: distance, side. */
+  pads: [number, number][]
+  ramps: [number, number][]
   objects: (o: Add) => void
 }
 type Part = Record<string, unknown>
@@ -21,7 +28,8 @@ const pts = (list: number[][], up = 1) => list.map(([x, y, z, ...more]) => ({ p:
 export const TRACKS: Track[] = [
   // ---------------------------------------------------------------- hills in the morning mist
   {
-    id: 'ghat', name: 'Misty Ghats', blurb: 'Hairpins, tea gardens and a tunnel through the hill', laps: 3,
+    id: 'ghat', name: 'Misty Ghats', blurb: 'Hairpins, tea gardens and a tunnel through the hill', laps: 3, card: ['#9cc4d8', '#3f6b35'],
+    chai: [[250, 0, 3], [640, 2, 2], [860, -2, 3], [1180, 0, 3], [1560, -2, 2], [1880, 1, 3]], pads: [[340, -2.6], [800, 2.6], [1330, 0], [1960, 2]], ramps: [],
     env: { time: 7.9, azimuth: 118, clouds: 0.5, haze: 1.1, fog: 0.0042, fogFalloff: 0.045, fogBase: 8, fogColor: '#f3f6ff', wind: 0.4, saturation: 1.1, contrast: 1.06, bloom: 0.08, shadowDistance: 130, exposure: 0.15, ambient: 1.1 },
     terrain: { style: 'mountains', size: 900, height: 95, seed: 11, res: 385, detail: 0.62, low: 'grass', slope: 'rock', path: 'dirt', peak: 'grass', slopeLimit: 0.42, grassHeight: 0.5, grassA: '#4e6b1e', grassB: '#93a83c' },
     road: {
@@ -62,7 +70,8 @@ export const TRACKS: Track[] = [
   },
   // ---------------------------------------------------------------- the desert at sunset
   {
-    id: 'fort', name: 'Desert Fort', blurb: 'Flat out over the dunes and through the old gates', laps: 3,
+    id: 'fort', name: 'Desert Fort', blurb: 'Flat out over the dunes and through the old gates', laps: 3, card: ['#ff9e4f', '#a5522a'],
+    chai: [[290, 0, 3], [620, 3, 3], [930, -2, 2], [1190, 0, 3], [1560, 2, 3], [1980, -2, 3]], pads: [[400, 3], [780, -3], [1240, 0], [1650, 3], [2160, 0]], ramps: [[2050, 3.6]],
     env: { time: 17.35, azimuth: 64, clouds: 0.28, haze: 1.7, fog: 0.0030, fogFalloff: 0.05, fogBase: 0, fogColor: '#ffd9a8', wind: 0.6, saturation: 1.12, contrast: 1.08, warmth: 0.12, bloom: 0.10, shadowDistance: 150, exposure: 0.1, ground: '#c79a5e' },
     terrain: { style: 'dunes', size: 1000, height: 17, seed: 6, res: 385, detail: 0.8, low: 'sand', slope: 'sand', path: 'sand', peak: 'sand', grass: false, scale: 0.18 },
     road: {
@@ -99,9 +108,10 @@ export const TRACKS: Track[] = [
   },
   // ---------------------------------------------------------------- the city after rain
   {
-    id: 'neon', name: 'Neon Nagar', blurb: 'Rain, reflections and a flyover at midnight', laps: 3,
+    id: 'neon', name: 'Neon Nagar', blurb: 'Rain, reflections and a flyover at midnight', laps: 3, card: ['#3a1d7a', '#c81f78'],
+    chai: [[230, 0, 3], [510, -2, 2], [760, 2, 3], [1060, 0, 3], [1380, 0, 2], [1720, 2, 3]], pads: [[320, 2.8], [690, 0], [1010, -2.8], [1500, 2.6], [1850, -2]], ramps: [[1600, 3.4]],
     env: { time: 22.6, azimuth: 200, clouds: 0.55, haze: 1, fog: 0.0085, fogFalloff: 0.035, fogBase: 0, fogColor: '#8f7bff', wind: 0.2, sun: 2.4, ambient: 2.6, exposure: 0.9, saturation: 1.16, contrast: 1.06, bloom: 0.13, vignette: 0.4, shadowDistance: 90 },
-    terrain: { style: 'flat', size: 900, height: 0, seed: 1, res: 257, low: 'concrete', slope: 'concrete', path: 'concrete', peak: 'concrete', grass: false, scale: 0.14 },
+    terrain: { style: 'flat', size: 900, height: 0, seed: 1, res: 257, low: 'concrete', slope: 'concrete', path: 'concrete', peak: 'concrete', grass: false, scale: 0.14, tint: '#5a5a66', wet: 0.75 },
     road: {
       width: 14, blend: 24, lean: 5, start: 90, rail: 'neon', surface: 'wet', kerb: '#e0218a', lineColor: '#e8e4ff',
       points: pts([

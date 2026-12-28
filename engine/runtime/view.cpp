@@ -211,11 +211,11 @@ void View::terrain(Obj& o, const Mat4&) {
   }
   Mat4 at = Mat4::translate(o.e.pos);
   Material m = o.e.mat;
-  m.color = {1, 1, 1};
+  m.color = t.tint;
   auto id = [](const std::string& s) { for (size_t i = 0; i < kPatternNames.size(); i++) if (kPatternNames[i] == s) return float(i); return 8.f; };
   m.pattern = int(id(t.low));
   m.user = {t.snow + o.e.pos.y, t.shore + o.e.pos.y, t.slopeLimit, t.scale};
-  m.roughness = 0.9f;
+  m.roughness = 0.9f * (1 - 0.8f * t.wet);
   for (auto& c : up.chunks) {
     DrawItem& d = push(nullptr, at, at, m, o.e.id);
     d.mesh = c.mesh;
@@ -392,7 +392,8 @@ void View::model(Obj& o, const Mat4& m, const Mat4& delta, float dt) {
       }
       mat.vertexColor = p.colored;
       bool own = md->painted && !(p.material >= 0 && md->materials[size_t(p.material)].role == ModelAsset::Paint);  // only the paint takes the object's colour
-      if (!own) mat.color = mat.color * (o.e.mat.color == Vec3(0.8f, 0.8f, 0.8f) ? Vec3(1) : o.e.mat.color);
+      if (md->painted && !own && !(o.e.mat.color == Vec3(0.8f, 0.8f, 0.8f))) mat.color = o.e.mat.color;  // a fresh coat covers the old one
+      else if (!own) mat.color = mat.color * (o.e.mat.color == Vec3(0.8f, 0.8f, 0.8f) ? Vec3(1) : o.e.mat.color);
       mat.opacity *= o.e.mat.opacity;
       if (o.e.mat.glow > 0) { mat.glow += o.e.mat.glow; mat.emissive = o.e.mat.emissive; }
       Mat4 world = p.skinned ? base : base * pose[n];
@@ -745,7 +746,7 @@ void View::hud(const Controls& ctl, float s) {
     float px = std::min(18 * s, b.r * 1.6f / std::max(1.f, f.measure(b.label, 1)));
     label(b.label, b.x, b.y + px * 0.35f, px, white, 0.2f, 1, 0.3f);
   }
-  if (ctl.touch && (w_.playerId || ctl.stickFinger >= 0)) {
+  if (ctl.touch && !w_.frozen && (w_.playerId || ctl.stickFinger >= 0) && !(w_.get(w_.playerId) && w_.get(w_.playerId)->ride && w_.get(w_.playerId)->ride->pilot > 0)) {
     Vec2 c = ctl.stickFinger >= 0 ? ctl.stickAt : Vec2{92 * s, fh - 92 * s}, k = ctl.stickFinger >= 0 ? ctl.stickNow : c;
     float r = 56 * s;
     uiBox(in.ui, c.x - r, c.y - r, r * 2, r * 2, r, {1, 1, 1, 0.10f}, W, H);
@@ -759,8 +760,19 @@ void Controls::layout(const World& w, int W, int H, float s) {
   std::vector<Button> want;
   Obj* p = w.get(w.playerId);
   float r = 36 * s, x = float(W) - 62 * s, y = float(H) - 66 * s;
-  if (touch && p && (p->vehicle >= 0 || (p->e.player && p->e.player->jump > 0))) want.push_back({p->vehicle >= 0 ? "Brake" : "Jump", "space", x, y, r * 1.15f});
+  if (w.frozen || (p && p->ride && p->ride->pilot > 0)) { buttons.clear(); return; }
+  if (touch && p && p->ride && p->e.car->drivable) {
+    want.push_back({"Drift", "space", x, y, r * 1.25f});
+    want.push_back({"Nitro", "n", x - 104 * s, y + 4 * s, r * 1.05f});
+    want.push_back({"Brake", "down", x - 6 * s, y - 100 * s, r * 0.95f});
+  } else if (touch && p && (p->vehicle >= 0 || (p->e.player && p->e.player->jump > 0))) want.push_back({p->vehicle >= 0 ? "Brake" : "Jump", "space", x, y, r * 1.15f});
   static const float ox[] = {-92, 0, -92, -178, -178, 0}, oy[] = {0, -96, -92, 0, -92, -186};
+  if (want.size() > 1) {  // cars: buttons of scripts go above
+    for (size_t i = 0; i < w.hud.buttons.size() && i < 3; i++) want.push_back({w.hud.buttons[i].label, w.hud.buttons[i].key, x - (100 + 78 * float(i)) * s, y - 96 * s, r * 0.85f});
+    for (auto& b : want) for (auto& o : buttons) if (o.key == b.key) b.finger = o.finger;
+    buttons = want;
+    return;
+  }
   size_t k = want.empty() ? 1 : 0;
   if (want.empty() && !w.hud.buttons.empty()) want.push_back({w.hud.buttons[0].label, w.hud.buttons[0].key, x, y, r * 1.15f});
   for (size_t i = k; i < w.hud.buttons.size() && i - k < 6; i++) want.push_back({w.hud.buttons[i].label, w.hud.buttons[i].key, x + ox[i - k] * s, y + oy[i - k] * s, r});
@@ -774,7 +786,7 @@ void Controls::down(World& w, int id, float x, float y, bool isTouch, float s, i
   moved = 0;
   if (w.ended) return;
   for (auto& b : buttons) if (length(Vec2{x - b.x, y - b.y}) < b.r * 1.2f) { b.finger = id; w.input.down.insert(b.key); w.input.pressed.insert(b.key); return; }
-  if (isTouch && w.playerId && stickFinger < 0 && x < float(W) * 0.42f && y > float(H) * 0.35f) { stickFinger = id; stickAt = stickNow = {x, y}; return; }
+  if (isTouch && w.playerId && !w.frozen && stickFinger < 0 && x < float(W) * 0.42f && y > float(H) * 0.35f) { stickFinger = id; stickAt = stickNow = {x, y}; return; }
   if (lookFinger < 0) { lookFinger = id; lookLast = {x, y}; }
   if (!isTouch) { w.input.down.insert("mouse"); w.input.pressed.insert("mouse"); }
   w.input.pointerDown = true;
@@ -801,7 +813,12 @@ void Controls::move(World& w, int id, float x, float y, float s) {
 }
 void Controls::up(World& w, int id, float x, float y, float s) {
   if (!touch) w.input.down.erase("mouse");
-  if (id == stickFinger) { stickFinger = -1; w.input.stick = {}; return; }
+  if (id == stickFinger) {
+    stickFinger = -1;
+    w.input.stick = {};
+    if (length(Vec2{x, y} - stickAt) < 9 * s && w.clock - downTime < 0.3) { pointer = {x, y}; w.input.tapped = true; }  // menus of scripts reach under the stick
+    return;
+  }
   for (auto& b : buttons) if (b.finger == id) { b.finger = -1; w.input.down.erase(b.key); return; }
   if (w.ended) { if (w.clock - downTime < 1) w.restart(); return; }
   if (id == lookFinger) lookFinger = -1;

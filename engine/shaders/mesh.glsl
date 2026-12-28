@@ -251,8 +251,8 @@ void main() {
   if (peak > 0.001) L = blendLayers(L, triplanar(pat.w, tp, N, 1.0), peak);
   float cliff = smoothstep(user.z - 0.10, user.z + 0.10, slope + (fine - 0.5) * 0.10) * (1.0 - vColor.r * 0.8);
   if (cliff > 0.001) L = blendLayers(L, triplanar(pat.y, tp * 0.55, N, 1.3), cliff);
-  s.color = L.c * mix(0.82, 1.14, macro);
-  s.roughness = L.r;
+  s.color = L.c * mix(0.82, 1.14, macro) * colOp.rgb;
+  s.roughness = L.r * mix(mrec.y / 0.9, 1.0, smoothstep(0.25, 0.7, macro) * 0.5);
   s.metallic = 0.0;
   s.normal = L.n;
   s.ao = mix(1.0, saturate(L.h * 1.4 + 0.15), 0.5);

@@ -100,6 +100,7 @@ void Entity::read(const Json& j) {
     d.size = clamp(d.size, 10.f, 1000.f);
     rd(c, "low", t.low); rd(c, "slope", t.slope); rd(c, "path", t.path); rd(c, "peak", t.peak);
     rd(c, "snow", t.snow); rd(c, "shore", t.shore); rd(c, "slopeLimit", t.slopeLimit); rd(c, "scale", t.scale);
+    rc(c, "tint", t.tint); rd(c, "wet", t.wet);
     rd(c, "grass", t.grass); rd(c, "grassHeight", t.grassHeight); rd(c, "grassDensity", t.grassDensity); rc(c, "grassA", t.grassA); rc(c, "grassB", t.grassB);
     e.terrain = t;
   }

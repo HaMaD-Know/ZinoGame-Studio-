@@ -56,6 +56,7 @@ void World::buildApi(script::Api& a) {
   // ------------------------------------------------ C++ basics (already part of C++ in native builds, marked *)
   a.add("*Text", "string str(any value)", "Turns any value into text", FN { c.ret = c.a[0]; });
   a.add("Text", "void print(any... values)", "Writes values to the console, separated by spaces", FN { std::string s; for (int i = 0; i < c.n; i++) s += (i ? " " : "") + c.s(i); W.log("info", s); });
+  a.add("Text", "string to_string(any value)", "Turns a number or anything else into text", FN { c.ret = Value::Str(c.s(0)); });
   a.add("Text", "float toNumber(string text)", "Reads a number from text. Gives 0 if there is none", FN { c.ret = num(strtof(c.s(0).c_str(), nullptr)); });
   a.add("Text", "int toInt(string text)", "Reads a whole number from text", FN { c.ret = Value::Int(atoi(c.s(0).c_str())); });
 #define M1(name, doc, expr) a.add("*Math", "float " name "(float x)", doc, FN { float x = c.f(0); c.ret = Value::Float(expr); })
@@ -282,6 +283,7 @@ void World::buildApi(script::Api& a) {
   a.add("Drawing", "void drawStyle(float slant = 0, float shadow = 0, float bold = 0.4)", "How the next things are drawn: leaning, with a shadow, with thicker letters. Goes back to normal every frame", FN { W.pen.slant = clamp(c.f(0), -2.f, 2.f); W.pen.shadow = saturate(c.f(1)); W.pen.bold = clamp(c.f(2), 0.f, 1.f); });
   a.add("Drawing", "void drawOpacity(float opacity = 1)", "Makes the next things see-through: 0 = invisible, 1 = solid", FN { W.pen.opacity = saturate(c.f(0)); });
   a.add("Drawing", "bool tapped(float x, float y, float width, float height)", "Was this part of the screen clicked or tapped just now?", FN { Vec2 p = W.input.at; c.ret = flag(W.input.tapped && p.x >= c.f(0) && p.y >= c.f(1) && p.x < c.f(0) + c.f(2) && p.y < c.f(1) + c.f(3)); });
+  a.add("Drawing", "bool usingTouch()", "Is the game played with fingers rather than keys?", FN { c.ret = flag(W.input.touch); });
   a.add("Drawing", "bool pointerIn(float x, float y, float width, float height)", "Is the mouse or finger over this part of the screen?", FN { Vec2 p = W.input.at; c.ret = flag(p.x >= c.f(0) && p.y >= c.f(1) && p.x < c.f(0) + c.f(2) && p.y < c.f(1) + c.f(3)); });
   a.add("Drawing", "vec3 onScreen(vec3 position)", "Where a place in the world is on the screen: x and y for drawing, z = how far away, below 0 when it is behind you", FN { c.ret = Value::V3(W.onScreen(c.v(0))); });
   a.add("Drawing", "void drawRoad(float x, float y, float width, float height, float thickness = 4, string color = \"white\")", "A map of the scene's road, fitted into a box", FN {
@@ -301,6 +303,7 @@ void World::buildApi(script::Api& a) {
 
   // ------------------------------------------------ roads
   a.add("Roads", "float roadLength()", "Length of the scene's road in metres", FN { Road* r = W.road(); c.ret = num(r ? r->length : 0); });
+  a.add("Roads", "float roadStart()", "Where the start line is, in metres along the road", FN { Road* r = W.road(); c.ret = num(r ? std::max(0.f, r->cfg.start) : 0); });
   a.add("Roads", "vec3 roadPoint(float distance, float side = 0)", "A place on the road: metres along it, and metres to the right of its middle", FN { Road* r = W.road(); if (r) c.ret = Value::V3(r->point(c.f(0), c.f(1))); });
   a.add("Roads", "vec3 roadDirection(float distance)", "Which way the road goes", FN { Road* r = W.road(); if (r) c.ret = Value::V3(r->sample(c.f(0)).dir); });
   a.add("Roads", "float roadDistance(vec3 position)", "How far along the road a place is, in metres", FN { c.ret = num(spotOf(W, c.v(0)).s); });

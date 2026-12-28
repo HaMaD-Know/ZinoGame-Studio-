@@ -116,6 +116,7 @@ void App::frame(float dt) {
   world.screen = {float(renderer.width()), float(renderer.height())};
   if (!world.measure) world.measure = [this](const std::string& t, float px) { return renderer.font().measure(t, px); };
   if (world.playing) {
+    world.input.touch = controls.touch;
     world.input.at = controls.pointer * (720.f / std::max(1.f, world.screen.y));
     controls.layout(world, renderer.width(), renderer.height(), dpr_);
     world.input.pointer = view.ray(wantsMouse() && !controls.touch ? float(renderer.width()) / 2 : controls.pointer.x, wantsMouse() && !controls.touch ? float(renderer.height()) / 2 : controls.pointer.y);

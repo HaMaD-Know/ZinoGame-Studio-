@@ -108,6 +108,7 @@ struct Input {
   bool pointerDown = false;
   Ray pointer;                           // through the cursor / last touch
   bool tapped = false;
+  bool touch = false;                    // played with fingers
   Vec2 at{-1, -1};                       // cursor or last touch, in drawing units (see Draw)
   bool key(const std::string& k) const { return down.count(k) || pressed.count(k); }
 };
