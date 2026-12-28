@@ -6,10 +6,12 @@ out vec4 oColor;
 #if PASS == 1
 uniform sampler2D uColor, uOld;
 uniform float uCount;
+uniform vec2 uRows;  // the rows that have a new sample in this frame
 void main() {
-  vec3 c = texelFetch(uColor, ivec2(gl_FragCoord.xy), 0).rgb;
+  vec3 c = texelFetch(uColor, ivec2(gl_FragCoord.xy), 0).rgb, old = texelFetch(uOld, ivec2(gl_FragCoord.xy), 0).rgb;
   if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
-  oColor = vec4(uCount < 0.5 ? c : mix(texelFetch(uOld, ivec2(gl_FragCoord.xy), 0).rgb, c, 1.0 / (uCount + 1.0)), 1.0);
+  float y = gl_FragCoord.y;
+  oColor = vec4(uCount < 0.5 ? (y < uRows.x ? old : c) : y > uRows.x && y < uRows.y ? mix(old, c, 1.0 / (uCount + 1.0)) : old, 1.0);
 }
 #else
 #define RAY_STEPS 900

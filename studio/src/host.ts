@@ -122,7 +122,7 @@ export class Host {
   private tick = (now: number) => {
     requestAnimationFrame(this.tick)
     if (!this.running) { this.last = now; return }
-    const dt = Math.min(0.25, (now - this.last) / 1000 || 1 / 60)
+    const dt = Math.min(2, (now - this.last) / 1000 || 1 / 60)
     this.last = now
     this.fit()
     this.gamepad()

@@ -39,6 +39,7 @@ class App {
   /// Photo mode: the world stands still while the renderer gathers light, up to `samples` per pixel.
   void photo(bool on, int samples = 256);
   bool photo() const { return photoMax_ > 0; }
+  bool photoDone() const { return photoMax_ && renderer.photoSamples() >= photoMax_; }
 
  private:
   void push(const Json& j);
@@ -46,7 +47,7 @@ class App {
   bool pad_ = false, clean_ = false;
   int photoMax_ = 0;
   bool photoDraw_ = false;  ///< draw once more although all samples are there
-  float photoScale_ = 1;
+  float photoScale_ = 1, photoTime_ = 0.045f, pace_ = 1 / 60.f;  ///< seconds one frame may take in photo mode, and took before
   Vec3 photoPos_;
   Quat photoRot_;
   float dpr_ = 1, slow_ = 0, fast_ = 0, baseScale_ = 1, scaleCap_ = 2;

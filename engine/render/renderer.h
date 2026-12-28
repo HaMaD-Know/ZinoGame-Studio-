@@ -136,7 +136,9 @@ class Renderer {
   /// Photo mode: every frame adds one path-traced sample per pixel for as long as nothing moves.
   void setPhoto(bool on);
   void restartPhoto();
-  int photoSamples() const;
+  /// Traces more (above 1) or less of the picture per frame, so that the page stays responsive.
+  void pacePhoto(float k);
+  float photoSamples() const;
 
   int addMesh(MeshData m);     ///< keeps the CPU copy for picking and collision
   int meshByName(const std::string& name);

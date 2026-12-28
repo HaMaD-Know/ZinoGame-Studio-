@@ -61,6 +61,7 @@ void App::photo(bool on, int samples) {
   if (on == photo()) { if (on) photoMax_ = std::max(1, samples); return; }
   photoMax_ = on ? std::max(1, samples) : 0;
   photoDraw_ = true;
+  photoTime_ = clamp(pace_ * 2, 0.045f, 1.f);
   float most = std::sqrt(3.2e6f / std::max(1.f, float(renderer.width()) * float(renderer.height())));
   if (on) { photoScale_ = renderer.quality().scale; renderer.setScale(std::min(1.f, most)); }
   else renderer.setScale(photoScale_);
@@ -81,14 +82,17 @@ void App::stop() {
 }
 
 void App::frame(float dt) {
+  float took = std::max(dt, 0.0005f);
   dt = clamp(dt, 0.0005f, 0.25f);
   fps = lerp(fps, 1 / dt, 0.05f);
+  if (!photoMax_) pace_ = lerp(pace_, took, 0.3f);
   if (photoMax_) {
     if (!world.playing) editor.update(dt);
     const Camera& c = world.camera;
     if (length(c.pos - photoPos_) > 1e-4f || length(c.rot * Vec3(0.3f, 0.5f, 1) - photoRot_ * Vec3(0.3f, 0.5f, 1)) > 1e-4f) { photoPos_ = c.pos; photoRot_ = c.rot; photoDraw_ = true; renderer.restartPhoto(); }
-    if (renderer.photoSamples() >= photoMax_ && !photoDraw_) return;
+    if (photoDone() && !photoDraw_) return;
     photoDraw_ = false;
+    renderer.pacePhoto(photoTime_ / took);
     view.build(0, false);
     view.in.dt = 0.1f;  // only the exposure still moves
     view.in.cam.pos = photoPos_;

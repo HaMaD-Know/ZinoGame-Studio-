@@ -77,13 +77,14 @@ struct Renderer::Impl {
   RayScene rays;
   Texture rayTex[5][3], photo[2];  // traced and smoothed (2 + 2 swapped), history (2 swapped): light, mirror, meta
   Target tRay[5], tPhoto[2];
-  int rayIdx = 0, photoIdx = 0, photoCount = 0;
+  int rayIdx = 0, photoIdx = 0, photoCount = 0, photoRow = 0;  // rows below photoRow already have sample number photoCount
+  float photoPart = 0.1f;  // how much of the picture one frame traces
   bool rayHistory = false, rayReady = false, photoOn = false, rayUsed = false;
   uint64_t photoKey = 0;
   void buildRayShaders();
   void initRaySize();
   void traceRays();
-  void tracePhoto();
+  void tracePhoto(int from, int to);
 
   float cascadeRadius[4] = {};
   std::vector<Batch> main, forward, casters, maskBatches;
@@ -242,7 +243,7 @@ struct Renderer::Impl {
     for (auto& t : photo) destroy(t);
     for (auto& t : tPhoto) destroy(t);
     rayHistory = false;
-    photoCount = 0;
+    photoCount = photoRow = 0;
     w = std::max(16, int(outW * q.scale));
     h = std::max(16, int(outH * q.scale));
     for (Texture* t : {&g0, &g1, &g2, &g3, &depth, &depth2, &hdr, &scene, &ao, &aoTmp, &ssr, &ssrTmp, &fog, &hist[0], &hist[1], &post[0], &post[1], &mask}) destroy(*t);
@@ -688,13 +689,11 @@ void Renderer::Impl::traceRays() {
     src = dst;
   }
 }
-/// Lights every pixel of `hdr` with one more random path.
-void Renderer::Impl::tracePhoto() {
+/// Lights the pixels of `hdr` between two rows with one more random path each.
+void Renderer::Impl::tracePhoto(int from, int to) {
   if (!sPath) sPath = loadShader("path.glsl", "PASS=0 SHADOW_TAPS=1 BOUNCES=5");
-  if (!sAverage) sAverage = loadShader("path.glsl", "PASS=1");
-  if (!photo[0].id) for (int i = 0; i < 2; i++) { photo[i] = texture2D(w, h, Fmt::RGBA32F, Nearest); tPhoto[i] = target({{&photo[i]}}); }
   tHdr.bind();
-  glClear(GL_COLOR_BUFFER_BIT);
+  if (photoCount) glClear(GL_COLOR_BUFFER_BIT);
   sPath.use();
   bindLighting(sPath);
   sPath.tex("uG0", 0, g0);
@@ -705,7 +704,7 @@ void Renderer::Impl::tracePhoto() {
   sPath.set("uSample", float(photoCount));
   rays.bind(sPath, 13);
   glEnable(GL_SCISSOR_TEST);  // in strips, so that no single draw keeps a slow graphics card busy for too long
-  for (int i = 0, n = 12; i < n; i++) { glScissor(0, h * i / n, w, h * (i + 1) / n - h * i / n); fullscreen(); glFlush(); }
+  for (int y = from, n = h / 12 + 1; y < to; y += n) { glScissor(0, y, w, std::min(n, to - y)); fullscreen(); glFlush(); }
   glDisable(GL_SCISSOR_TEST);
 }
 
@@ -835,6 +834,7 @@ void Renderer::Impl::render(FrameInput& in) {
   // ---- camera and frame constants
   float aspect = float(outW) / outH;
   Mat4 view = cam.view(), proj = Mat4::perspective(radians(cam.fov), aspect, cam.near, cam.far), vpNJ = proj * view;
+  int photoTo = 0;
   if (photoOn) {  // start over when anything about the picture changes
     uint64_t k = 14695981039346656037ull;
     auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) k = (k ^ static_cast<const uint8_t*>(p)[i]) * 1099511628211ull; };
@@ -843,7 +843,8 @@ void Renderer::Impl::render(FrameInput& in) {
     mix(&e.time, sizeof e.time);
     size_t n = in.draws.size();
     mix(&n, sizeof n);
-    if (k != photoKey) photoCount = 0;
+    if (k != photoKey) photoCount = photoRow = 0;
+    else photoTo = std::min(h, photoRow + std::max(8, int(h * photoPart)));  // a moving picture is drawn the usual way
     photoKey = k;
   }
   int ji = photoOn ? photoCount + 1 : int(frame % 16) + 1;
@@ -956,9 +957,10 @@ void Renderer::Impl::render(FrameInput& in) {
   fullscreen();
 
   // ---- reflections
+  bool usual = !photoOn || !photoCount;  // a photo starts from the usual picture and replaces it strip by strip
   bool traced = rayUsed && !photoOn && sTrace && sGather && sSmooth && sRayLight;
   if (traced) traceRays();
-  else if (q.ssr && !photoOn) {
+  else if (q.ssr && usual) {
     tSsrTmp.bind();
     if (haveHistory) {
       sSSR.use();
@@ -976,8 +978,7 @@ void Renderer::Impl::render(FrameInput& in) {
   }
 
   // ---- lighting and sky
-  if (photoOn) tracePhoto();
-  else {
+  if (usual) {
     Shader& s = traced ? sRayLight : sDeferred;
     tHdr.bind();
     glClear(GL_COLOR_BUFFER_BIT);
@@ -992,6 +993,7 @@ void Renderer::Impl::render(FrameInput& in) {
     else if (q.ssr) s.tex("uSSR", 13, ssr);
     fullscreen();
   }
+  if (photoTo > photoRow) tracePhoto(photoRow, photoTo);
   tHdrDepth.bind();
   depthState(true, false);
   sSky.use();
@@ -1036,15 +1038,19 @@ void Renderer::Impl::render(FrameInput& in) {
 
   // ---- photo mode: average all samples so far
   if (photoOn) {
+    if (!sAverage) sAverage = loadShader("path.glsl", "PASS=1");
+    if (!photo[0].id) for (int i = 0; i < 2; i++) { photo[i] = texture2D(w, h, Fmt::RGBA32F, Nearest); tPhoto[i] = target({{&photo[i]}}); }
     int to = 1 - photoIdx;
     tPhoto[to].bind();
     sAverage.use();
     sAverage.tex("uColor", 0, hdr);
     sAverage.tex("uOld", 1, photo[photoIdx]);
     sAverage.set("uCount", float(photoCount));
+    sAverage.set("uRows", Vec2{float(photoRow), float(photoTo)});
     fullscreen();
     photoIdx = to;
-    photoCount++;
+    photoRow = photoTo;
+    if (photoRow >= h) { photoRow = 0; photoCount++; }
   }
 
   // ---- temporal anti-aliasing
@@ -1160,9 +1166,10 @@ int Renderer::width() const { return d->outW; }
 int Renderer::height() const { return d->outH; }
 void Renderer::render(FrameInput& in) { d->render(in); }
 FrameStats Renderer::stats() const { return d->st; }
-void Renderer::setPhoto(bool on) { if (on != d->photoOn) { d->photoOn = on; d->photoCount = 0; d->haveHistory = false; } }
-void Renderer::restartPhoto() { d->photoCount = 0; }
-int Renderer::photoSamples() const { return d->photoOn ? d->photoCount : 0; }
+void Renderer::setPhoto(bool on) { if (on != d->photoOn) { d->photoOn = on; d->photoCount = d->photoRow = 0; d->photoPart = 0.1f; d->haveHistory = false; } }
+void Renderer::restartPhoto() { d->photoCount = d->photoRow = 0; d->photoKey = 0; }
+void Renderer::pacePhoto(float k) { d->photoPart = clamp(d->photoPart * clamp(k, 0.6f, 1.3f), 0.01f, 1.f); }
+float Renderer::photoSamples() const { return d->photoOn ? d->photoCount + float(d->photoRow) / d->h : 0; }
 Font& Renderer::font() { return d->font; }
 
 int Renderer::addMesh(MeshData m) {

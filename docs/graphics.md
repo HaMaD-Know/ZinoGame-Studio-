@@ -21,7 +21,7 @@ Browsers have no access to ray tracing hardware, so rays are followed in shaders
 
 What rays don't see: grass, water, particles, glass and other see-through things, the waving of leaves, and pictures on models, which count as their average colour.
 
-**Photo mode** (the camera button) lights each pixel in `path.glsl` with paths of up to five bounces, soft sun shadows and lamp shadows, and averages 64 to 1500 of them. The scene stands still while it runs. It works at every quality setting.
+**Photo mode** (the camera button) lights each pixel in `path.glsl` with paths of up to five bounces, soft sun shadows and lamp shadows, and averages 64 to 1500 of them. The scene stands still while it runs. The picture starts out the usual way and is replaced strip by strip, with strips sized so that a slow graphics card doesn't block the page. It works at every quality setting.
 
 ## Quality
 

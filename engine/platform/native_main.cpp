@@ -200,7 +200,8 @@ int main(int argc, char** argv) {
     app.frame(shot.empty() ? float(now - last) : 1 / 60.f);
     last = now;
     drain();
-    if (frames && ++rendered >= frames) break;
+    rendered++;
+    if (!shot.empty() && app.photo() ? app.photoDone() : frames && rendered >= frames) break;
     glfwSwapBuffers(win);
   }
   if (!shot.empty()) {
