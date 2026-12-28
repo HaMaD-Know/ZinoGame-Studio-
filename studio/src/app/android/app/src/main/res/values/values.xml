@@ -6,4 +6,5 @@
         <item name="android:windowBackground">@color/back</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
+    <string name="problem">The game could not start. Close other apps, or update Android System WebView and Chrome in the Play Store, then open it again.</string>
 </resources>
