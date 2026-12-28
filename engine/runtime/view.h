@@ -39,6 +39,8 @@ class View {
   std::vector<Joint> joints;
   static const std::vector<std::string>& botBones();
 
+  void drawings();
+
  private:
   void draw(Obj& o, float dt, bool editing);
   void bot(Obj& o, const Mat4& m, const Mat4& delta, float dt);

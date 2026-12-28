@@ -90,6 +90,8 @@ bool World::openScene(const std::string& key) {
   marks.clear();
   markAt = 0;
   markVersion++;
+  drawing.clear();
+  frozen = false;
   for (auto& o : objs_) if (o->e.terrain) build(*o);
   layRoads();
   for (auto& o : objs_) if (!o->e.terrain) build(*o);
@@ -321,6 +323,24 @@ void World::removeBodies(Obj& o) {
   o.extraBodies.clear();
   o.body = o.character = o.vehicle = -1;
 }
+/// Props: slim ones are a box around what is within reach, so that nobody hits the arm of a street lamp; wide ones their exact shape.
+static void propShape(BodyDesc& d, const MeshData& m, Vec3 s) {
+  AABB low;
+  for (auto& v : m.v) if (v.pos.y * s.y < 2.2f) low.add(v.pos * s);
+  if (!low.valid()) low = m.box;
+  Vec3 e = low.extent();
+  if (d.motion == BodyDesc::Static && std::max(e.x, e.z) > 1.5f) {
+    d.shape = BodyDesc::Mesh;
+    d.points.clear();
+    for (auto& v : m.v) d.points.push_back(v.pos * s);
+    d.tris = m.i;
+    return;
+  }
+  d.shape = BodyDesc::Box;
+  d.half = vmax(e, Vec3(0.05f));
+  d.offset = low.center();
+}
+
 void World::makeBody(Obj& o) {
   removeBodies(o);
   Entity& e = o.e;
@@ -339,7 +359,7 @@ void World::makeBody(Obj& o) {
         d.entity = e.id;
         d.pos = t.p;
         d.rot = t.r;
-        if (g.mesh[0]->baked) { AABB bb = g.mesh[0]->data.box; d.half = vmax(bb.extent() * t.s, Vec3(0.05f)); d.offset = bb.center() * t.s; }
+        if (g.mesh[0]->baked) propShape(d, g.mesh[0]->data, t.s);
         else if (rocks) { d.shape = BodyDesc::Convex; for (auto& v : g.mesh[0]->data.v) d.points.push_back(v.pos * t.s); }
         else { d.shape = BodyDesc::Cylinder; d.half = {0.17f * t.s.x, 1.5f * t.s.y, 0}; d.offset = {0, 1.5f * t.s.y, 0}; }
         o.extraBodies.push_back(phys_->addBody(d));
@@ -424,6 +444,7 @@ void World::makeBody(Obj& o) {
     else if (sh == "bot") k = "capsule";
     else if (sh.empty() || sh == "cube" || sh == "rounded" || sh == "plane" || sh == "car") k = "box";
     else if (sh == "torus" || sh == "ring" || sh == "arch" || sh == "stairs" || sh.rfind("tree:", 0) == 0 || sh.rfind("model:", 0) == 0) k = d.motion == BodyDesc::Dynamic || d.sensor ? "convex" : "mesh";
+    else if (auto m = assets.shape(sh); m && m->baked && d.motion != BodyDesc::Dynamic && !d.sensor) k = "prop";
     else k = "convex";
   }
   if (k == "mesh" && d.motion == BodyDesc::Dynamic) k = "convex";
@@ -431,7 +452,8 @@ void World::makeBody(Obj& o) {
   Vec3 half = lb.extent() * s;
   d.offset = lb.center() * w.s;
   d.half = half;
-  if (k == "sphere") { d.shape = BodyDesc::Sphere; d.half = Vec3(maxComp(half)); }
+  if (k == "prop") propShape(d, assets.shape(sh)->data, s);
+  else if (k == "sphere") { d.shape = BodyDesc::Sphere; d.half = Vec3(maxComp(half)); }
   else if (k == "capsule") { d.shape = BodyDesc::Capsule; d.half = {std::min(std::max(half.x, half.z), half.y), half.y, 0}; if (sh == "bot") d.half.x = 0.33f * s.x; }
   else if (k == "cylinder") { d.shape = BodyDesc::Cylinder; d.half = {std::max(half.x, half.z), half.y, 0}; }
   else if (k == "convex" || k == "mesh") {
@@ -693,7 +715,7 @@ void World::update(float dt) {
     }
     if (n >= 8) acc_ = 0;  // the device can't keep up: slow down instead of spiralling
     alpha = acc_ / kStep;
-    updateParticles(dt * clamp(timeScale, 0.f, 4.f));
+    if (!frozen) updateParticles(dt * clamp(timeScale, 0.f, 4.f));
   } else {
     alpha = 1;
     if (!playing) updateParticles(dt);
@@ -707,6 +729,8 @@ void World::update(float dt) {
 void World::step() {
   const float h = kStep;
   time += h;
+  drawing.clear();
+  pen = {};
   size_t n = objs_.size();
   for (size_t i = 0; i < n; i++) { Obj& o = *objs_[i]; o.prev = {o.e.pos, o.e.scale, o.e.rot}; }
   if (input.tapped) { float d; if (uint32_t id = pick(input.pointer, &d)) if (Obj* o = get(id)) fire(*o, "onClick"); }
@@ -718,6 +742,11 @@ void World::step() {
     fire(o, "update", {Value::Float(h)}, true);
   }
   for (size_t i = 0; i < n; i++) for (size_t k = 0; k < objs_[i]->scripts.size() && !objs_[i]->dead; k++) objs_[i]->scripts[k]->step(time);
+  if (frozen) {
+    for (auto& o : objs_) if (o->ride) quiet(*o);
+    sweep();
+    return;
+  }
   for (size_t i = 0; i < n; i++) {
     Obj& o = *objs_[i];
     if (o.dead) continue;

@@ -176,6 +176,8 @@ class Font {
   int find(uint32_t cp) const;
 };
 void uiBox(std::vector<UIQuad>& out, float x, float y, float w, float h, float radius, Vec4 color, int screenW, int screenH);
-void uiRing(std::vector<UIQuad>& out, float cx, float cy, float r, float thick, Vec4 color, int screenW, int screenH);
+/// from, to: part of the ring, in turns clockwise from the top
+void uiRing(std::vector<UIQuad>& out, float cx, float cy, float r, float thick, Vec4 color, int screenW, int screenH, float from = 0, float to = 1);
+void uiLine(std::vector<UIQuad>& out, Vec2 a, Vec2 b, float thick, Vec4 color, int screenW, int screenH);
 
 }  // namespace zino

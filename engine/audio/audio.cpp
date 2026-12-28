@@ -69,13 +69,63 @@ std::vector<float> effect(const std::string& n, int r, bool& ok) {
   if (n == "fire") return loopNoise(4, [&](float t, float dt) { q *= std::exp(-dt * 420); if (z() > 0.9994f) q = 1; return f.low(z(), 320, dt, 1) * (.7f + .2f * std::sin(t * 5)) + z() * q * .9f; });
   if (n == "birds") return loopNoise(6, [&](float t, float dt) { float o = 0; for (int i = 0; i < 7; i++) { float at = .3f + float(i) * .78f + .2f * float(i % 3), u = t - at; if (u > 0 && u < .32f) { float w = 2600 + 420 * float(i * 5 % 4) + 700 * std::sin(u * 48 + float(i)); p += w * dt; o += sine(p) * std::sin(u / .32f * PI) * (.5f + .5f * std::sin(u * 90)); } } return o; });
   if (n == "crickets") return loopNoise(4, [&](float t, float) { float a = std::fmod(t, .5f); return a < .26f ? sine(4300 * t) * std::pow(std::fabs(std::sin(t * 2 * PI * 27)), 3.f) * std::sin(a / .26f * PI) : 0; });
+  // ---- cars. The motor loops hold three cylinders at 3000 turns a minute: 25 cycles of 3 bangs in a second
+  if (n == "motor" || n == "motorload") {
+    bool load = n == "motorload";
+    const float cycle = 0.04f, len = 1;
+    static const float power[] = {1, 0.80f, 0.92f}, when[] = {0, 0.338f, 0.664f};
+    auto jit = [](int k) { uint32_t h = uint32_t(k * 7919 + 13); h ^= h >> 7; h *= 2654435761u; return float(h >> 16 & 255) / 255 - 0.5f; };
+    Filter low, body, tick;
+    float dc = 0;
+    return render(r, len, [&](float t, float dt) {
+      float x = 0, hiss = 0;
+      int c = int(t / cycle);
+      for (int k = c - 1; k <= c; k++)
+        for (int i = 0; i < 3; i++) {
+          int id = ((k + 25) % 25) * 3 + i;
+          float u = t - (float(k) + when[i]) * cycle - jit(id) * 0.0007f;
+          if (u < 0) continue;
+          float a = power[i] * (1 + 0.16f * jit(id + 100));
+          x += a * (std::exp(-u * (load ? 95 : 130)) * std::sin(2 * PI * (load ? 118.f : 96.f) * u) + 0.55f * std::exp(-u * 170) * std::sin(2 * PI * 262 * u + 0.6f) + (load ? 0.42f : 0.16f) * std::exp(-u * 260) * std::sin(2 * PI * 545 * u));
+          hiss += a * std::exp(-u * 210);
+        }
+      x += z() * hiss * (load ? 0.30f : 0.10f);
+      float w = 0.12f * sine(25 * t) + 0.10f * sine(75 * t) + (load ? 0.10f : 0.05f) * sine(150 * t + 0.1f * sine(25 * t));  // the block itself
+      float click = tick.band(z() * std::pow(std::max(0.f, sine(150 * t)), 6.f), 3100, dt, 0.35f) * (load ? 0.05f : 0.16f);
+      x = std::tanh((x + w) * (load ? 2.3f : 1.3f));
+      dc += (x - dc) * 25 * dt;
+      return low.low(x - dc, load ? 3400.f : 1500.f, dt, 1.1f) + 0.5f * body.band(x, load ? 420.f : 250.f, dt, 0.5f) + click;
+    });
+  }
+  if (n == "squeal") return loopNoise(2.5f, [&](float t, float dt) {
+    float wob = 1 + 0.030f * std::sin(t * 23) + 0.022f * std::sin(t * 41 + 1) + 0.012f * z();
+    p += 880 * wob * dt; q += 1187 * wob * dt;
+    return f.band(tri(p) + 0.8f * saw(q) * 0.6f + 0.9f * z(), 1250 + 160 * std::sin(t * 17), dt, 0.22f) + 0.35f * g.low(z(), 900, dt, 1);
+  });
+  if (n == "jet") return loopNoise(2.5f, [&](float t, float dt) { float a = 0.9f + 0.1f * std::sin(t * 57); return f.low(z(), 1500, dt, 1) * 0.7f * a + g.band(z(), 3300, dt, 0.4f) * 0.5f + 0.18f * std::tanh(3 * sine(61 * t + 0.4f * z() * 0.05f)); });
+  if (n == "nitro") return render(r, 0.9f, [&](float t, float dt) { p += (150 * std::exp(-t * 14) + 46) * dt; float o = std::min(1.f, t / 0.05f) * std::exp(-t * 4); return sine(p) * env(t, .002f, .12f) * 0.9f + f.band(z(), 700 + 3200 * std::min(1.f, t * 4), dt, 0.5f) * o * 1.3f; });
+  if (n == "charge") return render(r, 0.32f, [&](float t, float dt) { p += (1180 + 900 * t) * dt; return (sine(p) + 0.4f * sine(p * 2.01f) + 0.2f * sine(p * 3.02f)) * env(t, .002f, .09f); });
+  if (n == "horn") return render(r, 0.42f, [&](float t, float dt) { p += 415 * dt; q += 523 * dt; return f.low(std::tanh(3 * sine(p)) + std::tanh(3 * sine(q)), 2600, dt, 0.7f) * std::min(1.f, t / 0.012f) * std::min(1.f, (0.42f - t) / 0.03f); });
+  if (n == "beep") return render(r, 0.22f, [&](float t, float dt) { p += 660 * dt; return (sine(p) + 0.3f * tri(p * 2)) * std::min(1.f, t / 0.004f) * std::min(1.f, (0.22f - t) / 0.05f); });
+  if (n == "scrape") return render(r, 0.5f, [&](float t, float dt) { return (f.band(z(), 2300 + 700 * std::sin(t * 90), dt, 0.12f) + g.band(z(), 4100, dt, 0.1f) * 0.6f) * env(t, .004f, .14f); });
+  if (n == "smash") return render(r, 0.7f, [&](float t, float dt) { q *= std::exp(-dt * 300); if (z() > 0.9975f && t < 0.4f) q = 1; p += (130 * std::exp(-t * 20) + 60) * dt; return sine(p) * env(t, .001f, .06f) + f.low(z(), 2600 * std::exp(-t * 6) + 300, dt, 1) * env(t, .002f, .09f) * 1.2f + g.band(z() * q, 1500, dt, 0.25f) * 1.6f * std::exp(-t * 5); });
+  if (n == "cheer") {  // a crowd: many voices as noise through two moving vowels
+    Filter a, b, c;
+    return loopNoise(6, [&](float t, float dt) {
+      float swell = 0.62f + 0.24f * std::sin(t * 1.9f) + 0.14f * std::sin(t * 4.7f + 2), x = z();
+      float whistle = std::fmod(t, 2.9f) < 0.5f ? sine(2100 * t + 9 * std::sin(t * 6)) * 0.05f * std::sin(std::fmod(t, 2.9f) / 0.5f * PI) : 0;
+      return (a.band(x, 620 + 90 * std::sin(t * 2.3f), dt, 0.28f) + 0.75f * b.band(z(), 1080 + 140 * std::sin(t * 3.1f), dt, 0.24f) + 0.22f * c.band(z(), 2700, dt, 0.4f)) * swell + whistle;
+    });
+  }
   if (n == "hum") return render(r, 1, [&](float t, float) { return sine(60 * t) + .5f * sine(120 * t) + .25f * sine(181 * t + .1f * sine(3 * t)); });
   ok = false;
   return {};
 }
-enum Inst { Piano, Bell, Bass, Pluck, Strings, Flute, Drum, Chip };
-const std::vector<std::string> kInst = {"piano", "bell", "bass", "pluck", "strings", "flute", "drum", "chip"};
-struct Song { const char* name; float bpm; int root; bool minor; int chords[4]; int lead, pad, bass; float drums, density; int range; };
+enum Inst { Piano, Bell, Bass, Pluck, Strings, Flute, Drum, Chip, Tumbi, Synth, Dhol };
+const std::vector<std::string> kInst = {"piano", "bell", "bass", "pluck", "strings", "flute", "drum", "chip", "tumbi", "synth", "dhol"};
+/// style: how the parts are played. Plain is made up by a few rules, the others follow patterns written for driving.
+enum Style { Plain, Bhangra, Desert, Neon, Garage };
+struct Song { const char* name; float bpm; int root; bool minor; int chords[4]; int lead, pad, bass; float drums, density; int range; Style style = Plain; };
 // chords are scale degrees
 const Song kSongs[] = {
     {"adventure", 112, 62, false, {0, 4, 5, 3}, Pluck, Strings, Bass, .8f, .62f, 10},
@@ -84,12 +134,16 @@ const Song kSongs[] = {
     {"action", 146, 57, true, {0, 5, 6, 4}, Chip, Strings, Bass, 1.2f, .8f, 11},
     {"spooky", 82, 52, true, {0, 5, 0, 1}, Bell, Strings, Bass, .15f, .32f, 12},
     {"space", 90, 54, true, {0, 6, 5, 6}, Bell, Strings, Bass, .4f, .45f, 14},
+    {"bhangra", 104, 57, true, {0, 0, 5, 6}, Tumbi, Strings, Bass, 1, 1, 8, Bhangra},
+    {"desert", 118, 50, true, {0, 0, 1, 0}, Tumbi, Strings, Bass, 1, 1, 8, Desert},
+    {"neon", 124, 53, true, {0, 5, 2, 6}, Synth, Strings, Bass, 1, 1, 8, Neon},
+    {"garage", 94, 55, true, {0, 3, 5, 4}, Piano, Strings, Bass, 1, 1, 8, Garage},
 };
 uint32_t hash(uint32_t x) { x ^= x >> 16; x *= 0x45d9f3bu; x ^= x >> 16; x *= 0x45d9f3bu; return x ^ x >> 16; }
 }  // namespace
 
 const std::vector<std::string>& Audio::effectNames() {
-  static const std::vector<std::string> v = {"coin", "jump", "laser", "explosion", "hit", "thud", "step", "powerup", "win", "lose", "click", "pop", "whoosh", "splash", "door", "magic", "hurt", "bell", "skid", "alarm", "engine", "hum", "wind", "rain", "ocean", "fire", "birds", "crickets"};
+  static const std::vector<std::string> v = {"coin", "jump", "laser", "explosion", "hit", "thud", "step", "powerup", "win", "lose", "click", "pop", "whoosh", "splash", "door", "magic", "hurt", "bell", "skid", "alarm", "engine", "hum", "wind", "rain", "ocean", "fire", "birds", "crickets", "motor", "motorload", "squeal", "jet", "nitro", "charge", "horn", "beep", "scrape", "smash", "cheer"};
   return v;
 }
 const std::vector<std::string>& Audio::musicNames() { static const std::vector<std::string> v = [] { std::vector<std::string> r; for (auto& s : kSongs) r.push_back(s.name); return r; }(); return v; }
@@ -136,7 +190,7 @@ void Audio::note(int n, float sec, const std::string& inst, float vol) {
   std::lock_guard<std::mutex> l(m_);
   int k = Piano;
   for (size_t i = 0; i < kInst.size(); i++) if (kInst[i] == inst) k = int(i);
-  if (tones_.size() < 64) tones_.push_back({hz(float(clamp(n, 0, 127))), 0, 0, 0, clamp(sec, 0.03f, 10.f), vol * 0.35f, 0, k});
+  if (tones_.size() < 80) tones_.push_back({hz(float(clamp(n, 0, 127))), 0, 0, 0, clamp(sec, 0.03f, 10.f), vol * 0.35f, 0, k});
 }
 void Audio::music(const std::string& n, float vol) {
   std::lock_guard<std::mutex> l(m_);
@@ -158,7 +212,81 @@ void Audio::sequence(int frames) {
   auto deg = [&](int d) { int o = int(std::floor(float(d) / 7)); return float(s->root + 12 * o + (s->minor ? minor : major)[d - o * 7]); };
   int st = step_++, bar = st / 16, beat = st % 16, chord = s->chords[bar % 4], section = bar / 8;
   float q = 60 / s->bpm;
-  auto add = [&](float n, float len, float v, float pan, int inst) { if (tones_.size() < 64) tones_.push_back({hz(n), 0, 0, 0, len, v * songVol_, pan, inst}); };
+  if (s->style == Bhangra) untilStep_ += double(rate_) * 60 / s->bpm / 4 * (beat % 4 < 2 ? 0.30 : -0.30);  // the swing of a dhol
+  if (s->style == Garage) untilStep_ += double(rate_) * 60 / s->bpm / 4 * (beat % 2 ? -0.18 : 0.18);
+  auto add = [&](float n, float len, float v, float pan, int inst) { if (tones_.size() < 80) tones_.push_back({hz(n), 0, 0, 0, len, v * songVol_, pan, inst}); };
+  if (s->style != Plain) {
+    float root = float(s->root);
+    auto kick = [&](float v) { add(24, .22f, .30f * v, 0, Drum); };
+    auto snare = [&](float v) { add(60, .16f, .15f * v, .05f, Drum); };
+    auto hat = [&](float v) { add(100, .05f, .040f * v, -.25f, Drum); };
+    auto dhol = [&](bool deep, float v) { add(deep ? 36.f : 72.f, deep ? .5f : .2f, v * (deep ? .34f : .15f), deep ? -.12f : .15f, Dhol); };
+    int part = bar / 8 % 4;                      // four parts of eight bars, over and over
+    bool full = part > 0, fill = bar % 8 == 7;   // the last bar of a part leads into the next
+    if (s->style == Bhangra) {
+      // one eighth note is two steps
+      static const char deep[] = "1.........1.1...", high[] = "1.2.2.2.2.1.1.2.";
+      static const signed char riff[3][16] = {{0, -9, 0, 3, -9, 0, 5, 3, 0, -9, 0, -2, 0, -9, 3, -9}, {7, -9, 7, 5, -9, 3, 5, 3, 0, -9, 3, 5, 3, -9, 0, -9}, {12, -9, 10, 7, -9, 5, 7, -9, 5, 3, 0, 3, 5, -9, 3, -9}};
+      if (deep[beat] == '1') dhol(true, beat ? .85f : 1);
+      if (high[beat] != '.') dhol(false, high[beat] == '1' ? 1 : .62f);
+      if (fill && beat >= 8) dhol(false, .8f);
+      if (full && beat % 4 == 0) kick(.8f);
+      if (full && beat % 4 == 2) hat(1);
+      if (full && (beat == 4 || beat == 12)) add(60, .1f, .07f, .3f, Drum);  // claps
+      int which = part == 0 ? 0 : part == 1 ? (bar % 4 == 3 ? 1 : 0) : part == 2 ? (bar % 2 ? 1 : 2) : (bar % 4 < 2 ? 2 : 1);
+      int n = riff[which][beat];
+      float key = root + (bar % 4 == 2 ? -4 : bar % 4 == 3 ? -2 : 0) * (part == 2 ? 1.f : 0.f);
+      if (n > -9) add(key + float(n) + 12, q * .5f, .115f, -.18f, Tumbi);
+      static const char bassAt[] = "1..1..1...1.1..1";
+      if (full && bassAt[beat] == '1') add(key - 24 + (beat == 15 ? 10 : 0), q * .4f, .17f, 0, Bass);
+      if (part >= 2 && beat == 0) for (int i : {0, 7, 12}) add(key + float(i), q * 4.1f, .045f, float(i - 6) * .08f, Strings);
+      if (part == 3 && beat % 2 == 0) { static const signed char tune[2][8] = {{12, 12, 15, 17, 15, 12, 10, 12}, {19, 17, 15, 17, 15, 12, 10, 7}}; add(key + float(tune[bar % 2][beat / 2]), q * .5f, .06f, .3f, Flute); }
+      return;
+    }
+    if (s->style == Desert) {
+      static const int raga[] = {0, 1, 4, 5, 7, 8, 11};
+      auto rg = [&](int d) { int o = int(std::floor(float(d) / 7)); return root + float(12 * o + raga[d - o * 7]); };
+      static const signed char tune[4][16] = {{0, -9, 1, 2, -9, 1, 0, -9, -1, -9, 0, 1, 0, -9, -9, -9}, {4, -9, 5, 4, -9, 2, 1, -9, 2, -9, 1, 0, 1, -9, -9, -9}, {7, -9, 8, 7, 5, -9, 4, 5, 4, 2, -9, 1, 2, -9, 1, 0}, {4, 5, 4, 2, 1, -9, 2, 1, 0, -9, -1, 0, 0, -9, 0, 0}};
+      static const char deep[] = "1..1....1.1.....", high[] = "..1.1.11..1.1.1.";
+      if (deep[beat] == '1') dhol(true, beat ? .8f : 1);
+      if (high[beat] == '1') dhol(false, .7f);
+      if (full && beat % 4 == 0) kick(.95f);
+      if (full && beat % 2 == 0) hat(beat % 4 ? 1.1f : .6f);
+      if (full && beat % 8 == 4) snare(.6f);
+      if (beat == 0) for (int i : {0, 7, 12}) add(root - 12 + float(i), q * 4.2f, .06f, float(i - 6) * .1f, Strings);
+      int n = tune[(part == 0 ? 0 : part == 1 ? bar % 2 : part == 2 ? 2 + bar % 2 : bar % 4)][beat];
+      if (n > -9) add(rg(n) + 12, q * .6f, .105f, -.2f, Tumbi);
+      if (part >= 2 && beat % 4 == 0 && n > -9) add(rg(n) + 24, q * 1.1f, .05f, .25f, Flute);
+      static const char bassAt[] = "1.1..1..1.1..1.1";
+      if (full && bassAt[beat] == '1') add(root - 12 + (beat == 13 ? 1 : 0), q * .35f, .17f, 0, Bass);
+      return;
+    }
+    if (s->style == Neon) {
+      static const signed char arp[] = {0, 2, 4, 7, 4, 2, 4, 7, 0, 2, 4, 9, 7, 4, 2, 4};
+      if (full || bar % 8 >= 4) { if (beat % 4 == 0) kick(1.05f); if (beat % 4 == 2) hat(1.5f); else if (beat % 2) hat(.5f); }
+      if (full && beat % 8 == 4) snare(1.1f);
+      if (fill && beat >= 12) snare(.5f + .15f * float(beat - 12));
+      if (beat % 4 != 0) add(deg(chord) - 24 + (beat % 4 == 3 && beat > 8 ? 12 : 0), q * .24f, .17f, 0, Bass);  // ducks under the kick
+      add(deg(chord + arp[beat]) + (part == 3 ? 12 : 0), q * .3f, part == 0 ? .045f : .06f, beat % 2 ? .45f : -.45f, Pluck);
+      if (beat == 0) for (int i = 0; i < 4; i++) add(deg(chord + i * 2), q * 4.1f, .045f, float(i) * .4f - .6f, Strings);
+      if (part >= 1) {
+        static const signed char tune[4][8] = {{4, -9, 4, 5, 7, -9, 5, 4}, {2, -9, 4, -9, 5, 4, 2, -9}, {4, -9, 4, 5, 7, -9, 9, 7}, {8, 7, 5, -9, 4, -9, 5, -9}};
+        int n = beat % 2 ? -9 : tune[bar % 4][beat / 2];
+        if (n > -9) add(deg(n) + 12, q * .75f, part == 1 ? .055f : .075f, .1f, Synth);
+      }
+      return;
+    }
+    // Garage: slow and warm, for menus
+    static const char kicks[] = "1.....1..1......", hats[] = "1.1.1.1.1.1.1.11";
+    if (kicks[beat] == '1') kick(.8f);
+    if (beat == 4 || beat == 12) snare(.7f);
+    if (hats[beat] == '1') hat(beat % 4 ? .9f : .5f);
+    if (beat == 0 || beat == 7) for (int i = 0; i < 4; i++) add(deg(chord + i * 2) - (i > 1 ? 12 : 0) + 12, q * (beat ? 1.8f : 1.4f), .05f, float(i) * .3f - .45f, Piano);
+    if (kicks[beat] == '1' || beat == 14) add(deg(chord) - 24 + (beat == 14 ? 7 : 0), q * .8f, .17f, 0, Bass);
+    if (part % 2 && beat % 2 == 0) { static const signed char tune[2][8] = {{7, -9, 4, 5, 4, 2, 0, -9}, {2, 4, -9, 2, 0, -9, -1, 0}}; int n = tune[bar % 2][beat / 2]; if (n > -9) add(deg(n) + 12, q * .8f, .07f, -.25f, Tumbi); }
+    if (full && beat % 8 == 3) dhol(false, .35f);
+    return;
+  }
   if (beat == 0) for (int i = 0; i < 3; i++) add(deg(chord + i * 2), q * 4.1f, .055f, float(i - 1) * .5f, s->pad);
   if (s->pad == Piano && beat == 8) for (int i = 0; i < 3; i++) add(deg(chord + i * 2), q * 2, .05f, float(i - 1) * .4f, s->pad);
   if (beat % 8 == 0 || (s->drums > .5f && beat % 4 == 2 && hash(uint32_t(bar * 16 + beat)) % 3)) add(deg(chord) - 24, q * (s->drums > .5f ? .45f : 1.8f), .16f, 0, s->bass);
@@ -196,6 +324,25 @@ float Audio::tone(Tone& t) {
     case Strings: t.lp += ((saw(p) + saw(t.phase2) + .5f * saw(p * .5f)) * .5f - t.lp) * std::min(1.f, 1500 * 6.28f * dt); x = t.lp * std::min(1.f, u / .35f) * saturate((t.len - u) / .4f); break;
     case Flute: x = (sine(p + .006f * sine(5 * u)) + .18f * sine(p * 2)) * std::min(1.f, u / .06f); break;
     case Chip: x = (t.phase - std::floor(t.phase) < .25f ? 1.f : -.33f) * .55f * env(u, .003f, .35f); break;
+    case Tumbi: {  // one steel string over a small drum: bright, nasal, bends up as it is struck
+      float v = p + .018f * (1 - std::exp(-u * 30)) * std::sin(u * 38) * std::exp(-u * 6);
+      t.lp += ((saw(v) * .55f + (t.phase2 - std::floor(t.phase2) < .13f ? 1.f : -.15f)) - t.lp) * std::min(1.f, (1500 + 7500 * std::exp(-u * 14)) * 6.28f * dt);
+      x = (t.lp + .25f * sine(f * 3 * u) * std::exp(-u * 12)) * env(u, .0015f, .17f);
+      break;
+    }
+    case Synth: {  // three saws side by side
+      float a = p, b = t.phase2, c = u * f * .9935f;
+      t.lp += ((saw(a) + saw(b) + saw(c)) * .4f - t.lp) * std::min(1.f, (1100 + 3600 * std::exp(-u * 5)) * 6.28f * dt);
+      x = t.lp * std::min(1.f, u / .012f) * (0.55f + 0.45f * std::exp(-u * 3));
+      break;
+    }
+    case Dhol: {
+      t.noise ^= t.noise << 13; t.noise ^= t.noise >> 17; t.noise ^= t.noise << 5;
+      float n = float(int32_t(t.noise)) / 2147483648.f;
+      if (f < 100) x = sine(58 * u + 2.6f * (1 - std::exp(-u * 16))) * env(u, .0015f, .17f) * 1.5f + n * env(u, .0005f, .008f) * .25f;  // the deep side, sliding
+      else { t.lp += (n - t.lp) * .55f; x = (sine(392 * u) * .7f + sine(631 * u) * .5f + sine(978 * u) * .3f) * env(u, .0006f, .032f) + (n - t.lp) * env(u, .0004f, .012f) * 1.1f; }
+      break;
+    }
     case Drum: {
       t.noise ^= t.noise << 13; t.noise ^= t.noise >> 17; t.noise ^= t.noise << 5;
       float n = float(int32_t(t.noise)) / 2147483648.f;

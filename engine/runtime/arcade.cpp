@@ -9,6 +9,8 @@ static Vec3 spinAround(Vec3 v, Vec3 axis, float a) { return Quat::axisAngle(axis
 
 void World::makeRide(Obj& o) {
   auto r = std::make_unique<Ride>();
+  r->pilot = o.e.car->pilot;
+  r->lane = o.e.car->lane;
   Trs w = worldTrs(o);
   Vec3 s = vabs(w.s);
   auto md = o.e.shape.rfind("model:", 0) == 0 ? assets.model(o.e.shape.substr(6)) : nullptr;
@@ -81,12 +83,73 @@ void World::mark(Obj& o, int k, Vec3 at, Vec3 side, float dark) {
   r.trackSide[k] = side;
 }
 
+void World::boostRide(Obj& o, float power, float seconds) {
+  if (!o.ride) return;
+  Ride& r = *o.ride;
+  r.boost = std::max(r.boost, seconds);
+  r.boostPower = std::max(r.boost > 0 ? r.boostPower : 0.f, clamp(power, 0.f, 1.5f));
+  if (audio && length(o.e.pos - camera.pos) < 90) audio->playAt("nitro", o.e.pos, 60, o.e.id == playerId ? 0.7f : 0.3f, 1.1f);
+  if (o.e.id == playerId) { rig.shake = 0.10f; rig.shakeTime = 0.4f; }
+}
+
+/// The driver of cars without one: follows the best line, brakes for corners, slides through tight ones, overtakes.
+void World::steerRide(Obj& o, float h) {
+  Ride& r = *o.ride;
+  Road* rd = road();
+  r.steerIn = r.gas = 0;
+  if (!rd || rd->at.empty() || r.s < 0) return;
+  float skill = clamp(r.pilot, 0.2f, 1.3f), v = std::max(4.f, r.speed);
+  float ahead = 7 + v * 0.42f;
+  Road::At here = rd->sample(r.s), there = rd->sample(r.s + ahead), next = rd->sample(r.s + ahead * 0.55f);
+  // others in the way
+  float room = there.half - r.size.x * 0.7f, want = clamp(there.line + r.lane * room * 0.32f, -room, room), dodge = 0;
+  for (auto& k : objs_) {
+    if (!k->ride || k.get() == &o || k->dead) continue;
+    Ride& q = *k->ride;
+    float gap = rd->wrap(q.s - r.s);
+    if (gap > rd->length / 2) gap -= rd->length;
+    float close = r.speed - q.speed, reach = 9 + std::max(0.f, close) * 1.6f, apart = q.side - r.side;
+    if (gap > -3 && gap < reach && std::fabs(q.side - (want + r.dodge)) < 2.3f) {
+      float dir = q.side > 0.6f ? -1.f : q.side < -0.6f ? 1.f : apart > 0 ? -1.f : 1.f, to = clamp(q.side + dir * 2.5f, -room, room) - want;
+      if (std::fabs(to) > std::fabs(dodge)) dodge = to;
+    }
+  }
+  r.dodge = lerp(r.dodge, dodge, damp(dodge == 0 ? 0.9f : 2.6f, h));
+  want = clamp(want + r.dodge, -room, room);
+  Vec3 to = there.p + there.right * want - o.e.pos, vel = phys_->velocity(o.body), n = r.normal;
+  Vec3 dir = o.e.rot * Vec3(0, 0, -1);
+  if (length(vel) > 4) dir = normalize(lerp(dir, normalize(vel), r.drift ? 1.f : 0.4f));
+  to = to - n * dot(to, n);
+  float err = std::atan2(dot(cross(dir, normalize(to)), n), dot(dir, normalize(to)));  // above 0: to the left
+  // the turn rate that leads there, against what the tyres can do
+  float need = -2 * std::sin(clamp(err, -1.4f, 1.4f)) * v / std::max(4.f, length(to)), can = std::min(2.3f, 24 * o.e.car->grip / 1.6f / v) * saturate(v / 5.5f);
+  float bend = there.curve, sharp = std::fabs(next.curve);
+  float top = std::min({here.speed, next.speed, there.speed}) * (0.80f + 0.36f * skill), limit = o.e.car->topSpeed / 3.6f * 1.4f;
+  top = std::min(top, limit);
+  if (r.drift) {
+    float d = float(r.drift), turn = need * d / (24 * o.e.car->grip / 1.6f / v);  // 0.28 .. 1.32 is what a slide can turn
+    r.steerIn = d * clamp((turn - 0.80f) / 0.52f, -1.f, 1.f);
+    bool enough = r.level >= (skill > 0.8f ? 2 : 1) && std::fabs(there.curve) < 0.014f;
+    r.hand = !(turn < 0.22f || enough || there.curve * d < -0.004f);
+    r.gas = v > top * 1.25f + 3 ? -0.4f : 1;
+  } else {
+    r.steerIn = clamp(need / std::max(0.2f, can), -1.f, 1.f);
+    r.hand = skill > 0.55f && sharp > 0.019f && std::fabs(bend) > 0.017f && bend * r.steerIn > 0.002f && std::fabs(r.steerIn) > 0.45f && v > 13 && !r.offRoad && std::fabs(err) < 0.7f;
+    r.gas = v < top ? 1.f : v > top + 1.5f ? -clamp((v - top) / 6, 0.25f, 1.f) : 0.f;
+  }
+  // boost on straights
+  float straight = std::fabs(there.curve) + std::fabs(rd->sample(r.s + ahead * 2.2f).curve);
+  r.nitroKey = !r.drift && straight < 0.007f && (r.nitroOn ? r.nitro > 0.02f : r.nitro > 0.55f) && skill > 0.5f && v > 12;
+  if (r.held) { r.gas = 0; r.steerIn = 0; r.hand = r.nitroKey = false; }
+}
+
 void World::stepRide(Obj& o, float h) {
   Ride& r = *o.ride;
   const CarCfg& c = *o.e.car;
   if (o.body < 0) return;
-  bool mine = o.e.id == playerId && !ended && c.drivable && !o.scriptDriven, near = length(o.e.pos - camera.pos) < 90;
-  if (mine) {
+  bool mine = o.e.id == playerId && !ended && c.drivable && !o.scriptDriven && r.pilot <= 0, near = length(o.e.pos - camera.pos) < 90;
+  if (r.pilot > 0) steerRide(o, h);
+  else if (mine) {
     Vec2 v = input.stick;
     auto key = [&](const char* a, const char* b) { return input.key(a) || input.key(b) ? 1.f : 0.f; };
     v.x += key("d", "right") - key("a", "left");
@@ -411,6 +474,7 @@ bool World::rideCamera(Obj& o, float dt) {
     camera.pos = at + U * r.bob;
     camera.rot = lookRotation(back ? -F : F, U);
     camera.fov = lerp(camera.fov, fov + 8, rig.cut ? 1.f : damp(5, dt));
+    rig.rush = lerp(rig.rush, saturate(sq(k) * 0.35f + hot * 0.65f), damp(4, dt));
     rig.cut = false;
     return true;
   }
@@ -432,6 +496,7 @@ bool World::rideCamera(Obj& o, float dt) {
   RayHit hit;
   float len = length(off);
   if (phys_->raycast(rig.focus, off / len, len + 0.3f, hit, o.e.id) && !get(hit.entity)->ride) off = off * (std::max(1.2f, hit.dist - 0.3f) / len);
+  rig.rush = lerp(rig.rush, saturate(sq(saturate(k)) * 0.35f + hot * 0.65f), damp(4, dt));
   float now = length(rig.pos);
   rig.pos = off * (rig.cut || now < 0.1f ? 1.f : lerp(now, length(off), damp(length(off) < now ? 14.f : 5.f, dt)) / length(off));
   camera.pos = rig.focus + rig.pos;

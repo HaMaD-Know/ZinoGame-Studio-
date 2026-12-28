@@ -35,6 +35,7 @@ struct Ride {
   float gas = 0, steerIn = 0;
   bool hand = false, nitroKey = false, held = false;  // hand: the drift button; held: waits at the start line
   float limit = 1;                  // top speed factor, so that rivals can be faster or slower
+  float pilot = 0, lane = 0, dodge = 0;  // pilot: above 0 the car drives itself, 1 = very well; lane: its favourite place, -1..1
   // motion
   bool grounded = false, offRoad = false, handWas = false, nitroOn = false;
   Vec3 normal{0, 1, 0};
@@ -107,6 +108,7 @@ struct Input {
   bool pointerDown = false;
   Ray pointer;                           // through the cursor / last touch
   bool tapped = false;
+  Vec2 at{-1, -1};                       // cursor or last touch, in drawing units (see Draw)
   bool key(const std::string& k) const { return down.count(k) || pressed.count(k); }
 };
 
@@ -119,6 +121,18 @@ struct Hud {
   std::vector<Button> buttons;
   std::map<std::string, std::pair<float, Vec3>> bars;
 };
+
+/// Something a script draws over the picture. The screen is always 720 units high; (0, 0) is the top left corner.
+struct Draw {
+  enum Kind : uint8_t { Text, Box, Ring, Line } kind = Box;
+  float x = 0, y = 0, w = 0, h = 0, size = 0, from = 0, to = 0;  // text: size and alignment (w); ring: radius (w), thickness (h), turns; line: end (w, h)
+  Vec4 a{1, 1, 1, 1}, b{1, 1, 1, 1};                             // colours as on screen; boxes blend from a to b
+  bool down = false;                                             // blends from top to bottom
+  float slant = 0, shadow = 0, bold = 0.4f;
+  std::string text;
+};
+/// Reads a colour name or "#rrggbb", "#rrggbbaa" for drawing.
+bool parseInk(const std::string& s, Vec4& out);
 
 class World {
  public:
@@ -203,6 +217,7 @@ class World {
     float yaw = 0, pitch = -14, distance = 0, height = 0, fov = 0, zoom = 1, shake = 0, shakeTime = 0;
     bool fixed = false, cut = true;
     float slip = 0, back = 0;  // arcade cars: swing in drifts, looking back
+    float rush = 0;            // how fast it feels, 0..1: blurs the edges of the picture
     Vec3 pos, focus;
     Vec3 fixedPos, fixedAt;
     float idle = 0;
@@ -227,10 +242,22 @@ class World {
   void log(const std::string& kind, const std::string& text, const std::string& script = "", int line = 0);
   struct Impact { Vec3 at; float strength; };
 
+  // ---- drawing over the picture; made anew in every step
+  std::vector<Draw> drawing;
+  struct Pen { float opacity = 1, slant = 0, shadow = 0, bold = 0.4f; } pen;
+  Vec2 screen{1280, 720};                         ///< pixels
+  float wide() const { return 720 * screen.x / std::max(1.f, screen.y); }
+  std::function<float(const std::string&, float)> measure;
+  Vec3 onScreen(Vec3 p) const;                    ///< drawing units; z = distance, below 0 behind the camera
+  Vec4 mapBox;                                    ///< where drawRoad put the road: x, y, scale, unused
+  Vec3 mapMid;
+  bool frozen = false;                            ///< scripts run, everything else waits: for menus
+
   // ---- roads and arcade cars
   Road* road() const { for (auto& o : objs_) if (o->road && !o->dead) return o->road.get(); return nullptr; }
   void layRoads();                                ///< builds changed roads and lets the ground meet them
   void putOnRoad(Obj& o, const RoadSpot& at);
+  void boostRide(Obj& o, float power, float seconds);
   void rescue(Obj& o);                            ///< back on the road, facing the right way
   struct Mark { Vec3 a, b, c, d; float dark, at; };
   std::vector<Mark> marks;                        ///< tyre marks, a ring buffer
@@ -248,6 +275,7 @@ class World {
   void stepCar(Obj& o, float h);
   void makeRide(Obj& o);
   void stepRide(Obj& o, float h);
+  void steerRide(Obj& o, float h);
   void rideSound(Obj& o, float h);
   bool rideCamera(Obj& o, float dt);
   void mark(Obj& o, int wheel, Vec3 at, Vec3 side, float dark);

@@ -19,6 +19,39 @@ static void setRot(World& w, Obj& o, Quat q) {
   if (o.character >= 0) { o.facing = yawOf(o.e.rot); if (o.e.id == w.playerId) w.rig.yaw = o.facing; }
 }
 
+bool parseInk(const std::string& in, Vec4& out) {
+  Vec3 c;
+  float alpha = 1;
+  std::string s = in;
+  if (s.size() == 9 && s[0] == '#') { alpha = float(strtol(s.substr(7).c_str(), nullptr, 16)) / 255; s.resize(7); }
+  if (!parseColor(s, c)) return false;
+  for (int i = 0; i < 3; i++) c[i] = std::pow(std::max(c[i], 0.f), 1 / 2.2f);
+  out = Vec4(c, alpha);
+  return true;
+}
+static Vec4 ink(World& w, const std::string& s) { Vec4 c{1, 1, 1, 1}; parseInk(s, c); c.w *= w.pen.opacity; return c; }
+static Draw& paint(World& w, Draw::Kind kind, float x, float y, const std::string& color) {
+  static Draw none;
+  if (w.drawing.size() >= 3000) return none = {};
+  Draw d;
+  d.kind = kind;
+  d.x = x;
+  d.y = y;
+  d.a = d.b = ink(w, color);
+  d.slant = w.pen.slant;
+  d.shadow = w.pen.shadow;
+  d.bold = w.pen.bold;
+  w.drawing.push_back(std::move(d));
+  return w.drawing.back();
+}
+Vec3 World::onScreen(Vec3 p) const {
+  Vec4 c = Mat4::perspective(zino::radians(camera.fov), screen.x / std::max(1.f, screen.y), camera.near, camera.far) * (camera.view() * Vec4(p, 1));
+  if (c.w < 0.05f) return {0, 0, -1};
+  return {(c.x / c.w * 0.5f + 0.5f) * wide(), (0.5f - c.y / c.w * 0.5f) * 720, c.w};
+}
+static Road::Spot spotOf(World& w, Vec3 p) { Road* r = w.road(); return r ? r->find(p) : Road::Spot(); }
+#define RIDE Obj* o = W.get(c.o(0)); if (!o || !o->ride) return; Ride& r = *o->ride; (void)r
+
 void World::buildApi(script::Api& a) {
   // ------------------------------------------------ C++ basics (already part of C++ in native builds, marked *)
   a.add("*Text", "string str(any value)", "Turns any value into text", FN { c.ret = c.a[0]; });
@@ -230,11 +263,92 @@ void World::buildApi(script::Api& a) {
   a.add("Game", "void restart()", "Starts the scene again", FN { W.nextScene = W.scene_; });
   a.add("Game", "void loadScene(string name)", "Goes to another scene", FN { W.nextScene = c.s(0); });
 
+  a.add("Game", "void freeze(bool on = true)", "Stops everything except scripts, for menus and pauses", FN { W.frozen = c.b(0); });
+
+  // ------------------------------------------------ drawing. The screen is 720 high; x grows to the right and y down
+  a.add("Drawing", "float screenWidth()", "Width of the screen in drawing units. The height is always 720", FN { c.ret = num(W.wide()); });
+  a.add("Drawing", "void drawText(any text, float x, float y, float size = 32, string color = \"white\", string align = \"left\")", "Writes on the screen; x and y are where the line of text stands. Draw in update, every frame anew. align: \"left\", \"center\" or \"right\"", FN {
+    Draw& d = paint(W, Draw::Text, c.f(1), c.f(2), c.s(4));
+    d.text = c.s(0);
+    d.size = clamp(c.f(3), 1.f, 700.f);
+    const std::string al = low(c.s(5));
+    d.w = al == "center" ? 1.f : al == "right" ? 2.f : 0.f;
+  });
+  a.add("Drawing", "float textWidth(any text, float size = 32)", "How wide a line of text is", FN { c.ret = num(W.measure ? W.measure(c.s(0), c.f(1)) : float(c.s(0).size()) * c.f(1) * 0.55f); });
+  a.add("Drawing", "void drawBox(float x, float y, float width, float height, string color = \"white\", float radius = 0)", "A filled box. x and y are its top left corner. Colours can be see-through: \"#00000080\"", FN { Draw& d = paint(W, Draw::Box, c.f(0), c.f(1), c.s(4)); d.w = std::max(0.f, c.f(2)); d.h = std::max(0.f, c.f(3)); d.size = std::max(0.f, c.f(5)); });
+  a.add("Drawing", "void drawFade(float x, float y, float width, float height, string from, string to, bool down = false, float radius = 0)", "A box that changes from one colour to another, to the right or down", FN { Draw& d = paint(W, Draw::Box, c.f(0), c.f(1), c.s(4)); d.b = ink(W, c.s(5)); d.w = std::max(0.f, c.f(2)); d.h = std::max(0.f, c.f(3)); d.down = c.b(6); d.size = std::max(0.f, c.f(7)); });
+  a.add("Drawing", "void drawRing(float x, float y, float radius, float thickness, string color = \"white\", float from = 0, float to = 360)", "A ring around a point, or a part of it. Degrees, clockwise from the top", FN { Draw& d = paint(W, Draw::Ring, c.f(0), c.f(1), c.s(4)); d.w = std::max(0.f, c.f(2)); d.h = std::max(0.f, c.f(3)); d.from = c.f(5) / 360; d.to = std::max(d.from, c.f(6) / 360); });
+  a.add("Drawing", "void drawLine(float x1, float y1, float x2, float y2, float thickness = 3, string color = \"white\")", "A straight line with round ends", FN { Draw& d = paint(W, Draw::Line, c.f(0), c.f(1), c.s(5)); d.w = c.f(2); d.h = c.f(3); d.size = std::max(0.f, c.f(4)); });
+  a.add("Drawing", "void drawStyle(float slant = 0, float shadow = 0, float bold = 0.4)", "How the next things are drawn: leaning, with a shadow, with thicker letters. Goes back to normal every frame", FN { W.pen.slant = clamp(c.f(0), -2.f, 2.f); W.pen.shadow = saturate(c.f(1)); W.pen.bold = clamp(c.f(2), 0.f, 1.f); });
+  a.add("Drawing", "void drawOpacity(float opacity = 1)", "Makes the next things see-through: 0 = invisible, 1 = solid", FN { W.pen.opacity = saturate(c.f(0)); });
+  a.add("Drawing", "bool tapped(float x, float y, float width, float height)", "Was this part of the screen clicked or tapped just now?", FN { Vec2 p = W.input.at; c.ret = flag(W.input.tapped && p.x >= c.f(0) && p.y >= c.f(1) && p.x < c.f(0) + c.f(2) && p.y < c.f(1) + c.f(3)); });
+  a.add("Drawing", "bool pointerIn(float x, float y, float width, float height)", "Is the mouse or finger over this part of the screen?", FN { Vec2 p = W.input.at; c.ret = flag(p.x >= c.f(0) && p.y >= c.f(1) && p.x < c.f(0) + c.f(2) && p.y < c.f(1) + c.f(3)); });
+  a.add("Drawing", "vec3 onScreen(vec3 position)", "Where a place in the world is on the screen: x and y for drawing, z = how far away, below 0 when it is behind you", FN { c.ret = Value::V3(W.onScreen(c.v(0))); });
+  a.add("Drawing", "void drawRoad(float x, float y, float width, float height, float thickness = 4, string color = \"white\")", "A map of the scene's road, fitted into a box", FN {
+    Road* r = W.road();
+    if (!r || r->at.empty()) return;
+    AABB b;
+    for (auto& k : r->at) b.add(k.p);
+    Vec3 e = b.extent() * 2;
+    float s = std::min(c.f(2) / std::max(1.f, e.x), c.f(3) / std::max(1.f, e.z));
+    W.mapBox = {c.f(0) + c.f(2) / 2, c.f(1) + c.f(3) / 2, s, 0};
+    W.mapMid = b.center();
+    size_t n = r->at.size(), step = std::max<size_t>(1, n / 160), end = r->cfg.closed ? n : n - 1;
+    auto at = [&](size_t i) { Vec3 q = (r->at[std::min(i, end) % n].p - W.mapMid) * s; return Vec2{W.mapBox.x + q.x, W.mapBox.y + q.z}; };
+    for (size_t i = 0; i < end; i += step) { Vec2 p = at(i), q = at(i + step); Draw& d = paint(W, Draw::Line, p.x, p.y, c.s(5)); d.w = q.x; d.h = q.y; d.size = c.f(4); }
+  });
+  a.add("Drawing", "vec3 onRoadMap(vec3 position)", "Where a place is on the map made by drawRoad", FN { Vec3 q = (c.v(0) - W.mapMid) * W.mapBox.z; c.ret = Value::V3({W.mapBox.x + q.x, W.mapBox.y + q.z, 0}); });
+
+  // ------------------------------------------------ roads
+  a.add("Roads", "float roadLength()", "Length of the scene's road in metres", FN { Road* r = W.road(); c.ret = num(r ? r->length : 0); });
+  a.add("Roads", "vec3 roadPoint(float distance, float side = 0)", "A place on the road: metres along it, and metres to the right of its middle", FN { Road* r = W.road(); if (r) c.ret = Value::V3(r->point(c.f(0), c.f(1))); });
+  a.add("Roads", "vec3 roadDirection(float distance)", "Which way the road goes", FN { Road* r = W.road(); if (r) c.ret = Value::V3(r->sample(c.f(0)).dir); });
+  a.add("Roads", "float roadDistance(vec3 position)", "How far along the road a place is, in metres", FN { c.ret = num(spotOf(W, c.v(0)).s); });
+  a.add("Roads", "float roadSide(vec3 position)", "How far to the right of the middle of the road a place is", FN { c.ret = num(spotOf(W, c.v(0)).side); });
+  a.add("Roads", "float roadWidth(float distance)", "How wide the road is there", FN { Road* r = W.road(); c.ret = num(r ? r->sample(c.f(0)).half * 2 : 0); });
+  a.add("Roads", "float roadCurve(float distance)", "How much the road bends: 0 = straight, 1 = a hairpin; to the right above 0, to the left below", FN { Road* r = W.road(); c.ret = num(r ? clamp(r->sample(c.f(0)).curve * 12, -1.f, 1.f) : 0); });
+  a.add("Roads", "void Object.putOnRoad(float distance, float side = 0, float height = 0)", "Places an object on the road, facing along it", FN {
+    OBJ;
+    RoadSpot s;
+    s.distance = c.f(1);
+    s.side = c.f(2);
+    s.height = c.f(3);
+    s.tilt = true;
+    if (o->ride) s.height += o->ride->radius - o->ride->wheelAt[0].y + 0.02f;
+    W.putOnRoad(*o, s);
+    if (o->body >= 0) { W.phys_->setTransform(o->body, o->e.pos, o->e.rot); if (o->bodyDynamic) { W.phys_->setVelocity(o->body, {}); W.phys_->setSpin(o->body, {}); } o->sync = W.worldTrs(*o); }
+    if (o->ride) { Ride& r = *o->ride; r.s = c.f(1); r.side = c.f(2); r.speed = r.boost = 0; r.drift = 0; if (Road* q = W.road()) r.s = q->wrap(r.s); if (o->e.id == W.playerId) W.rig.cut = true; }
+  });
+
+  // ------------------------------------------------ arcade cars
+  a.add("Cars", "float Object.carSpeed()", "Speed of an arcade car in km/h", FN { RIDE; c.ret = num(std::fabs(r.speed) * 3.6f); });
+  a.add("Cars", "float Object.roadDistance()", "How far along the road a car is, in metres", FN { OBJ; c.ret = num(o->ride && o->ride->s >= 0 ? o->ride->s : spotOf(W, W.worldTrs(*o).p).s); });
+  a.add("Cars", "float Object.roadSide()", "How far to the right of the middle of the road a car is", FN { OBJ; c.ret = num(o->ride && o->ride->s >= 0 ? o->ride->side : spotOf(W, W.worldTrs(*o).p).side); });
+  a.add("Cars", "void Object.holdCar(bool on = true)", "Keeps a car at the start line. The engine still revs", FN { RIDE; r.held = c.b(1); });
+  a.add("Cars", "void Object.autoDrive(float skill)", "The computer drives along the road: 0.5 = careful, 1 = very well. 0 gives the wheel back", FN { RIDE; r.pilot = clamp(c.f(1), 0.f, 1.5f); });
+  a.add("Cars", "void Object.setLane(float lane)", "Where the computer likes to drive: -1 = left, 0 = the best line, 1 = right", FN { RIDE; r.lane = clamp(c.f(1), -1.f, 1.f); });
+  a.add("Cars", "void Object.setCarLimit(float factor)", "Changes a car's top speed: 0.9 = a tenth slower, 1.1 = a tenth faster", FN { RIDE; r.limit = clamp(c.f(1), 0.1f, 3.f); });
+  a.add("Cars", "void Object.setCar(float topSpeed, float acceleration = 11, float grip = 1.6)", "Sets up a car: top speed in km/h, how hard it pulls, how well it holds the road", FN { OBJ; if (o->e.car) { o->e.car->topSpeed = clamp(c.f(1), 10.f, 600.f); o->e.car->accel = clamp(c.f(2), 1.f, 60.f); o->e.car->grip = clamp(c.f(3), 0.3f, 5.f); } });
+  a.add("Cars", "void Object.setCarStyle(string part, float value)", "Fine tuning: \"drift\" = how fast slides charge the boost", FN { OBJ; if (o->e.car && low(c.s(1)) == "drift") o->e.car->drift = clamp(c.f(2), 0.f, 5.f); });
+  a.add("Cars", "void Object.boost(float power = 0.35, float seconds = 1.2)", "A burst of speed: 0.35 = a third above the top speed", FN { OBJ; W.boostRide(*o, c.f(1), clamp(c.f(2), 0.f, 20.f)); });
+  a.add("Cars", "bool Object.isBoosting()", "Is the car faster than normal right now?", FN { RIDE; c.ret = flag(r.boost > 0 || r.nitroOn); });
+  a.add("Cars", "float Object.nitro()", "How full the nitro tank is, 0 to 1", FN { RIDE; c.ret = num(r.nitro); });
+  a.add("Cars", "void Object.setNitro(float amount)", "Fills the nitro tank, 0 to 1", FN { RIDE; r.nitro = saturate(c.f(1)); });
+  a.add("Cars", "bool Object.isDrifting()", "Is the car sliding through a corner?", FN { RIDE; c.ret = flag(r.drift != 0); });
+  a.add("Cars", "int Object.driftLevel()", "How much boost the slide has earned: 0 to 3", FN { RIDE; c.ret = Value::Int(r.level); });
+  a.add("Cars", "float Object.driftCharge()", "Seconds of good sliding so far", FN { RIDE; c.ret = num(r.drift ? r.charge : 0); });
+  a.add("Cars", "float Object.slipstream()", "How well the car hides in the wind behind another one, 0 to 1", FN { RIDE; c.ret = num(r.draft); });
+  a.add("Cars", "float Object.airTime()", "Seconds since the car left the ground", FN { RIDE; c.ret = num(r.grounded ? 0 : r.air); });
+  a.add("Cars", "bool Object.isOffRoad()", "Is the car beside the road?", FN { RIDE; c.ret = flag(r.offRoad); });
+  a.add("Cars", "float Object.engineSpeed()", "Turns per minute of the engine", FN { RIDE; c.ret = num(r.rpm); });
+  a.add("Cars", "int Object.gear()", "The gear a car is in", FN { RIDE; c.ret = Value::Int(r.gear); });
+  a.add("Cars", "void Object.resetCar()", "Puts a car back on the road", FN { OBJ; W.rescue(*o); });
+
   // ------------------------------------------------ sound
   a.add("Sound", "void playSound(string name, float volume = 1, float pitch = 1)", "Plays a sound effect such as \"coin\" or one of your own", FN { if (W.audio) W.audio->play(c.s(0), c.f(1), c.f(2)); });
   a.add("Sound", "void Object.playSoundHere(string name, float volume = 1)", "Plays a sound that comes from an object", FN { OBJ; if (W.audio) W.audio->playAt(c.s(1), W.worldTrs(*o).p, 35, c.f(2)); });
   a.add("Sound", "void playNote(int note, float seconds = 0.4, string instrument = \"piano\")", "Plays a note. 60 is middle C", FN { if (W.audio) W.audio->note(c.i(0), c.f(1), c.s(2)); });
-  a.add("Sound", "void playMusic(string name)", "Background music: \"adventure\", \"happy\", \"calm\", \"action\", \"spooky\", \"space\"", FN { if (W.audio) W.audio->music(c.s(0)); });
+  a.add("Sound", "void playMusic(string name, float volume = 0.6)", "Background music: \"adventure\", \"happy\", \"calm\", \"action\", \"spooky\", \"space\", \"bhangra\", \"desert\", \"neon\", \"garage\"", FN { if (W.audio) W.audio->music(c.s(0), clamp(c.f(1), 0.f, 2.f)); });
   a.add("Sound", "void stopMusic()", "Stops the music", FN { if (W.audio) W.audio->music(""); });
 
   // ------------------------------------------------ camera
@@ -246,6 +360,23 @@ void World::buildApi(script::Api& a) {
   a.add("Camera", "void cameraZoom(float angle)", "Viewing angle in degrees. Smaller = closer", FN { W.rig.fov = clamp(c.f(0), 0.f, 130.f); });
   a.add("Camera", "vec3 cameraPosition()", "Where the camera is", FN { c.ret = Value::V3(W.camera.pos); });
   a.add("Camera", "vec3 cameraForward()", "Which way the camera looks", FN { c.ret = Value::V3(W.camera.forward()); });
+
+  a.add("Camera", "void setPicture(string setting, float value)", "Changes the look of the picture: \"exposure\", \"contrast\", \"saturation\", \"warmth\", \"vignette\", \"bloom\", \"blur\" (of moving things), \"depth\" (0 = everything sharp) or \"focus\" (in metres)", FN {
+    std::string k = low(c.s(0));
+    float v = c.f(1);
+    Environment& e = W.env;
+    if (!std::isfinite(v)) return;
+    if (k == "exposure") e.exposure = clamp(v, -6.f, 6.f);
+    else if (k == "contrast") e.contrast = clamp(v, 0.f, 3.f);
+    else if (k == "saturation") e.saturation = clamp(v, 0.f, 3.f);
+    else if (k == "warmth") e.warmth = clamp(v, -2.f, 2.f);
+    else if (k == "vignette") e.vignette = clamp(v, 0.f, 2.f);
+    else if (k == "bloom") e.bloom = clamp(v, 0.f, 1.f);
+    else if (k == "blur") e.motionBlur = clamp(v, 0.f, 2.f);
+    else if (k == "depth") e.dof = clamp(v, 0.f, 4.f);
+    else if (k == "focus") e.focus = std::max(0.1f, v);
+    else W.log("warn", "There is no picture setting called \"" + k + "\"");
+  });
 
   // ------------------------------------------------ world
   a.add("World", "void setTimeOfDay(float hour)", "Moves the sun: 0 to 24", FN { W.env.time = c.f(0) - 24 * std::floor(c.f(0) / 24); });

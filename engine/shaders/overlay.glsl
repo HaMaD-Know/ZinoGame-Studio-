@@ -49,12 +49,13 @@ void main() { float a = vM.x * smoothstep(1.0, 0.45, abs(vM.y)) * smoothstep(150
 VARY vec4 vC;
 VARY vec4 vT;   // uv, mode, edge softness
 VARY vec4 vBox; // local xy, half size
+VARY vec2 vArc; // rings: where the part starts and how long it is, in turns
 #ifdef VERT
 in vec4 aI0;  // ndc xy, uv
 in vec4 aI1;  // colour
-in vec4 aI2;  // mode, radius/softness, 0, 0
+in vec4 aI2;  // mode, radius/softness, part of a ring
 in vec4 aI3;  // box local xy, half size
-void main() { vC = aI1; vT = vec4(aI0.zw, aI2.xy); vBox = aI3; gl_Position = vec4(aI0.xy, 0.0, 1.0); }
+void main() { vC = aI1; vT = vec4(aI0.zw, aI2.xy); vBox = aI3; vArc = aI2.zw; gl_Position = vec4(aI0.xy, 0.0, 1.0); }
 #else
 out vec4 oCol;
 uniform sampler2D uFont;
@@ -70,6 +71,10 @@ void main() {
   } else {
     float d = length(vBox.xy) - vBox.z;  // ring
     c.a *= saturate(vT.w * 0.5 - abs(d) + 0.5);
+    if (vArc.y < 0.9995) {
+      float t = fract(atan(vBox.x, -vBox.y) / 6.2831853 - vArc.x);
+      c.a *= vArc.y <= 0.0 ? 0.0 : saturate(min(t, vArc.y - t) * 6.2831853 * length(vBox.xy) + 0.5);
+    }
   }
   oCol = c;
 }

@@ -388,10 +388,19 @@ void Terrain::follow(const std::vector<std::shared_ptr<Road>>& roads, Vec3 origi
   if (roads.empty() && bend.empty()) return;
   struct Near { float d = 1e9f, core = 0, y = 0, sum = 0, w = 0, reach = 1; };
   std::vector<Near> f(h.size());
-  for (auto& r : roads)
-    for (size_t i = 0; i < r->at.size(); i++) {
+  for (auto& r : roads) {
+    const size_t count = r->at.size();
+    std::vector<float> under(count, 0);  // 1 = deep inside a tunnel: the hill closes around it
+    for (size_t i = 0; i < count; i++) {
+      if (!(r->at[i].flags & Road::Tunnel)) continue;
+      int in = 0;
+      for (int side : {-1, 1}) { int k = 1; while (k < 9 && r->at[(i + count * 4 + size_t(side * k + int(count))) % count].flags & Road::Tunnel) k++; in = side < 0 ? k : std::min(in, k); }
+      under[i] = smoothstep(1, 8, float(in));
+    }
+    for (size_t i = 0; i < count; i++) {
       const Road::At& a = r->at[i];
       float core = a.half + Road::kEdge + 1.2f, reach = core + r->cfg.blend;
+      if (under[i] > 0) reach = std::max(reach, core + 26);
       if (a.flags & Road::Bridge) reach = core + 2;
       Vec3 c = a.p - origin;
       int x0 = std::max(0, int((c.x - reach + desc.size / 2) / s)), x1 = std::min(n - 1, int((c.x + reach + desc.size / 2) / s) + 1);
@@ -405,12 +414,14 @@ void Terrain::follow(const std::vector<std::shared_ptr<Road>>& roads, Vec3 origi
           size_t at = size_t(z) * size_t(n) + size_t(x);
           float y = c.y + a.dir.y * along + a.right.y * clamp(side, -core, core) - 0.42f;
           if (a.flags & Road::Bridge) y = std::min(base[at], y - 3.5f);  // the land stays below bridges
+          if (under[i] > 0) y += 8.5f * under[i] * smoothstep(core - 0.5f, core + 3.5f, std::fabs(side));
           float w = 1 / std::pow(l + 0.5f, 5.f);
           k.sum += w * y;
           k.w += w;
           if (l < k.d) { k.d = l; k.y = y; k.core = core; k.reach = reach; }
         }
     }
+  }
   bend.assign(h.size(), {});
   path.assign(h.size(), 0);
   for (size_t i = 0; i < h.size(); i++) {

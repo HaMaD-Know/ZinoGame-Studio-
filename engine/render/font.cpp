@@ -82,10 +82,19 @@ void uiBox(std::vector<UIQuad>& out, float x, float y, float w, float h, float r
   Vec4 b[4] = {{-hx - 1, -hy - 1, hx, hy}, {hx + 1, -hy - 1, hx, hy}, {hx + 1, hy + 1, hx, hy}, {-hx - 1, hy + 1, hx, hy}};
   quad(out, p, t, b, c, {0, std::min(r, std::min(hx, hy)), 0, 0}, W, H);
 }
-void uiRing(std::vector<UIQuad>& out, float cx, float cy, float r, float th, Vec4 c, int W, int H) {
+void uiRing(std::vector<UIQuad>& out, float cx, float cy, float r, float th, Vec4 c, int W, int H, float from, float to) {
   float e = r + th;
   Vec2 p[4] = {{cx - e, cy - e}, {cx + e, cy - e}, {cx + e, cy + e}, {cx - e, cy + e}}, t[4];
   Vec4 b[4] = {{-e, -e, r, r}, {e, -e, r, r}, {e, e, r, r}, {-e, e, r, r}};
-  quad(out, p, t, b, c, {2, th, 0, 0}, W, H);
+  quad(out, p, t, b, c, {2, th, from, to - from}, W, H);
+}
+void uiLine(std::vector<UIQuad>& out, Vec2 a, Vec2 b, float th, Vec4 c, int W, int H) {
+  Vec2 d = b - a;
+  float l = length(d), hx = l / 2 + th / 2, hy = th / 2;
+  if (l < 1e-3f) d = {1, 0}; else d = d * (1 / l);
+  Vec2 m = (a + b) * 0.5f, n{-d.y, d.x}, t[4];
+  Vec2 p[4] = {m - d * (hx + 1) - n * (hy + 1), m + d * (hx + 1) - n * (hy + 1), m + d * (hx + 1) + n * (hy + 1), m - d * (hx + 1) + n * (hy + 1)};
+  Vec4 q[4] = {{-hx - 1, -hy - 1, hx, hy}, {hx + 1, -hy - 1, hx, hy}, {hx + 1, hy + 1, hx, hy}, {-hx - 1, hy + 1, hx, hy}};
+  quad(out, p, t, q, c, {0, hy, 0, 0}, W, H);
 }
 }  // namespace zino

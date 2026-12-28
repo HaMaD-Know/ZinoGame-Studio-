@@ -65,6 +65,10 @@ void View::build(float dt, bool editing) {
   joints.clear();
   in.cam = w_.camera;
   in.env = w_.env;
+  if (w_.playing) {
+    in.env.motionBlur = std::max(in.env.motionBlur, 0.75f * w_.rig.rush);
+    in.env.aberration += 0.5f * std::max(0.f, w_.rig.rush - 0.35f);
+  }
   in.time = w_.clock;
   in.dt = dt;
   for (size_t i = 0; i < w_.objects().size(); i++) if (!w_.objects()[i]->dead) draw(*w_.objects()[i], dt, editing);
@@ -639,6 +643,25 @@ static std::vector<std::string> wrap(const Font& f, const std::string& s, float 
   return out;
 }
 
+void View::drawings() {
+  int W = r_.width(), H = r_.height();
+  float k = float(H) / 720;
+  for (auto& d : w_.drawing) {
+    size_t first = in.ui.size();
+    float base = (d.y + (d.kind == Draw::Box ? d.h : 0)) * k;
+    if (d.kind == Draw::Text) {
+      if (d.a.w > 0.004f) label(d.text, d.x * k, d.y * k, d.size * k, d.a, d.bold, int(d.w), d.shadow);
+    } else if (d.kind == Draw::Box) {
+      if (d.shadow > 0) uiBox(in.ui, d.x * k, (d.y + 3) * k, d.w * k, d.h * k, d.size * k, {0, 0, 0, d.a.w * d.shadow}, W, H);
+      size_t at = in.ui.size();
+      uiBox(in.ui, d.x * k, d.y * k, d.w * k, d.h * k, d.size * k, d.a, W, H);
+      static const int corner[6] = {0, 1, 2, 0, 2, 3};
+      for (size_t i = 0; at + i < in.ui.size(); i++) { int c = corner[i % 6]; if (d.down ? c >= 2 : c == 1 || c == 2) in.ui[at + i].color = d.b; }
+    } else if (d.kind == Draw::Ring) uiRing(in.ui, d.x * k, d.y * k, d.w * k, d.h * k, d.a, W, H, d.from, d.to);
+    else uiLine(in.ui, {d.x * k, d.y * k}, {d.w * k, d.h * k}, d.size * k, d.a, W, H);
+    if (d.slant != 0 && d.kind != Draw::Line) for (size_t i = first; i < in.ui.size(); i++) { float y = (1 - in.ui[i].pos.y) / 2 * float(H); in.ui[i].pos.x += (base - y) * d.slant * 2 / float(W); }
+  }
+}
 void View::hud(const Controls& ctl, float s) {
   int W = r_.width(), H = r_.height();
   float fw = float(W), fh = float(H);
@@ -674,6 +697,7 @@ void View::hud(const Controls& ctl, float s) {
     }
   }
   if (!w_.playing) return;
+  drawings();
 
   const Hud& g = w_.hud;
   float m = 16 * s, y = m;
