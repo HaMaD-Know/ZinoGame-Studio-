@@ -71,6 +71,25 @@ else()
     target_link_options(zino_player PRIVATE -mwindows -static -s)
   endif()
 
+  # ---- Zino Studio for PC: the engine, the editor's pages and a window in one program ----
+  # tools/studio_pack.mjs puts the pages behind it; while developing, run it with --pages studio/dist
+  if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(zino_studio engine/studio/main.cpp engine/studio/server.cpp engine/studio/engine.cpp engine/studio/files.cpp engine/studio/player.cpp
+      engine/studio/$<IF:$<BOOL:${WIN32}>,window_windows.cpp,window_linux.cpp>)
+    target_include_directories(zino_studio PRIVATE ${miniaudio_SOURCE_DIR} ${stb_SOURCE_DIR})
+    target_link_libraries(zino_studio PRIVATE zino glfw)
+    if(WIN32)
+      FetchContent_MakeAvailable(webview2)
+      execute_process(COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/studio_icon.py ${CMAKE_SOURCE_DIR}/studio/public/icon-512.png ${CMAKE_BINARY_DIR}/studio.ico COMMAND_ERROR_IS_FATAL ANY)
+      configure_file(engine/studio/studio.rc.in ${CMAKE_BINARY_DIR}/studio.rc @ONLY)
+      target_sources(zino_studio PRIVATE ${CMAKE_BINARY_DIR}/studio.rc)
+      target_include_directories(zino_studio PRIVATE engine/studio/compat ${webview2_SOURCE_DIR}/build/native/include)
+      target_link_libraries(zino_studio PRIVATE winhttp ws2_32 dwmapi comdlg32 ole32 uuid)
+      target_link_options(zino_studio PRIVATE -mwindows -static -s)
+      configure_file(${webview2_SOURCE_DIR}/runtimes/win-x64/native/WebView2Loader.dll ${CMAKE_BINARY_DIR}/WebView2Loader.dll COPYONLY)
+    endif()
+  endif()
+
   # ---- scripts compiled to machine code ----
   # zino_native(target project.zino) turns a project's scripts into C++ and builds a player around them.
   function(zino_native target project)

@@ -7,6 +7,7 @@ import { blockScript } from './catalog'
 import { dataBytes, type EngineEvent, type Host } from './host'
 import { recall, remember, saveProject } from './db'
 import { Online } from './online'
+import { run } from './pc'
 
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'sculpt'
 export type Panel = 'objects' | 'add' | 'inspect' | 'code' | 'console' | 'timeline' | null
@@ -36,7 +37,7 @@ export interface State {
   quality: number
   ready: boolean
   failure: string
-  saved: 'saved' | 'saving' | 'temporary'
+  saved: 'saved' | 'saving' | 'temporary' | 'failed'
   toast: { text: string; n: number } | null
   panel: Panel
   jump: { file: string; line: number; n: number } | null
@@ -275,7 +276,7 @@ export function pause() { const on = !get().paused; host?.command('pause', { on 
 // ------------------------------------------------------------------ saving
 let timer = 0
 function touch() {
-  if (get().saved === 'saved') set({ saved: 'saving' })
+  if (get().saved !== 'saving') set({ saved: 'saving' })
   clearTimeout(timer)
   timer = window.setTimeout(() => void saveNow(), 800)
 }
@@ -287,7 +288,7 @@ export function picture(width = 480): string | undefined {
   c.width = width
   c.height = Math.round((width * 9) / 16)
   host.command('clean', { on: true })
-  host.m._zino_frame(0.0005)  // the drawing is only readable in the same task
+  host.still()  // the drawing is only readable in the same task
   host.command('clean', { on: s0.view === 'ui' && !s0.playing })
   if (s0.view === 'ui') showScreens()
   const scale = Math.max(c.width / k.width, c.height / k.height)
@@ -299,17 +300,26 @@ export async function saveNow(withThumb = false) {
   const s = get()
   if (!s.projectId) return
   if (withThumb && !s.playing) thumb = picture() ?? thumb
-  await saveProject({ id: s.projectId, name: s.project.name, updated: Date.now(), thumb, project: s.project })
+  try { await saveProject({ id: s.projectId, name: s.project.name, updated: Date.now(), thumb, project: s.project }) }
+  catch (e) { set({ saved: 'failed' }); toast((e as Error).message); return }
   const { temporary } = await import('./db')
   if (get().project === s.project) set({ saved: temporary() ? 'temporary' : 'saved' })
 }
-export function openProject(p: Project, id = uid(), picture?: string) {
+/** `kept`: it is stored already, so there is nothing to save before the first change. */
+export function openProject(p: Project, id = uid(), picture?: string, kept = false) {
   if (get().playing) stop()
   thumb = picture
   const full: Project = { ...emptyProject(), ...p }
-  set({ project: full, projectId: id, sceneId: full.scenes.some((c) => c.id === full.startScene) ? full.startScene : full.scenes[0].id, selected: [], past: [], future: [], logs: [], problems: {}, view: 'world', screenId: '', picked: [], file: full.scripts[0]?.id ?? '', panel: null, tool: 'move' })
-  touch()
+  set({ project: full, projectId: id, sceneId: full.scenes.some((c) => c.id === full.startScene) ? full.startScene : full.scenes[0].id, selected: [], past: [], future: [], logs: [], problems: {}, view: 'world', screenId: '', picked: [], file: full.scripts[0]?.id ?? '', panel: null, tool: 'move', saved: 'saved' })
+  if (!kept) touch()
   setTimeout(() => host?.command('view', { side: 'home' }), 0)
+}
+/** The game in a window of its own, drawn straight to the screen. Only on a PC. */
+export async function playOutside() {
+  if (get().playing) stop()
+  const p = get().project
+  toast('Opening your game in its own window…')
+  try { await run({ ...p, startScene: p.startScene, scripts: p.scripts.map(({ blocks: _, ...s }) => s) }) } catch (e) { toast((e as Error).message) }
 }
 export function closeProject() { void saveNow(true); if (get().playing) stop(); set({ projectId: '', photo: false }) }
 export { freeName, uid }

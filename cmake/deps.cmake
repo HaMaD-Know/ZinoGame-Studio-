@@ -57,4 +57,10 @@ if(NOT EMSCRIPTEN)
     URL_HASH SHA256=bcb07bfb27e6fa94d34da73ba2d5642d4940b208ec2a660dbf4e52e6b7cd492f
     SOURCE_SUBDIR none)
   FetchContent_MakeAvailable(glfw miniaudio)
+  # The window of the PC Studio on Windows (BSD); only fetched there
+  FetchContent_Declare(webview2
+    URL https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4402.50/microsoft.web.webview2.1.0.4402.50.nupkg
+    DOWNLOAD_NAME webview2.zip
+    URL_HASH SHA256=ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b
+    SOURCE_SUBDIR none)
 endif()

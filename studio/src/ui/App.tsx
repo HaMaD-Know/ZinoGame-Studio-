@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { guessQuality, Host, keyName } from '../host'
 import { recall, remember } from '../db'
-import { closeProject, connect, edit, host, pause, play, redo, removeSelected, saveNow, stop, undo, useStudio, type Panel, type State, type Tool } from '../store'
+import { closeProject, connect, edit, host, pause, play, playOutside, redo, removeSelected, saveNow, stop, undo, useStudio, type Panel, type State, type Tool } from '../store'
 import { exportProject, importFiles } from '../files'
+import { NativeEngine } from '../native'
+import { pc, stay } from '../pc'
 import { ExportDialog } from './ExportDialog'
 import { CodeEditorGate } from './gate'
 import { Files, FileEditor, Side } from './CodeView'
@@ -29,9 +31,9 @@ export function App() {
   const [left, setLeft] = useState<'objects' | 'add'>('objects')
   useEffect(() => {
     let gone = false
-    const quality = recall('quality', -1) >= 0 ? recall('quality', 1) : guessQuality()
+    const quality = recall('quality', -1) >= 0 ? recall('quality', 1) : guessQuality(pc?.engine ? pc.renderer : '')
     useStudio.setState({ quality })
-    Host.create(canvas.current!, quality).then((h) => {
+    Host.create(canvas.current!, quality, pc?.engine ? new NativeEngine() : undefined).then((h) => {
       h.covered = 56  // pause, full screen and photo lie there while playing
       if (gone) return
       ;(window as unknown as { zino: unknown }).zino = { host: h, store: useStudio }
@@ -42,6 +44,16 @@ export function App() {
     return () => { gone = true }
   }, [])
   const flying = useRef(false)
+  useEffect(() => {
+    if (!pc) return
+    stay(() => saveNow(true))
+    if (pc.problem) useStudio.setState({ toast: { text: pc.problem + '. The simpler browser engine is used instead.', n: -2 } })
+    const full = (e: KeyboardEvent) => { if (e.key === 'F11') { e.preventDefault(); void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}) } }
+    addEventListener('keydown', full)
+    return () => removeEventListener('keydown', full)
+  }, [])
+  const name = useStudio((s) => (s.projectId ? s.project.name : ''))
+  useEffect(() => { if (pc) document.title = name ? name + ' - Zino Studio' : 'Zino Studio' }, [name])
   useEffect(() => { if (host) host.running = projectId !== '' }, [projectId, ready])
   useEffect(() => {
     const c = canvas.current!, on = (e: PointerEvent) => { flying.current = e.type === 'pointerdown' && e.button === 2 }
@@ -130,9 +142,10 @@ function Top() {
         </div>}
       </div>
       {app && <ExportDialog onClose={() => setApp(false)} />}
-      <span className="note saved">{saved === 'saved' ? 'Saved' : saved === 'saving' ? 'Saving…' : 'Not kept after closing: storage is off'}</span>
+      <span className="note saved">{saved === 'saved' ? 'Saved' : saved === 'saving' ? 'Saving…' : saved === 'failed' ? 'Not saved' : 'Not kept after closing: storage is off'}</span>
       <span className="gap" />
       <button className={'main playbtn'} disabled={!ready} onClick={playing ? stop : play} title="Ctrl+Enter"><Icon name={playing ? 'stop' : 'play'} size={18} />{playing ? 'Stop' : 'Play'}</button>
+      {pc && <button aria-label="Play in its own window" title="Play in its own window" onClick={() => void playOutside()}><Icon name="window" size={18} /></button>}
       <span className="gap" />
       <button aria-label="Undo" title="Undo" disabled={playing || (!inFile && !past.length)} onClick={() => (inFile && fileHistory.undo ? fileHistory.undo() : undo())}><Icon name="undo" /></button>
       <button aria-label="Redo" title="Redo" disabled={playing || (!inFile && !future.length)} onClick={() => (inFile && fileHistory.redo ? fileHistory.redo() : redo())}><Icon name="redo" /></button>

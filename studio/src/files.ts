@@ -2,6 +2,7 @@
 import type { AppOptions } from './apps'
 import type { SignKey } from './apk'
 import { recall, remember } from './db'
+import { exported, pc } from './pc'
 import { shell } from './shell'
 import type { Shell } from './shells'
 import type { Asset, Project } from './types'
@@ -50,6 +51,10 @@ const claude = (globalThis as { claude?: Claude }).claude
 const saver = claude?.use('downloads').catch(() => null)  // asked for early, because the answer can take a moment
 /** Inside Claude, files are saved through the page's own download service; elsewhere with an ordinary link. */
 export async function download(filename: string, data: Blob) {
+  if (pc?.dialogs) {
+    try { const to = await exported(filename, data); if (to) toast('Saved: ' + to) } catch (e) { toast((e as Error).message) }
+    return
+  }
   if (shell) return shell.save(filename, (await readUrl(data)).split(',')[1])
   if (saver) {
     const d = await Promise.race([saver, new Promise<null>((r) => setTimeout(() => r(null), 5000))])
@@ -74,7 +79,7 @@ export async function download(filename: string, data: Blob) {
 export async function savePicture() {
   const h = host!
   h.command('photo')
-  h.m._zino_frame(0.0005)  // the drawing is only readable in the same task
+  h.still()  // the drawing is only readable in the same task
   const c = document.createElement('canvas')
   c.width = h.canvas.width
   c.height = h.canvas.height
@@ -118,7 +123,7 @@ export function cleanView() {
   const h = host!, c = document.createElement('canvas')
   h.command('screens', { show: '' })
   h.command('clean', { on: true })
-  for (let i = 0; i < 4; i++) h.m._zino_frame(0.0005)  // the drawing is only readable in the same task
+  for (let i = 0; i < 4; i++) h.still()  // the drawing is only readable in the same task
   c.width = h.canvas.width
   c.height = h.canvas.height
   c.getContext('2d')!.drawImage(h.canvas, 0, 0)

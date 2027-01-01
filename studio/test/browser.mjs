@@ -1,4 +1,5 @@
 /** Uses the built Studio in a real browser. Run `npm run build` first, then `npm run test:browser` (needs Playwright with Chromium).
+ *  With PC=1 the same checks use the native engine of the PC Studio (build/native/zino_studio, needs a display such as Xvfb).
  *  Parts run side by side, each in its own browser context, on a small window because test machines rarely have a GPU. */
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -7,6 +8,7 @@ import { dirname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { unzipSync } from 'fflate'
+import { nativeStudio } from './native.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const dist = join(dirname(fileURLToPath(import.meta.url)), '../dist')
@@ -256,11 +258,11 @@ const parts = {
     if (!(await p.locator('#env-rays').isVisible())) await p.locator('.inspector summary, .inspector h3, .inspector button', { hasText: /^Picture$/ }).first().click()
     await p.locator('#env-rays').click()
     t('ray tracing is a setting of the scene', (await state(p, 's => s.project.scenes[0].env.rays')) === true)
-    const r = await state(p, "(s, z) => { for (let i = 0; i < 3; i++) z.host.m._zino_frame(0.02); return z.host.command('state').rays }")
+    const r = await state(p, "(s, z) => { for (let i = 0; i < 3; i++) z.host.still(0.02); return z.host.command('state').rays }")
     t('rays see the scene', r > 100, r)
     await p.getByRole('button', { name: 'Photo mode' }).click()
     await p.locator('.photo').getByRole('button', { name: 'Quick' }).click()
-    const photo = await state(p, "(s, z) => { let n = 0; for (let i = 0; i < 40 && n < 1; i++) { z.host.m._zino_frame(0.02); n = z.host.command('state').photo } return n }")
+    const photo = await state(p, "(s, z) => { let n = 0; for (let i = 0; i < 40 && n < 1; i++) { z.host.still(0.02); n = z.host.command('state').photo } return n }")
     t('light paths fill the whole picture', photo >= 1, photo)
     const [file] = await Promise.all([p.waitForEvent('download'), p.locator('.photo button', { hasText: 'Save picture' }).click()])
     const png = readFileSync(await file.path())
@@ -431,7 +433,7 @@ for (const name of ['800 Rush', 'Coin Island', 'Dune Racer', 'Crash Lab', 'Neon 
     const px = await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
       const c = document.createElement('canvas'), x = c.getContext('2d')
       c.width = 32; c.height = 20
-      window.zino.host.m._zino_frame(0.016)
+      window.zino.host.still(0.016)
       x.drawImage(document.querySelector('.viewport canvas'), 0, 0, 32, 20)
       const d = x.getImageData(0, 0, 32, 20).data, s = new Set()
       for (let i = 0; i < d.length; i += 4) s.add(`${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`)
@@ -441,20 +443,23 @@ for (const name of ['800 Rush', 'Coin Island', 'Dune Racer', 'Crash Lab', 'Neon 
   }
 
 if (!existsSync(join(dist, 'engine/zino.wasm'))) { console.error('Build the Studio first: npm run build'); process.exit(1) }
-const site = await serve((f) => existsSync(join(dist, f)) && readFileSync(join(dist, f))), browser = await chromium.launch()
+const PC = !!process.env.PC, site = await serve((f) => existsSync(join(dist, f)) && readFileSync(join(dist, f))), browser = await chromium.launch()
 const queue = Object.keys(parts).filter((k) => !only || k === only)
 await Promise.all([0, 1, 2].map(async () => {
   for (let name; (name = queue.shift());) {
     const context = await browser.newContext({ viewport: name === 'code' ? { width: 1700, height: 620 } : { width: 920, height: 420 } }), page = await context.newPage()
     page.on('pageerror', (e) => check(name, 'no script errors', false, e.stack))
     page.on('console', (m) => m.type() === 'error' && check(name, 'no console errors', false, m.text()))
+    let pc
     try {
-      await page.goto(site.url)
+      if (PC) pc = await nativeStudio()
+      await page.goto(pc?.url ?? site.url)
       await page.evaluate(() => localStorage.setItem('zino.quality', '0')).catch(() => {})
       await until(page, '(s) => s.ready')
       await parts[name](page, (what, ok, more) => check(name, what, ok, more), browser)
     } catch (e) { check(name, 'finishes', false, e.message); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '-fail.png' }).catch(() => {}) }
     await context.close()
+    pc?.close()
   }
 }))
 await browser.close()

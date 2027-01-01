@@ -12,7 +12,7 @@ struct Args {
     for (size_t i = 0; i < v.size(); i++) {
       if (v[i].rfind("--", 0) != 0) { file = v[i]; continue; }
       bool flag = false;
-      for (const char* f : {"--header", "--api", "--native", "--edit", "--ground", "--emit-header", "--no-hud"}) flag |= v[i] == f;
+      for (const char* f : {"--header", "--api", "--native", "--edit", "--ground", "--emit-header", "--no-hud", "--no-window"}) flag |= v[i] == f;
       if (!flag) i++;  // skip the option's value
     }
   }
