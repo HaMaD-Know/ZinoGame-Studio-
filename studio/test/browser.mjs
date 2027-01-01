@@ -2,7 +2,8 @@
  *  With PC=1 the same checks use the native engine of the PC Studio (build/native/zino_studio, needs a display such as Xvfb).
  *  Parts run side by side, each in its own browser context, on a small window because test machines rarely have a GPU. */
 import { createServer } from 'node:http'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { dirname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -264,7 +265,7 @@ const parts = {
     await p.locator('.photo').getByRole('button', { name: 'Quick' }).click()
     const photo = await state(p, "(s, z) => { let n = 0; for (let i = 0; i < 40 && n < 1; i++) { z.host.still(0.02); n = z.host.command('state').photo } return n }")
     t('light paths fill the whole picture', photo >= 1, photo)
-    const [file] = await Promise.all([p.waitForEvent('download'), p.locator('.photo button', { hasText: 'Save picture' }).click()])
+    const [file] = await Promise.all([exported(p), p.locator('.photo button', { hasText: 'Save picture' }).click()])
     const png = readFileSync(await file.path())
     t('the photo is saved as a picture', /\.png$/.test(file.suggestedFilename()) && png.length > 30000, png.length)
     if (process.env.PHOTO) writeFileSync(process.env.PHOTO, png)
@@ -278,7 +279,7 @@ const parts = {
     await p.locator('.menu > button').click()
     await p.locator('[role=menu] button', { hasText: 'Export game' }).click()
     await p.locator('.kinds input[value=web]').check()
-    const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export .zip' }).click()])
+    const [file] = await Promise.all([exported(p), p.getByRole('button', { name: 'Export .zip' }).click()])
     const zip = unzipSync(readFileSync(await file.path()))
     t('the zip holds page, engine and game', ['index.html', 'game.json', 'engine/zino.wasm', 'engine/zino.js'].every((f) => zip[f]), Object.keys(zip))
     const site = await serve((f) => zip[f] && Buffer.from(zip[f])), q = await browser.newPage({ viewport: { width: 480, height: 300 } }), errors = []
@@ -303,7 +304,7 @@ const parts = {
       await p.locator('[role=menu] button', { hasText: 'Export game' }).click()
       await p.locator(`.kinds input[value=${kind}]`).check()
       if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}-${kind}.png` })
-      const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export ' + end }).click()]), data = readFileSync(await file.path())
+      const [file] = await Promise.all([exported(p), p.getByRole('button', { name: 'Export ' + end }).click()]), data = readFileSync(await file.path())
       await p.locator('dialog').waitFor({ state: 'detached' })
       if (process.env.APP) writeFileSync(process.env.APP + end, data)
       return [file.suggestedFilename(), data]
@@ -327,7 +328,7 @@ const parts = {
     await p.locator('#app-id').fill('Crash Lab')
     t('a wrong app ID is pointed out', await p.getByRole('button', { name: 'Export .zip' }).isDisabled())
     await p.locator('#app-id').fill('com.testing.crashlab')
-    const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export .zip' }).click()])
+    const [file] = await Promise.all([exported(p), p.getByRole('button', { name: 'Export .zip' }).click()])
     const zip = unzipSync(readFileSync(await file.path())), text = (f) => new TextDecoder().decode(zip[f] ?? new Uint8Array())
     if (process.env.APP) writeFileSync(process.env.APP, readFileSync(await file.path()))
     t('the zip holds both projects and the game', ['README.md', '.github/workflows/apps.yml', 'android/app/build.gradle', 'ios/Game.xcodeproj/project.pbxproj', 'ios/Game/Game.swift', 'game/index.html', 'game/engine/zino.wasm', 'game/game.json'].every((f) => zip[f]), Object.keys(zip))
@@ -443,6 +444,17 @@ for (const name of ['800 Rush', 'Coin Island', 'Dune Racer', 'Crash Lab', 'Neon 
   }
 
 if (!existsSync(join(dist, 'engine/zino.wasm'))) { console.error('Build the Studio first: npm run build'); process.exit(1) }
+/** The Windows program saves through its own dialog, which --save-to answers; elsewhere the browser downloads. */
+const exported = async (p) => {
+  if (!p.saves) return p.waitForEvent('download')
+  const all = () => readdirSync(p.saves).filter((n) => !n.endsWith('.part')).map((n) => [n, statSync(join(p.saves, n)).mtimeMs]), before = new Map(all())
+  for (let i = 0; i < 150; i++) {
+    const f = all().find(([n, t]) => before.get(n) !== t)?.[0]
+    if (f) { await p.waitForTimeout(500); return { path: async () => join(p.saves, f), suggestedFilename: () => f } }
+    await p.waitForTimeout(200)
+  }
+  throw new Error('nothing was exported')
+}
 const PC = !!process.env.PC, site = await serve((f) => existsSync(join(dist, f)) && readFileSync(join(dist, f))), browser = await chromium.launch()
 const queue = Object.keys(parts).filter((k) => !only || k === only)
 await Promise.all([0, 1, 2].map(async () => {
@@ -452,7 +464,8 @@ await Promise.all([0, 1, 2].map(async () => {
     page.on('console', (m) => m.type() === 'error' && check(name, 'no console errors', false, m.text()))
     let pc
     try {
-      if (PC) pc = await nativeStudio()
+      if (process.env.ZINO_WINE) page.saves = mkdtempSync(join(tmpdir(), 'zino-saves-'))
+      if (PC) pc = await nativeStudio(page.saves ? { args: ['--save-to', page.saves] } : {})
       await page.goto(pc?.url ?? site.url)
       await page.evaluate(() => localStorage.setItem('zino.quality', '0')).catch(() => {})
       await until(page, '(s) => s.ready')

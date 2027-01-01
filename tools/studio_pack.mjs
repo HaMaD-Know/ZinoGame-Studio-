@@ -9,7 +9,7 @@ const add = (name, data, gzip) => { const d = gzip ? gzipSync(data, { level: 9 }
 const files = readdirSync(dist, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name).slice(dist.length + 1).replaceAll('\\', '/')).sort()
 if (!files.includes('engine/zino.wasm')) throw new Error('Build the pages first: cd studio && npm run build')
 for (const f of files) if (!/^(sw\.js|manifest\.json)$/.test(f)) add(f, readFileSync(join(dist, f)), f !== 'index.html')
-if (loader) add('WebView2Loader.dll', readFileSync(loader), false)
+if (loader) { add('WebView2Loader.dll', readFileSync(loader), false); add('WebView2-LICENSE.txt', readFileSync('engine/studio/WebView2-LICENSE.txt'), true) }
 const index = Buffer.from(JSON.stringify(list)), end = Buffer.alloc(24)
 end.write('ZINOPACK')
 end.writeBigUInt64LE(BigInt(index.length), 8)

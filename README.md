@@ -1,6 +1,6 @@
 # Zino
 
-A 3D game engine with its own renderer, a scene editor, block coding and C++ scripting. It runs in the browser, on iPad and as a desktop program.
+A 3D game engine with its own renderer, a scene editor, block coding and C++ scripting. It runs in the browser, on iPad and as a [Windows program](docs/pc.md).
 
 ![800 Rush](games/rush.jpg)
 
@@ -36,6 +36,8 @@ These five games come with the Studio. Every picture is the engine's own output.
 **C++.** Scripts are C++ with 232 engine functions. In the Studio they compile the moment you type, with mistakes marked on the line. For a desktop release the same scripts go through your normal C++ compiler. [Scripting guide](docs/scripting.md)
 
 **Studio.** Place, move, turn, size and sculpt objects, import models (`.glb`), pictures and sounds, undo anything, and play inside the editor. It works with a mouse, on a tablet and on a phone. Games save in the browser, save as one `.zino` file, or export as a website, a Windows `.exe`, an Android `.apk` or an iPhone and iPad `.ipa`.
+
+**On a PC.** `Zino Studio.exe` is the editor with the engine as native C++: one file, nothing to install, and games are ordinary files on your disk. [Zino Studio for PC](docs/pc.md)
 
 **Exports.** Every file is made in the browser, without other tools: `.exe` and `.apk` run as they are, an `.ipa` needs your Apple signature. For the stores, the Studio writes projects for Android Studio and Xcode. [Exporting games](docs/apps.md)
 
@@ -75,6 +77,7 @@ cmake -B build/native -G Ninja -DZINO_GAME=$PWD/games/racer.zino
 ctest --test-dir build/native    # engine, physics, scripts, and 25 simulated seconds of each sample game
 cd studio && npm test            # every block must compile in the real engine
 npm run build && npm run test:browser   # the Studio in Chromium: editing, code, animation, photo mode, exports and all five games
+node test/pc.mjs                 # Zino Studio for PC; more in docs/pc.md
 ```
 
 ## Where things are
@@ -86,6 +89,7 @@ npm run build && npm run test:browser   # the Studio in Chromium: editing, code,
 | `engine/physics`, `engine/audio` | Jolt wrapper; mixer, synthesised sounds and music |
 | `engine/scene`, `engine/runtime` | Project files, game world, players, cars, cameras, viewport tools |
 | `engine/platform` | Entry points for browser and desktop |
+| `engine/studio` | Zino Studio for PC: window, files and the link to the editor |
 | `studio` | The editor (React, Blockly, CodeMirror) |
 | `games` | Sample games, written by `studio/games/build.ts` |
 
@@ -98,4 +102,4 @@ npm run build && npm run test:browser   # the Studio in Chromium: editing, code,
 
 ## Code by others
 
-Jolt Physics (MIT), GLFW (zlib), stb (public domain), cgltf (MIT), miniaudio (public domain), Blockly (Apache 2.0), CodeMirror, React, zustand and fflate (MIT), and the Rubik typeface (Open Font License).
+Jolt Physics (MIT), GLFW (zlib), Microsoft's WebView2 loader ([BSD](engine/studio/WebView2-LICENSE.txt)), stb (public domain), cgltf (MIT), miniaudio (public domain), Blockly (Apache 2.0), CodeMirror, React, zustand and fflate (MIT), and the Rubik typeface (Open Font License).
