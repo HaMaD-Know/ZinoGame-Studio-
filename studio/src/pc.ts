@@ -24,7 +24,10 @@ const answer = async (what: string, args?: Record<string, string>, body?: BodyIn
 
 export const list = (): Promise<Saved[]> => answer('list')
 export const load = async (id: string): Promise<Project> => (await ask('load', { id })).json()
-export async function save(s: Saved & { project: Project }) {
+let saving: Promise<unknown> = Promise.resolve()
+/** One after the other, so that an older version never lands on a newer one. */
+export const save = (s: Saved & { project: Project }) => (saving = saving.catch(() => {}).then(() => write(s)))
+async function write(s: Saved & { project: Project }) {
   await ask('save', { id: s.id, name: s.name }, JSON.stringify(s.project))
   if (s.thumb?.startsWith('data:')) await ask('picture', { id: s.id }, await (await fetch(s.thumb)).blob())
 }

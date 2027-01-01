@@ -36,7 +36,7 @@ export function App() {
     Host.create(canvas.current!, quality, pc?.engine ? new NativeEngine() : undefined).then((h) => {
       h.covered = 56  // pause, full screen and photo lie there while playing
       if (gone) return
-      ;(window as unknown as { zino: unknown }).zino = { host: h, store: useStudio }
+      ;(window as unknown as { zino: unknown }).zino = { host: h, store: useStudio, edit }
       h.keyboard = (e) => useStudio.getState().playing ? !typing() : !typing() && !e.metaKey && !e.ctrlKey && !e.altKey && useStudio.getState().view === 'world' && (useStudio.getState().selected.length === 0 || !['q', 'e', 'r', 'f', 'w', 's', 'a', 'd'].includes(keyName(e)) || flying.current)
       connect(h)
       useStudio.setState({ ready: true })
