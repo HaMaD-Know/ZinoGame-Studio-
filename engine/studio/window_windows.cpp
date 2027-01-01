@@ -94,10 +94,9 @@ class WebWindow : public Window {
       SetWindowPlacement(window_, &p);
     }
     if (visible_) {
-      const bool web = begin();
-      if (web) ShowWindow(window_, !known || at.at(4).boolean() ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
-      else withoutWebView();
+      ShowWindow(window_, !known || at.at(4).boolean() ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);  // at once: the page takes a moment
       UpdateWindow(window_);
+      if (!begin()) withoutWebView();
     }
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
@@ -189,6 +188,10 @@ class WebWindow : public Window {
     view_->put_Bounds(r);
   }
 
+  static bool worked(const char* what, HRESULT r) {
+    if (FAILED(r)) std::cerr << what << " could not start: " << std::hex << unsigned(r) << std::dec << std::endl;
+    return SUCCEEDED(r);
+  }
   bool begin() {
     if (!loader) return false;
     // Microsoft's own loader has to be a file
@@ -200,17 +203,19 @@ class WebWindow : public Window {
     auto create = dll ? reinterpret_cast<Create>(reinterpret_cast<void*>(GetProcAddress(dll, "CreateCoreWebView2EnvironmentWithOptions"))) : nullptr;
     if (!create) return false;
     const std::wstring own = webview.wstring(), folder = (data / "window").wstring();
-    return SUCCEEDED(create(own.empty() ? nullptr : own.c_str(), folder.c_str(), nullptr, ANSWER(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT, ICoreWebView2Environment*) [this](HRESULT r, ICoreWebView2Environment* e) -> HRESULT {
-      if (FAILED(r) || !e) { withoutWebView(); return S_OK; }
+    return worked("WebView2", create(own.empty() ? nullptr : own.c_str(), folder.c_str(), nullptr, ANSWER(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT, ICoreWebView2Environment*) [this](HRESULT r, ICoreWebView2Environment* e) -> HRESULT {
+      if (!worked("WebView2's environment", r) || !e) { withoutWebView(); return S_OK; }
       env_ = e;
       e->AddRef();
-      return e->CreateCoreWebView2Controller(window_, ANSWER(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, HRESULT, ICoreWebView2Controller*) [this](HRESULT r, ICoreWebView2Controller* c) -> HRESULT {
-        if (FAILED(r) || !c) { withoutWebView(); return S_OK; }
+      const HRESULT asked = e->CreateCoreWebView2Controller(window_, ANSWER(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, HRESULT, ICoreWebView2Controller*) [this](HRESULT r, ICoreWebView2Controller* c) -> HRESULT {
+        if (!worked("WebView2's view", r) || !c) { withoutWebView(); return S_OK; }
         view_ = c;
         c->AddRef();
         filled();
         return S_OK;
       } END);
+      if (!worked("WebView2's view", asked)) withoutWebView();
+      return S_OK;
     } END));
   }
   /// The web view is there: set it up and open the page.

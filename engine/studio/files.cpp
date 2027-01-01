@@ -18,7 +18,7 @@
 namespace zino::studio {
 
 std::string utf8(const fs::path& p) { auto s = p.generic_u8string(); return {s.begin(), s.end()}; }
-fs::path fromUtf8(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
+fs::path fromUtf8(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())).make_preferred(); }
 std::string readAll(const fs::path& p) {
   std::ifstream f(p, std::ios::binary | std::ios::ate);
   if (!f) return "";
@@ -61,7 +61,8 @@ Files::Files(fs::path g, fs::path d) : games(std::move(g)), data(std::move(d)) {
   fs::create_directories(data / "pictures", e);
   auto parsed = [](const fs::path& p) { try { return Json::parse(readAll(p)); } catch (std::exception&) { return Json(); } };
   if (Json j = parsed(data / "settings.json"); j.isObject()) settings_ = j;
-  for (auto& j : parsed(data / "games.json").items()) if (goodId(j["id"].str())) all_.push_back({j["id"].str(), fromUtf8(j["file"].str())});
+  const Json known = parsed(data / "games.json");
+  for (auto& j : known.items()) if (goodId(j["id"].str())) all_.push_back({j["id"].str(), fromUtf8(j["file"].str())});
   // the newest 40 backups stay
   std::vector<fs::directory_entry> old;
   for (auto& f : fs::directory_iterator(data / "backups", e)) old.push_back(f);
@@ -225,7 +226,8 @@ bool Pages::open(const std::string& folder) {
   f.seekg(stop - int64_t(total));
   f.read(pack_.data(), std::streamsize(total));
   size_t o = 0;
-  for (auto& j : Json::parse(std::string_view(pack_).substr(total - list)).items()) { size_t n = size_t(j.at(1).integer()); index_[j.at(0).str()] = {o, n, j.at(2).boolean()}; o += n; }
+  const Json names = Json::parse(std::string_view(pack_).substr(total - list));
+  for (auto& j : names.items()) { size_t n = size_t(j.at(1).integer()); index_[j.at(0).str()] = {o, n, j.at(2).boolean()}; o += n; }
   return bool(f);
 }
 bool Pages::get(const std::string& path, Page& out) const {
